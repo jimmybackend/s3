@@ -1,16 +1,16 @@
 {
   "summary": {
-    "php_total": 626,
-    "php_class_modules": 339,
+    "php_total": 634,
+    "php_class_modules": 345,
     "php_needs_migration": 0,
-    "php_tests": 112,
-    "js_total": 98,
-    "js_class_modules": 89,
+    "php_tests": 113,
+    "js_total": 99,
+    "js_class_modules": 90,
     "js_needs_migration": 1,
     "js_tests": 13,
     "js_compatibility_facades": 8,
-    "ajax_clients": 61,
-    "ajax_calls": 128,
+    "ajax_clients": 63,
+    "ajax_calls": 131,
     "json_total": 10,
     "json_invalid": 0
   },
@@ -1659,6 +1659,21 @@
       "issues": []
     },
     {
+      "path": "drive/generate_folder_detail.php",
+      "lines": 10,
+      "kind": "thin endpoint",
+      "classes": 0,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": true,
+      "html": false,
+      "namespace": false,
+      "issues": []
+    },
+    {
       "path": "drive/guardar_texto.php",
       "lines": 8,
       "kind": "thin endpoint",
@@ -2343,7 +2358,7 @@
     },
     {
       "path": "drive/so.php",
-      "lines": 2373,
+      "lines": 2374,
       "kind": "view/entrypoint",
       "classes": 0,
       "functions": [],
@@ -2376,7 +2391,7 @@
     },
     {
       "path": "drive/src/Activity/ActivityCostRecorder.php",
-      "lines": 155,
+      "lines": 158,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -2865,6 +2880,21 @@
     {
       "path": "drive/src/Application/FileSearchService.php",
       "lines": 159,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": true,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
+      "path": "drive/src/Application/FolderDetailCatalogService.php",
+      "lines": 258,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -3392,6 +3422,51 @@
       "issues": []
     },
     {
+      "path": "drive/src/Book/BookAiLayoutService.php",
+      "lines": 49,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
+      "path": "drive/src/Book/BookLayout.php",
+      "lines": 33,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
+      "path": "drive/src/Book/BookLayoutStore.php",
+      "lines": 56,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
       "path": "drive/src/Console/ActivityRetentionCommand.php",
       "lines": 38,
       "kind": "class/module",
@@ -3423,7 +3498,7 @@
     },
     {
       "path": "drive/src/Console/MediaProcessingWorkerCommand.php",
-      "lines": 919,
+      "lines": 1057,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -4788,7 +4863,7 @@
     },
     {
       "path": "drive/src/Http/Controller/BackgroundTaskController.php",
-      "lines": 1104,
+      "lines": 1115,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -5149,6 +5224,21 @@
       "issues": []
     },
     {
+      "path": "drive/src/Http/Controller/FolderDetailCatalogController.php",
+      "lines": 34,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
       "path": "drive/src/Http/Controller/FolderDocumentController.php",
       "lines": 73,
       "kind": "class/module",
@@ -5276,7 +5366,7 @@
     },
     {
       "path": "drive/src/Http/Controller/MediaProcessingController.php",
-      "lines": 79,
+      "lines": 98,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -5396,7 +5486,7 @@
     },
     {
       "path": "drive/src/Http/Controller/PublicShareController.php",
-      "lines": 218,
+      "lines": 423,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -5762,7 +5852,7 @@
     },
     {
       "path": "drive/src/Media/MediaPlaylistService.php",
-      "lines": 66,
+      "lines": 67,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -5777,7 +5867,7 @@
     },
     {
       "path": "drive/src/Media/MediaProcessingJobRepository.php",
-      "lines": 460,
+      "lines": 487,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -5792,7 +5882,7 @@
     },
     {
       "path": "drive/src/Media/MediaProcessingService.php",
-      "lines": 104,
+      "lines": 128,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -6421,7 +6511,7 @@
     },
     {
       "path": "drive/src/Sharing/ShareAccessService.php",
-      "lines": 112,
+      "lines": 132,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -6496,7 +6586,7 @@
     },
     {
       "path": "drive/src/Sharing/ShareTokenStore.php",
-      "lines": 151,
+      "lines": 182,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -6976,7 +7066,7 @@
     },
     {
       "path": "drive/src/View/ActivityCostPageRenderer.php",
-      "lines": 560,
+      "lines": 562,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -7007,6 +7097,21 @@
     {
       "path": "drive/src/View/Ec2PanelHelper.php",
       "lines": 69,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
+      "path": "drive/src/View/ExtractedTextReader.php",
+      "lines": 23,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -7186,7 +7291,7 @@
     },
     {
       "path": "drive/src/View/SharePageRenderer.php",
-      "lines": 151,
+      "lines": 247,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -7437,6 +7542,23 @@
       "issues": []
     },
     {
+      "path": "drive/tests/book_ai_layout.php",
+      "lines": 39,
+      "kind": "test script",
+      "classes": 0,
+      "functions": [
+        "aiCheck"
+      ],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": true,
+      "namespace": false,
+      "issues": []
+    },
+    {
       "path": "drive/tests/catalog_folder_paths_regression.php",
       "lines": 63,
       "kind": "test script",
@@ -7517,7 +7639,7 @@
     },
     {
       "path": "drive/tests/database_schema_contract_smoke.php",
-      "lines": 127,
+      "lines": 131,
       "kind": "test script",
       "classes": 0,
       "functions": [
@@ -8171,7 +8293,7 @@
     },
     {
       "path": "drive/tests/legal_timed_token_store_test.php",
-      "lines": 26,
+      "lines": 39,
       "kind": "test script",
       "classes": 0,
       "functions": [
@@ -8240,7 +8362,7 @@
     },
     {
       "path": "drive/tests/media_worker_behavior_regression.php",
-      "lines": 65,
+      "lines": 88,
       "kind": "test script",
       "classes": 0,
       "functions": [
@@ -8735,7 +8857,7 @@
     },
     {
       "path": "drive/tests/shared_transcript_reader.php",
-      "lines": 31,
+      "lines": 62,
       "kind": "test script",
       "classes": 0,
       "functions": [
@@ -9892,7 +10014,7 @@
     },
     {
       "path": "drive/js/background-tasks.js",
-      "lines": 1467,
+      "lines": 1472,
       "kind": "class/module",
       "classes": [
         "BackgroundTaskCenter"
@@ -9913,6 +10035,27 @@
         "jquery": 0,
         "json_consumers": 0,
         "response_checks": 20
+      },
+      "issues": []
+    },
+    {
+      "path": "drive/js/book-ai-formatter.js",
+      "lines": 106,
+      "kind": "class/module",
+      "classes": [
+        "BookAiFormatter"
+      ],
+      "functions": [],
+      "window_assign": [],
+      "window_func": [],
+      "top_vars": [],
+      "iife": false,
+      "ajax": {
+        "fetch": 1,
+        "xhr": 0,
+        "jquery": 0,
+        "json_consumers": 1,
+        "response_checks": 2
       },
       "issues": []
     },
@@ -10648,7 +10791,7 @@
     },
     {
       "path": "drive/js/media-processing.js",
-      "lines": 498,
+      "lines": 527,
       "kind": "class/module",
       "classes": [
         "MediaProcessingModule"
@@ -10788,7 +10931,7 @@
     },
     {
       "path": "drive/js/os-media-cloud.js",
-      "lines": 1107,
+      "lines": 1245,
       "kind": "class/module",
       "classes": [
         "ArcadeCloudMediaCloud"
@@ -11047,7 +11190,7 @@
     },
     {
       "path": "drive/js/share-reader.js",
-      "lines": 63,
+      "lines": 361,
       "kind": "class/module",
       "classes": [
         "SharedTextReader"
@@ -11058,11 +11201,11 @@
       "top_vars": [],
       "iife": false,
       "ajax": {
-        "fetch": 0,
+        "fetch": 1,
         "xhr": 0,
         "jquery": 0,
-        "json_consumers": 0,
-        "response_checks": 0
+        "json_consumers": 1,
+        "response_checks": 2
       },
       "issues": []
     },
@@ -11210,7 +11353,7 @@
     },
     {
       "path": "drive/js/so-folders.js",
-      "lines": 607,
+      "lines": 705,
       "kind": "class/module",
       "classes": [
         "ArcadeCloudOsFolderActions"
@@ -11223,11 +11366,11 @@
       "top_vars": [],
       "iife": false,
       "ajax": {
-        "fetch": 1,
+        "fetch": 2,
         "xhr": 0,
         "jquery": 0,
-        "json_consumers": 1,
-        "response_checks": 3
+        "json_consumers": 2,
+        "response_checks": 5
       },
       "issues": []
     },
@@ -11391,7 +11534,7 @@
     },
     {
       "path": "drive/js/so.js",
-      "lines": 1513,
+      "lines": 1528,
       "kind": "class/module",
       "classes": [
         "ArcadeCloudOsShell"
@@ -12136,7 +12279,7 @@
     },
     {
       "path": "drive/config/activity-cost-pricing.json",
-      "bytes": 1663,
+      "bytes": 2075,
       "valid": true,
       "root_type": "object",
       "keys": [
@@ -12163,7 +12306,7 @@
     },
     {
       "path": "drive/docs/runtime_endpoints.json",
-      "bytes": 149136,
+      "bytes": 149521,
       "valid": true,
       "root_type": "object",
       "keys": [
@@ -12222,7 +12365,7 @@
     },
     {
       "path": "tools/arcadecloud-aws-bridge/requests/fastdrive-gitops.json",
-      "bytes": 100,
+      "bytes": 90,
       "valid": true,
       "root_type": "object",
       "keys": [

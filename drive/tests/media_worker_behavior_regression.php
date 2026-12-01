@@ -69,6 +69,13 @@ try{
  $job=$jobs->claimNext('fixture');
  mediaCheck($job['parameters']===$selection,'selected interval and destination survive the queue');
  $result=$invoke('trimVideo',$job,$source,$dir);
+ $fileQuery = $db->prepare('SELECT Encriptado FROM FileS3 WHERE user_id_=? AND Ruta=? AND Nombre=? AND Found=1');
+ $fileQuery->execute([2, $result[0]['route'], $result[0]['name']]);
+ $catalogEntry = $fileQuery->get_result()->fetch_assoc();
+ mediaCheck($result[0]['route'] === dirname($record['_key']) . '/'
+    && ($catalogEntry['Encriptado'] ?? null) === basename($result[0]['key']),
+    'clip exists in the folder catalog before completion and without S3 sync');
+ $fileQuery->close();
  $jobs->complete($job['job_id'],$result);
  $clip=$dir.'/verify-trim.mp4';file_put_contents($clip,$outputs[0]['bytes']);
  mediaCheck($result[0]['name']==='segmento(00-00-02.350_a_00-00-05.550)-Audiencia.mp4','clip uses the interval and full source name');

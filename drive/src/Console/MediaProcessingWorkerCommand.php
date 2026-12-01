@@ -174,12 +174,11 @@ final class MediaProcessingWorkerCommand
             ? MediaProcessingJobRepository::EXPORT_PREFIX . $jobId . '.mp4'
             : $prefix . $jobId . '.mp4';
 
-        $route = (string)$job['source_route'];
-        $catalogPrefix = ltrim(rtrim($route, '/') . '/', '/');
-        $catalogKey = str_starts_with($key, $catalogPrefix) ? substr($key, strlen($catalogPrefix)) : $key;
+        // Match the catalog layout used by uploads and synchronization.
+        $route = $prefix;
         $output = $this->publish(
             $job,
-            ['route' => $route, 'key' => $key, 'name' => $name, 'catalog_key' => $catalogKey],
+            ['route' => $route, 'key' => $key, 'name' => $name, 'catalog_key' => basename($key)],
             $out,
             'video/mp4',
             ['segment_start_seconds' => (string)$start, 'segment_end_seconds' => (string)$end],
@@ -603,14 +602,12 @@ final class MediaProcessingWorkerCommand
             'hora' => date('H:i:s'),
         ];
 
-        $status = $catalog ? $this->generated->upsert(
-            (int)$job['user_id'],
-            $dest['name'],
-            $dest['catalog_key'] ?? $dest['key'],
-            $size,
-            $dbMeta,
-            $dest['route']
-        ) : 'temporary';
+        $status = 'temporary';
+        if ($catalog) {
+            $status = isset($dest['catalog_key'])
+                ? $this->generated->upsertInFolder((int)$job['user_id'], $dest['name'], $dest['catalog_key'], $size, $dbMeta, $dest['route'])
+                : $this->generated->upsert((int)$job['user_id'], $dest['name'], $dest['key'], $size, $dbMeta, $dest['route']);
+        }
 
         return [
             'name' => $dest['name'],

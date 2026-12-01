@@ -24,6 +24,7 @@ class BackgroundTaskCenter {
     this.busy = new Set();
     this.selected = new Set();
     this.bulkBusy = false;
+    this.pendingSegments = new Set();
   }
 
   init() {
@@ -44,6 +45,10 @@ class BackgroundTaskCenter {
       'background-tasks:refresh'
     ].forEach((name) => {
       this.document.addEventListener(name, () => this.window.setTimeout(() => this.refresh(), 350));
+    });
+
+    this.document.addEventListener('drive:media-segment-queued', event => {
+      if (event.detail?.jobId) this.pendingSegments.add('media:' + event.detail.jobId);
     });
 
     this.document.addEventListener('drive:client-upload-task', () => {
@@ -903,7 +908,8 @@ class BackgroundTaskCenter {
       const id = String(task.id || '');
       const before = previous.get(id);
       const now = String(task.status || '');
-      if (!before || before === now) return;
+      if ((!before && !this.pendingSegments.has(id)) || before === now) return;
+      if (['completed', 'failed', 'cancelled'].includes(now)) this.pendingSegments.delete(id);
       if (now === 'completed') {
         this.notify(`Tarea terminada: ${task.title || task.category || 'Tarea'}.`, 'success', 6500);
         this.refreshDriveIfRelevant(task);
@@ -919,16 +925,19 @@ class BackgroundTaskCenter {
     const kind = String(task && task.kind || '');
     if (!['media', 'transcribe'].includes(kind)) return;
 
+    const meta = task.metadata || {};
+    const route = String(meta.output_route || '');
     this.document.dispatchEvent(new CustomEvent('drive:storage-changed', {
-      detail: { source: 'background-task', task: task }
+      detail: { source: 'background-task', task, route, showNewest: meta.show_newest === true }
     }));
+
+    if (this.window.ArcadeCloudDesktop) return;
 
     if (this.document.visibilityState !== 'visible') return;
     if (typeof this.window.rutaActual === 'undefined' && typeof this.window.DRIVE_INITIAL_ROUTE === 'undefined') {
       return;
     }
 
-    const meta = task && task.metadata && typeof task.metadata === 'object' ? task.metadata : {};
     const expectedRoute = this.normalizeRoute(meta.output_route || '');
     const rawCurrentRoute = typeof this.window.rutaActual !== 'undefined'
       ? this.window.rutaActual

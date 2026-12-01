@@ -680,7 +680,8 @@ final class BackgroundTaskController extends AbstractJsonController
                     'overlap_before_seconds' => (int)($job['overlap_before'] ?? 0),
                     'overlap_after_seconds' => (int)($job['overlap_after'] ?? 0),
                     'outputs' => is_array($job['outputs'] ?? null) ? count($job['outputs']) : 0,
-                    'output_route' => (string)($job['source_route'] ?? ''),
+                    'output_route' => (string)($job['outputs'][0]['route'] ?? $job['source_route'] ?? ''),
+                    'show_newest' => $operation === 'trim_video' && !$download,
                 ],
             ];
         }

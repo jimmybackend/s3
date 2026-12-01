@@ -1376,7 +1376,9 @@ class ArcadeCloudDesktopRuntime {
     const affected = [detail.sourceRoute, detail.destinationRoute || detail.destination, detail.route].filter(Boolean);
     this.explorers.forEach(explorer => {
       if (!affected.length || affected.some(route => explorer.normalize(route) === explorer.route)) {
-        explorer.navigate(explorer.route, { replace: true, page: explorer.page, preserveScroll: true });
+        const showNewest = detail.showNewest === true;
+        explorer.navigate(explorer.route, { replace: true, page: showNewest ? 1 : explorer.page,
+          ...(showNewest ? {scroll: 0} : {preserveScroll: true}) });
       }
     });
   }

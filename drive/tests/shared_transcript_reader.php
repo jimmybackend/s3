@@ -55,6 +55,7 @@ check(str_contains($videoHtml, 'data-transcript-player') && str_contains($videoH
 check(!str_contains($videoHtml, 'data-transcript-video-link'), 'Public viewers never see the pairing form');
 $unlinkedHtml = $renderer->render('text', $share, $source, true, false, ['available' => false]);
 check(!str_contains($unlinkedHtml, 'data-transcript-video-link') && str_contains($unlinkedHtml, 'href="#segment-1"'), 'Unlinked public transcript retains text navigation');
+check(str_contains($unlinkedHtml, 'Este enlace de transcripción todavía no tiene un video disponible.'), 'Unavailable video is explained without exposing the owner form');
 $ownerHtml = $renderer->render('text', $share, $source, true, false, ['available' => true, 'link_csrf' => 'test', 'has_origin' => true, 'linked' => true]);
 check(str_contains($ownerHtml, 'data-use-original') && str_contains($ownerHtml, 'data-unlink-video'), 'Owner can share the source and remove the pairing');
 echo "Shared transcript reader: OK\n";

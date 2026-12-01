@@ -1030,6 +1030,7 @@ Escribe help o usa uno de los botones disponibles.</pre>
     <button type="button" data-file-action="translate" data-service-action><i class="fas fa-language"></i>Translate · Traducir</button>
     <button type="button" data-file-action="rekognition" data-service-action><i class="fas fa-tags"></i>Rekognition · Analizar imagen</button>
     <button type="button" data-file-action="comprehend" data-service-action><i class="fas fa-brain"></i>Comprehend · Analizar texto</button>
+    <button type="button" data-file-action="video-segment"><i class="fas fa-scissors"></i>Segmento de video</button>
     <button type="button" data-file-action="split-video" data-service-action><i class="fas fa-scissors"></i>Dividir video</button>
     <button type="button" data-file-action="extract-mp3" data-service-action><i class="fas fa-file-audio"></i>Extraer MP3</button>
     <button type="button" data-file-action="split-audio" data-service-action><i class="fas fa-scissors"></i>Dividir audio</button>

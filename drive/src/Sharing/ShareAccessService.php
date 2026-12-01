@@ -74,7 +74,27 @@ final class ShareAccessService
             'url' => $this->storage->presignedUrl($key,$ttl,($payload['legal_bridge']??false)===true && $download ? $name : null),
             'expira' => (string)($payload['expira'] ?? ''),
             'legacy' => $userId <= 0,
+            'owner_id' => $userId,
+            'legal_bridge' => ($payload['legal_bridge'] ?? false) === true,
+            'transcript_video_file_id' => (int)($payload['transcript_video_file_id'] ?? 0),
+            'transcript_video_token' => (string)($payload['transcript_video_token'] ?? ''),
         ];
+    }
+
+    public function transcriptVideoUrl(array $transcript, array $video): string
+    {
+        $remaining = 600;
+        foreach ([$transcript, $video] as $share) {
+            $expires = strtotime((string)($share['expira'] ?? ''));
+            if ($expires !== false) {
+                $remaining = min($remaining, $expires - time());
+            }
+        }
+        if ($remaining <= 0) {
+            throw new ShareException('El enlace del video venció.', 410);
+        }
+
+        return $this->storage->presignedUrl((string)$video['key'], '+' . $remaining . ' seconds');
     }
 
     public function readPublicContent(array $share): string

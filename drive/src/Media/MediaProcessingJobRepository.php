@@ -8,6 +8,9 @@ use RuntimeException;
 
 final class MediaProcessingJobRepository
 {
+    public const EXPORT_PREFIX = 'arcadecloud-media-exports/';
+    public const EXPORT_TTL = 86400;
+
     public function __construct(private mysqli $db)
     {
         $this->ensureSchema();
@@ -19,7 +22,8 @@ final class MediaProcessingJobRepository
         string $operation,
         int $parts,
         int $overlapBefore,
-        int $overlapAfter
+        int $overlapAfter,
+        array $parameters = []
     ): array {
         $jobId = bin2hex(random_bytes(16));
         $sourceFileId = (int)($source['id_'] ?? 0);
@@ -28,17 +32,18 @@ final class MediaProcessingJobRepository
         $sourceRoute = (string)($source['Ruta'] ?? '');
         $sourceBytes = max(0, (int)($source['Tamano'] ?? 0));
         $status = 'queued';
+        $parametersJson = $parameters === [] ? null : json_encode($parameters, JSON_THROW_ON_ERROR);
 
         $stmt = $this->db->prepare(
             'INSERT INTO MediaProcessingJobs '
-            . '(JobId,user_id_,SourceFileId,SourceKey,SourceName,SourceRoute,SourceBytes,Operation,Parts,OverlapBefore,OverlapAfter,Status,Progress,CreatedAt,UpdatedAt) '
-            . 'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,0,UTC_TIMESTAMP(),UTC_TIMESTAMP())'
+            . '(JobId,user_id_,SourceFileId,SourceKey,SourceName,SourceRoute,SourceBytes,Operation,Parts,OverlapBefore,OverlapAfter,Status,ParametersJson,Progress,CreatedAt,UpdatedAt) '
+            . 'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,0,UTC_TIMESTAMP(),UTC_TIMESTAMP())'
         );
         if (!$stmt) {
             throw new RuntimeException('No se pudo preparar la tarea multimedia: ' . $this->db->error);
         }
         $stmt->bind_param(
-            'siisssisiiis',
+            'siisssisiiiss',
             $jobId,
             $userId,
             $sourceFileId,
@@ -50,7 +55,8 @@ final class MediaProcessingJobRepository
             $parts,
             $overlapBefore,
             $overlapAfter,
-            $status
+            $status,
+            $parametersJson
         );
         if (!$stmt->execute()) {
             $error = $stmt->error;
@@ -413,6 +419,7 @@ final class MediaProcessingJobRepository
             'progress' => (int)($row['Progress'] ?? 0),
             'worker_id' => (string)($row['WorkerId'] ?? ''),
             'outputs' => $outputs,
+            'parameters' => json_decode((string)($row['ParametersJson'] ?? ''), true) ?: [],
             'error' => (string)($row['ErrorMessage'] ?? ''),
             'created_at' => (string)($row['CreatedAt'] ?? ''),
             'updated_at' => (string)($row['UpdatedAt'] ?? ''),
@@ -441,6 +448,7 @@ CREATE TABLE IF NOT EXISTS MediaProcessingJobs (
   Progress TINYINT UNSIGNED NOT NULL DEFAULT 0,
   WorkerId VARCHAR(191) NULL,
   OutputsJson LONGTEXT NULL,
+  ParametersJson TEXT NULL,
   ErrorMessage TEXT NULL,
   CreatedAt DATETIME NOT NULL,
   UpdatedAt DATETIME NOT NULL,
@@ -454,6 +462,25 @@ CREATE TABLE IF NOT EXISTS MediaProcessingJobs (
 SQL;
         if (!$this->db->query($sql)) {
             throw new RuntimeException('No se pudo preparar la cola multimedia: ' . $this->db->error);
+        }
+
+        $columns = $this->db->query("SHOW COLUMNS FROM MediaProcessingJobs LIKE 'ParametersJson'");
+        if (!$columns) {
+            throw new RuntimeException('No se pudo comprobar el esquema de la cola multimedia.');
+        }
+        $hasParameters = $columns->num_rows > 0;
+        $columns->free();
+        if (!$hasParameters) {
+            try {
+                if (!$this->db->query('ALTER TABLE MediaProcessingJobs ADD COLUMN ParametersJson TEXT NULL')
+                    && $this->db->errno !== 1060) {
+                    throw new RuntimeException('No se pudo actualizar el esquema de la cola multimedia.');
+                }
+            } catch (\mysqli_sql_exception $e) {
+                if ($e->getCode() !== 1060) {
+                    throw $e;
+                }
+            }
         }
     }
 }

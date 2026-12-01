@@ -618,16 +618,23 @@ final class BackgroundTaskController extends AbstractJsonController
 
             $operation = (string)($job['operation'] ?? '');
             $category = match ($operation) {
+                'trim_video' => 'Segmento de video',
                 'split_video' => 'División de video',
                 'split_audio' => 'División de audio',
                 'extract_mp3' => 'Extracción de MP3',
                 default => 'Procesamiento multimedia',
             };
+            $download = $operation === 'trim_video' && ($job['parameters']['destination'] ?? '') === 'download';
+            $downloadExpires = $download
+                ? strtotime($job['completed_at'] . ' UTC') + MediaProcessingJobRepository::EXPORT_TTL
+                : 0;
             $detail = match ($status) {
                 'queued' => 'En espera de un nodo multimedia disponible.',
                 'running' => 'Procesando en el nodo multimedia.',
                 'stopping' => 'Detención solicitada; el worker se detendrá en el siguiente punto seguro.',
-                'completed' => 'Archivos generados y guardados en la misma carpeta.',
+                'completed' => $download
+                    ? ($downloadExpires > time() ? 'Segmento disponible para descargar durante 24 horas.' : 'La descarga del segmento venció.')
+                    : 'Archivos generados y guardados en la misma carpeta.',
                 'failed' => (string)($job['error'] ?? 'El procesamiento multimedia falló.'),
                 'cancelled' => 'Tarea multimedia cancelada.',
                 default => 'Procesamiento multimedia.',
@@ -643,6 +650,10 @@ final class BackgroundTaskController extends AbstractJsonController
                 $actions[] = $this->uiAction('delete', 'Eliminar de Tareas', 'muted', true);
             } elseif ($status === 'completed') {
                 $actions[] = $this->uiAction('delete', 'Eliminar de Tareas', 'muted', true);
+            }
+
+            if ($status === 'completed' && $downloadExpires > time()) {
+                array_unshift($actions, $this->uiAction('download_segment', 'Descargar segmento', 'primary', false));
             }
 
             $progress = max(0, min(100, (int)($job['progress'] ?? 0)));

@@ -39,6 +39,25 @@ final class MediaProcessingController extends AbstractJsonController
                 JsonResponse::send($result, 202);
             }
 
+            $downloadJobId = $this->request->queryString('download_segment');
+            if ($downloadJobId !== '') {
+                $job = $jobs->getForUser($userId, $downloadJobId);
+                $output = $job['outputs'][0] ?? [];
+                $key = MediaProcessingJobRepository::EXPORT_PREFIX . $job['job_id'] . '.mp4';
+                $expires = strtotime($job['completed_at'] . ' UTC') + MediaProcessingJobRepository::EXPORT_TTL;
+                if ($job['status'] !== 'completed' || $job['operation'] !== 'trim_video'
+                    || ($job['parameters']['destination'] ?? '') !== 'download'
+                    || ($output['key'] ?? '') !== $key || $expires <= time()) {
+                    JsonResponse::send(['ok' => false, 'error' => 'La descarga ya no está disponible.'], 404);
+                }
+                $name = (string)$output['name'];
+                $url = $this->app->shareObjectStorage()->presignedUrl($key, '+' . min(600, $expires - time()) . ' seconds', $name);
+                header('Cache-Control: no-store, private');
+                header('Referrer-Policy: no-referrer');
+                header('Location: ' . $url, true, 303);
+                exit;
+            }
+
             if ($this->request->queryString('idle_status') === '1') {
                 // La UI también participa en la observación de inactividad. Esto
                 // permite iniciar/continuar el contador aunque el nodo esté

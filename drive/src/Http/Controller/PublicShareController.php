@@ -7,6 +7,7 @@ use ArcadeCloud\Drive\Core\DriveApplication;
 use ArcadeCloud\Drive\Http\JsonResponse;
 use ArcadeCloud\Drive\Http\Request;
 use ArcadeCloud\Drive\Sharing\ShareException;
+use ArcadeCloud\Drive\View\FileViewHelper;
 use ArcadeCloud\Drive\View\SharePageRenderer;
 use Throwable;
 
@@ -209,16 +210,61 @@ final class PublicShareController
                 ]);
             }
 
-            $content = $kind === 'text'
-                ? $this->contentFor($share, $token !== '')
-                : null;
+            $transcription = $this->request->queryString('Transcripcion') === '1';
+            $extraction = $this->request->queryString('Extraccion') === '1';
+            $videoEnabled = $endpointKind === 'texto' && $kind === 'text' && $transcription && !$extraction;
+            $video = $videoEnabled ? $this->transcriptionVideo($share) : null;
+            if ($videoEnabled && $this->request->queryString('video_stream') === '1') {
+                if ($video === null) {
+                    throw new ShareException('El video no está disponible para este enlace.', 404);
+                }
+                header('Location: ' . $video, true, 302);
+                exit;
+            }
 
+            $content = $kind === 'text' ? $this->contentFor($share, $token !== '') : null;
+            $videoOptions = $videoEnabled ? [
+                'available' => $video !== null,
+                'invalid' => $video === null && $this->request->queryString('video_token') !== '',
+            ] : null;
             header('Content-Type: text/html; charset=UTF-8');
-            echo $this->renderer->render($kind, $share, $content, $this->request->queryString('Transcripcion') === '1', $this->request->queryString('Extraccion') === '1');
+            echo $this->renderer->render($kind, $share, $content, $transcription, $extraction, $videoOptions);
         } catch (ShareException $e) {
             $this->renderError($e);
         } catch (Throwable $e) {
             $this->renderError(new ShareException('No se pudo abrir el enlace compartido.', 500));
+        }
+    }
+
+    private function transcriptionVideo(array $transcript): ?string
+    {
+        try {
+            $videoToken = $this->request->queryString('video_token');
+            if ($videoToken !== '') {
+                $video = $this->app->shareAccessService()->publicToken($videoToken);
+                $kind = $this->renderer->resolveKind('', (string)$video['tipo'], (string)$video['key']);
+                return $kind === 'video' ? (string)$video['url'] : null;
+            }
+
+            $userId = $this->authenticatedUserId();
+            $locator = $this->app->fileRecordLocator();
+            $file = $locator->requireReadableByKey($userId, (string)$transcript['key']);
+            $metadata = FileViewHelper::metadataArray($file['Metadatos'] ?? null);
+            if (($metadata['servicio'] ?? '') !== 'Amazon Transcribe' || !is_string($metadata['origen_encriptado'] ?? null)) {
+                return null;
+            }
+
+            $video = $locator->requireReadableByKey($userId, $metadata['origen_encriptado']);
+            $origin = FileViewHelper::metadataArray($video['Metadatos'] ?? null);
+            if (($origin['servicio'] ?? '') === 'ArcadeCloud Media Worker'
+                && ($origin['operacion'] ?? '') === 'extract_mp3'
+                && is_string($origin['origen_encriptado'] ?? null)) {
+                $video = $locator->requireReadableByKey($userId, $origin['origen_encriptado']);
+            }
+            $kind = $this->renderer->resolveKind('', '', (string)$video['Nombre']);
+            return $kind === 'video' ? $this->app->shareObjectStorage()->presignedUrl((string)$video['_key']) : null;
+        } catch (Throwable $e) {
+            return null;
         }
     }
 

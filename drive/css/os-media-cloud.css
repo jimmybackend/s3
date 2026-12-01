@@ -1459,3 +1459,33 @@
   width:30px;
   height:30px;
 }
+
+.ac-segment-dialog {
+  width: min(37rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: 1.25rem;
+  color: #f0f5ff;
+  background: #16233c;
+  border: 1px solid #7391bc;
+  border-radius: .75rem;
+}
+.ac-segment-dialog::backdrop { background: rgb(5 12 28 / .72); }
+.ac-segment-dialog h2 { font-size: 1.2rem; }
+.ac-segment-fields {
+  display: grid;
+  grid-template-columns: auto minmax(5rem, 1fr) auto;
+  gap: .5rem;
+  align-items: center;
+}
+.ac-segment-dialog button, .ac-segment-dialog input {
+  width: auto;
+  min-width: 0;
+  padding: .35rem .6rem;
+  color: inherit;
+  background: #223652;
+  border: 1px solid #7391bc;
+  border-radius: .35rem;
+}
+.ac-segment-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.ac-segment-dialog [role="alert"] { color: #ffb8b8; }

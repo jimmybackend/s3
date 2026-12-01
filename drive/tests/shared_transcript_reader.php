@@ -45,4 +45,11 @@ check(str_contains($renderer->render('text', $share, $source, true), 'data-initi
 check(str_contains($renderer->render('text', $share, json_encode($ocr), true), 'data-initial-mode="raw"'), 'Transcripcion never selects book');
 check(str_contains($renderer->render('text', $share, $source, false, true), 'data-initial-mode="raw"'), 'Extraccion never selects transcript');
 check(str_contains($renderer->render('text', $share, '{"texto":"general"}'), 'data-initial-mode="raw"'), 'Unrecognized JSON remains raw');
+$withVideo = ['available' => true, 'invalid' => false];
+$videoHtml = $renderer->render('text', $share, $source, true, false, $withVideo);
+check(str_contains($videoHtml, 'data-transcript-video') && str_contains($videoHtml, 'data-start="1.34" data-end="23.799"'), 'Opt-in video and precise segment times');
+check(!str_contains($renderer->render('text', $share, $source, false, false, $withVideo), 'data-transcript-video'), 'Autodetected transcript alone does not enable video');
+check(!str_contains($renderer->render('text', $share, json_encode($ocr), true, false, $withVideo), 'data-transcript-video'), 'OCR JSON does not enable video');
+check(!str_contains($renderer->render('text', $share, $source, true, true, $withVideo), 'data-transcript-video'), 'Extraction takes priority over transcript video');
+check(str_contains($renderer->render('text', $share, $source, true, false, ['available' => false, 'invalid' => false]), 'data-transcript-video-link'), 'Public transcript can pair a shared video');
 echo "Shared transcript reader: OK\n";

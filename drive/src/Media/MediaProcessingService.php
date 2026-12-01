@@ -36,7 +36,22 @@ final class MediaProcessingService
         $before = max(0, min(60, (int)($input['overlap_before'] ?? 3)));
         $after = max(0, min(60, (int)($input['overlap_after'] ?? 3)));
 
-        if ($operation === 'split_video') {
+        $parameters = [];
+        if ($operation === 'trim_video') {
+            if ($ext !== 'mp4') {
+                throw new RuntimeException('La exportación de segmentos requiere un MP4.');
+            }
+            $start = $this->segmentTime($input['start'] ?? null);
+            $end = isset($input['end']) && $input['end'] !== '' ? $this->segmentTime($input['end']) : null;
+            $destination = $input['destination'] ?? '';
+            if (($end !== null && $end <= $start) || !in_array($destination, ['folder', 'download'], true)) {
+                throw new RuntimeException('Elige un destino y un fin posterior al inicio.');
+            }
+            $parameters = ['start' => $start, 'end' => $end, 'destination' => $destination];
+            $parts = 1;
+            $before = 0;
+            $after = 0;
+        } elseif ($operation === 'split_video') {
             if (!in_array($ext, self::VIDEO, true)) {
                 throw new RuntimeException('Este archivo no es un video soportado para división.');
             }
@@ -68,7 +83,8 @@ final class MediaProcessingService
                 $operation,
                 $parts,
                 $before,
-                $after
+                $after,
+                $parameters
             )
         );
         $node = (array)$admitted['node'];
@@ -86,6 +102,14 @@ final class MediaProcessingService
     public function recent(int $userId): array
     {
         return ['ok' => true, 'jobs' => $this->jobs->recentForUser($userId)];
+    }
+
+    private function segmentTime(mixed $value): float
+    {
+        if (!is_numeric($value) || !is_finite((float)$value) || (float)$value < 0 || (float)$value > 100000000) {
+            throw new RuntimeException('Indica un tiempo válido para el segmento.');
+        }
+        return round((float)$value, 3);
     }
 
     private function boolValue(mixed $value): bool

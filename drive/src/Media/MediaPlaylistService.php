@@ -45,6 +45,7 @@ final class MediaPlaylistService
             $item = [
                 'key' => $key,
                 'nombre' => $name,
+                'bytes' => max(0, (int)($row['Tamano'] ?? 0)),
                 'src' => 'ver_archivo.php?archivo=' . rawurlencode($key),
             ];
 

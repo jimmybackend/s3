@@ -2095,6 +2095,7 @@ CREATE TABLE IF NOT EXISTS `MediaProcessingJobs` (
   `Progress` tinyint unsigned NOT NULL DEFAULT 0,
   `WorkerId` varchar(191) DEFAULT NULL,
   `OutputsJson` longtext,
+  `ParametersJson` text,
   `ErrorMessage` text,
   `CreatedAt` datetime NOT NULL,
   `UpdatedAt` datetime NOT NULL,

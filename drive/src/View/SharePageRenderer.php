@@ -87,7 +87,7 @@ final class SharePageRenderer
             . '<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             . '<title>' . $this->e($name) . ' · ArcadeCloud Drive</title><link rel="icon" href="ellogo.png">'
             . '<link rel="stylesheet" href="css/styles.css"><link rel="stylesheet" href="' . $assets . '">'
-            . '<script src="js/book-ai-formatter.js?v=3" defer></script><script src="js/share-reader.js?v=7" defer></script></head>'
+            . '<script src="js/book-ai-formatter.js?v=3" defer></script><script src="js/share-reader.js?v=8" defer></script></head>'
             . '<body class="ui-theme theme-neon-green theme-dark vision-normal share-page">'
             . '<header class="share-header"><a href="./" class="share-brand"><img src="ellogo.png" alt="" width="50" height="40">ArcadeCloud <strong>Drive</strong></a><span>Servidor privado de Esforzados</span></header>'
             . '<main class="share-shell"><div class="share-heading"><span class="share-eyebrow">' . ($transcription && $kind === 'text' ? 'Lectura de documento' : $this->e($titleSuffix)) . '</span>'
@@ -169,7 +169,14 @@ final class SharePageRenderer
                     }
                     $html .= '</details>';
                 }
-                if ($hasVideo) $html .= $this->videoPanel($segments);
+                if ($hasVideo) {
+                    $html .= $this->videoPanel($segments);
+                } elseif ($segments) {
+                    $message = ($videoOptions['linked'] ?? false)
+                        ? 'El video vinculado ya no está disponible.'
+                        : 'Este enlace de transcripción todavía no tiene un video disponible.';
+                    $html .= '<p class="transcript-video-unavailable">' . $message . '</p>';
+                }
                 $html .= '<div class="transcript-lines" data-transcript-lines>';
             }
         }

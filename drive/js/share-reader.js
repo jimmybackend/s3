@@ -91,7 +91,6 @@
       }
       const page = new URL(window.location.href);
       page.searchParams.delete('video_token');
-      page.hash = '';
       const response = await fetch(page, {
         method: 'POST',
         credentials: 'same-origin',
@@ -100,7 +99,8 @@
       });
       const result = await response.json();
       if (!response.ok || !result.ok) throw new Error(result.message || 'No se pudo vincular el video.');
-      window.location.assign(page);
+      window.history.replaceState(window.history.state, '', page);
+      window.location.reload();
     } catch (error) {
       status.textContent = error.message;
       submit.disabled = false;
@@ -161,7 +161,10 @@
         opener = document.activeElement;
         player.show();
       }
-      if (!video.getAttribute('src')) video.src = stream.href;
+      if (!video.getAttribute('src')) {
+        video.preload = 'metadata';
+        video.src = stream.href;
+      }
       videoStatus.textContent = '';
       if (seconds !== null) seek(seconds);
       play();
@@ -211,12 +214,23 @@
         videoStatus.textContent = 'No se pudo reproducir el video. Comprueba que el enlace siga vigente.';
       }
     });
+    const openLinkedSegment = () => {
+      if (mode !== 'transcript' || !/^#segment-[1-9]\d*$/.test(window.location.hash)) return;
+      const row = document.getElementById(window.location.hash.slice(1));
+      if (row && lines.contains(row) && row.hasAttribute('data-start')) {
+        openPlayer(Number(row.dataset.start));
+      }
+    };
     lines.addEventListener('click', event => {
       const link = event.target.closest('[data-start] .segment-meta a');
-      if (!link) return;
+      if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      openPlayer(Number(link.closest('[data-start]').dataset.start));
+      const hash = link.hash;
+      if (hash !== window.location.hash) window.history.replaceState(window.history.state, '', hash);
+      openLinkedSegment();
     });
+    window.addEventListener('hashchange', openLinkedSegment);
+    openLinkedSegment();
     followVideo?.addEventListener('change', () => followTime(true));
   }
   window.addEventListener('pagehide', () => video?.pause());

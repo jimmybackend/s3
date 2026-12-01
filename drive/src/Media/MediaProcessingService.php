@@ -43,11 +43,10 @@ final class MediaProcessingService
             }
             $start = $this->segmentTime($input['start'] ?? null);
             $end = isset($input['end']) && $input['end'] !== '' ? $this->segmentTime($input['end']) : null;
-            $destination = $input['destination'] ?? '';
-            if (($end !== null && $end <= $start) || !in_array($destination, ['folder', 'download'], true)) {
-                throw new RuntimeException('Elige un destino y un fin posterior al inicio.');
+            if ($end !== null && $end <= $start) {
+                throw new RuntimeException('El fin debe ser posterior al inicio.');
             }
-            $parameters = ['start' => $start, 'end' => $end, 'destination' => $destination];
+            $parameters = ['start' => $start, 'end' => $end, 'destination' => 'folder'];
             $parts = 1;
             $before = 0;
             $after = 0;

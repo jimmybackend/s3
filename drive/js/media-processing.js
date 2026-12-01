@@ -153,11 +153,9 @@ class MediaProcessingModule {
         : '<i class="fas fa-shield-alt mr-1"></i>El original permanece intacto. Las partes se guardarán en la misma carpeta como <code>-parte1</code>, <code>-parte2</code>, etc.';
     }
     if (resultInfo && button.selection) {
-      const {startLabel, endLabel, destination} = button.selection;
+      const {startLabel, endLabel} = button.selection;
       const range = startLabel + ' – ' + (endLabel || 'Fin del video');
-      resultInfo.textContent = range + (destination === 'download'
-        ? ' · Podrás descargar el segmento desde Tareas durante 24 horas.'
-        : ' · El MP4 se guardará en la misma carpeta.');
+      resultInfo.textContent = range + ' · El MP4 se guardará en la misma carpeta.';
     }
     if (authorization) authorization.checked = false;
     if (authorizationWrap) authorizationWrap.classList.add('d-none');
@@ -418,6 +416,10 @@ class MediaProcessingModule {
         (data.message || 'La tarea fue creada. Puedes cerrar esta ventana y seguir trabajando.') + nodeMessage
       );
       if (submit) submit.textContent = 'Tarea creada';
+      const jobId = data.job?.job_id;
+      if (operation === 'trim_video' && jobId) {
+        this.document.dispatchEvent(new CustomEvent('drive:media-segment-queued', { detail: { jobId } }));
+      }
       this.document.dispatchEvent(new CustomEvent('background-tasks:refresh'));
       this.document.dispatchEvent(new CustomEvent('drive:storage-changed'));
       if (this.window.jQuery && this.window.jQuery.fn.modal) {
@@ -462,7 +464,7 @@ class MediaProcessingModule {
     if (button.selection) {
       body.set('start', String(button.selection.start));
       body.set('end', button.selection.end === null ? '' : String(button.selection.end));
-      body.set('destination', button.selection.destination);
+      body.set('destination', 'folder');
     }
 
     const response = await this.window.fetch(this.endpoint, {

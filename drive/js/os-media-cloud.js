@@ -520,8 +520,7 @@ class ArcadeCloudMediaCloud {
         <p data-segment-feedback role="alert"></p>
         <div class="ac-segment-actions">
           <button type="button" data-preview>Previsualizar segmento</button>
-          <button type="button" data-export="download">Descargar segmento</button>
-          <button type="button" data-export="folder">Guardar en la misma carpeta</button>
+          <button type="button" data-save-segment>Guardar segmento</button>
           <button type="submit">Cerrar</button>
         </div>
       </form>`;
@@ -540,7 +539,7 @@ class ArcadeCloudMediaCloud {
       const input = button.dataset.mark === 'start' ? startInput : endInput;
       input.value = hours + ':' + minutes + ':' + remainder + '.' + fraction;
     }));
-    const apply = (destination) => {
+    const apply = (save) => {
       const start = this.parseSegmentTime(startInput.value);
       const end = endInput.value.trim() ? this.parseSegmentTime(endInput.value) : null;
       const duration = this.video.duration;
@@ -552,14 +551,14 @@ class ArcadeCloudMediaCloud {
         return;
       }
       const processing = this.window.ArcadeCloudDrive?.modules?.mediaProcessing;
-      if (destination && !processing) {
+      if (save && !processing) {
         feedback.textContent = 'No se pudo abrir el procesamiento multimedia. Recarga la página.';
         return;
       }
       dialog.close();
-      if (destination) {
+      if (save) {
         processing.openSegment(item, {
-          start, end, duration, destination,
+          start, end, duration,
           startLabel: startInput.value.trim(),
           endLabel: endInput.value.trim(),
         });
@@ -569,8 +568,8 @@ class ArcadeCloudMediaCloud {
       this.video.currentTime = start;
       this.video.play().catch(() => this.showStatus('Pulsa Reproducir para previsualizar el segmento.'));
     };
-    q('[data-preview]').addEventListener('click', () => apply(''));
-    dialog.querySelectorAll('[data-export]').forEach(button => button.addEventListener('click', () => apply(button.dataset.export)));
+    q('[data-preview]').addEventListener('click', () => apply(false));
+    q('[data-save-segment]').addEventListener('click', () => apply(true));
     dialog.addEventListener('close', () => {
       if (this.state.items[this.state.index] === item) {
         this.segmentStartText = startInput.value;

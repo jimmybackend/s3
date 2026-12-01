@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const fs=require('node:fs');
 const source=fs.readFileSync(require('node:path').join(__dirname,'../js/background-tasks.js'),'utf8').replace('BackgroundTaskCenter.boot();','globalThis.TaskCenterClass=BackgroundTaskCenter;');
-const context={URL,console:{warn(){}},setTimeout,clearTimeout};vm.createContext(context);vm.runInContext(source,context);
+const context={URL,CustomEvent:class {constructor(type, options){this.type=type;this.detail=options.detail;}},console:{warn(){}},setTimeout,clearTimeout};vm.createContext(context);vm.runInContext(source,context);
 (async()=>{
  let requests=0,resolveResponse;let notifications=0;
  const win={location:{href:'https://fixture.invalid/so.php'},fetch:()=>{requests++;return new Promise(resolve=>resolveResponse=resolve);}};
@@ -51,6 +51,28 @@ const context={URL,console:{warn(){}},setTimeout,clearTimeout};vm.createContext(
  center.serverTasks=[];center.serverSummary={active:5,running:5};
  win.ArcadeCloudUploadManager.taskSnapshots=()=>[{...local,status:'running'}];
  center.mergeClientTasks();assert.equal(center.summary.active,6,'other aggregated server tasks are preserved');
+
+ const events=[];
+ const osCenter=new context.TaskCenterClass({ArcadeCloudDesktop:{}},{
+  visibilityState:'visible',dispatchEvent:event=>events.push(event)
+ });
+ osCenter.notify=()=>{};
+ osCenter.pendingSegments.add('media:clip');
+ osCenter.tasks=[{id:'media:clip',kind:'media',status:'completed',
+  metadata:{output_route:'Data2/original/',show_newest:true}}];
+ osCenter.notifyTransitions(new Map());
+ osCenter.notifyTransitions(new Map());
+ assert.equal(events.length,1,'a segment that completes before the first poll still refreshes once');
+ assert.equal(events[0].detail.route,'Data2/original/');
+ assert.equal(events[0].detail.showNewest,true);
+ const {ArcadeCloudDesktopRuntime}=require('../js/os-window-manager.js');
+ const navigations=[];
+ const windows=['Data2/original/','Data2/other/'].map(route=>({
+  route,page:3,normalize:value=>value,navigate:(path,options)=>navigations.push([path,options])
+ }));
+ ArcadeCloudDesktopRuntime.prototype.refreshAffected.call({explorers:windows},events[0].detail);
+ assert.deepEqual(navigations,[['Data2/original/',{replace:true,page:1,scroll:0}]],
+  'only the output folder opens its newest page');
 
  console.log('Background tasks refresh/render: bounded requests, recovery and visible terminal rows OK');
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -69,21 +69,43 @@
   const video = content.querySelector('[data-transcript-video]');
   const followVideo = content.querySelector('[data-transcript-follow]');
   const videoStatus = content.querySelector('[data-video-status]');
-  const videoLink = content.querySelector('[data-transcript-video-link]');
-  videoLink?.addEventListener('submit', event => {
+  const player = content.querySelector('[data-transcript-player]');
+  content.querySelectorAll('[data-transcript-video-link]').forEach(videoLink => videoLink.addEventListener('submit', async event => {
     event.preventDefault();
+    const status = videoLink.querySelector('[data-video-link-status]');
+    const submit = videoLink.querySelector('button[type="submit"]');
+    submit.disabled = true;
     try {
-      const link = new URL(videoLink.querySelector('input').value);
-      const token = link.searchParams.get('t') || link.searchParams.get('token');
-      if (link.origin !== window.location.origin || !token) throw new Error();
+      const body = new URLSearchParams({action: 'link_transcript_video'});
+      if (videoLink.hasAttribute('data-unlink-video')) {
+        body.set('unlink', '1');
+      } else if (videoLink.hasAttribute('data-use-original')) {
+        body.set('use_original', '1');
+      } else {
+        const link = new URL(videoLink.querySelector('input').value);
+        const token = link.searchParams.get('t') || link.searchParams.get('token') || '';
+        if (link.origin !== window.location.origin || !/^[a-f0-9]{32}$/.test(token)) {
+          throw new Error('Usa un enlace de video compartido desde este servidor.');
+        }
+        body.set('video_token', token);
+      }
       const page = new URL(window.location.href);
-      page.searchParams.set('video_token', token);
+      page.searchParams.delete('video_token');
       page.hash = '';
+      const response = await fetch(page, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {'X-Drive-CSRF': videoLink.dataset.csrf},
+        body,
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.message || 'No se pudo vincular el video.');
       window.location.assign(page);
-    } catch (_) {
-      videoStatus.textContent = 'Pega un enlace compartido de video de este servidor.';
+    } catch (error) {
+      status.textContent = error.message;
+      submit.disabled = false;
     }
-  });
+  }));
 
   const lines = content.querySelector('[data-transcript-lines]');
   const timed = lines ? [...lines.querySelectorAll('[data-start]')].map(row => ({
@@ -93,7 +115,7 @@
   })).sort((a, b) => a.start - b.start) : [];
   let currentLine = null;
   const followTime = (forceScroll = false) => {
-    if (!video || mode !== 'transcript') return;
+    if (!player?.open || mode !== 'transcript') return;
     const seconds = video.currentTime;
     // Find the last segment that starts at or before the playhead.
     let low = 0, high = timed.length;
@@ -110,8 +132,11 @@
     if (!currentLine) return;
     currentLine.setAttribute('aria-current', 'true');
     if (followVideo?.checked) {
-      const offset = currentLine.getBoundingClientRect().top - lines.getBoundingClientRect().top;
-      lines.scrollTop += offset - lines.clientHeight / 3;
+      const rect = currentLine.getBoundingClientRect();
+      const playerTop = player.getBoundingClientRect().top;
+      if (rect.top < 0 || rect.bottom > playerTop) {
+        currentLine.scrollIntoView({block: 'start', behavior: 'instant'});
+      }
     }
   };
   if (video) {
@@ -121,13 +146,52 @@
     let retryAt = 0;
     let position = 0;
     let resume = false;
+    let opener = null;
+    const toggle = player.querySelector('[data-toggle-transcript-video]');
+    const play = () => video.play().catch(error => {
+      if (error.name === 'NotAllowedError') videoStatus.textContent = 'Pulsa Reproducir para iniciar el video.';
+    });
+    const seek = (seconds) => {
+      const limit = Number.isFinite(video.duration) ? video.duration : Number.POSITIVE_INFINITY;
+      position = Math.max(0, Math.min(seconds, limit));
+      video.currentTime = position;
+    };
+    const openPlayer = (seconds = null) => {
+      if (!player.open) {
+        opener = document.activeElement;
+        player.show();
+      }
+      if (!video.getAttribute('src')) video.src = stream.href;
+      videoStatus.textContent = '';
+      if (seconds !== null) seek(seconds);
+      play();
+    };
+    const closePlayer = () => {
+      video.pause();
+      if (player.open) player.close();
+      currentLine?.removeAttribute('aria-current');
+      currentLine = null;
+      opener?.focus({preventScroll: true});
+    };
+    content.querySelector('[data-open-transcript-video]').addEventListener('click', () => openPlayer());
+    player.querySelector('[data-close-transcript-video]').addEventListener('click', closePlayer);
+    player.addEventListener('keydown', event => {
+      if (event.key === 'Escape') closePlayer();
+    });
+    player.querySelectorAll('[data-offset]').forEach(button => button.addEventListener('click', () => {
+      seek(video.currentTime + Number(button.dataset.offset));
+    }));
+    toggle.addEventListener('click', () => video.paused ? play() : video.pause());
     video.addEventListener('timeupdate', () => {
       position = video.currentTime;
       followTime();
     });
     video.addEventListener('seeked', () => followTime());
-    video.addEventListener('play', () => { resume = true; });
-    video.addEventListener('pause', () => { if (!video.error) resume = false; });
+    video.addEventListener('play', () => { resume = true; toggle.textContent = 'Pausar'; });
+    video.addEventListener('pause', () => {
+      if (!video.error) resume = false;
+      toggle.textContent = 'Reproducir';
+    });
     video.addEventListener('error', () => {
       if (!retryAt || Date.now() - retryAt > 10000) {
         const previousPosition = position;
@@ -137,7 +201,7 @@
         const restore = () => {
           video.removeEventListener('error', cancelRestore);
           if (previousPosition < video.duration) video.currentTime = previousPosition;
-          if (continuePlaying) video.play().catch(() => {});
+          if (continuePlaying && player.open) play();
         };
         const cancelRestore = () => video.removeEventListener('loadedmetadata', restore);
         video.addEventListener('loadedmetadata', restore, {once: true});
@@ -147,13 +211,11 @@
         videoStatus.textContent = 'No se pudo reproducir el video. Comprueba que el enlace siga vigente.';
       }
     });
-    video.src = stream.href;
     lines.addEventListener('click', event => {
       const link = event.target.closest('[data-start] .segment-meta a');
       if (!link) return;
       event.preventDefault();
-      video.currentTime = Number(link.closest('[data-start]').dataset.start);
-      followTime(true);
+      openPlayer(Number(link.closest('[data-start]').dataset.start));
     });
     followVideo?.addEventListener('change', () => followTime(true));
   }
@@ -202,7 +264,10 @@
     reader.querySelectorAll('[data-json-mode]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.jsonMode === value)));
     const continuousButton = document.getElementById('reader-mode');
     if (continuousButton) continuousButton.hidden = value !== 'transcript';
-    if (value !== 'transcript') video?.pause();
+    if (value !== 'transcript') {
+      video?.pause();
+      if (player?.open) player.close();
+    }
     else followTime(true);
     if (dialog) {
       if (value === 'pages' && !dialog.open) dialog.showModal();

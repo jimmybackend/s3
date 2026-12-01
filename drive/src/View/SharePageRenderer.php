@@ -82,12 +82,12 @@ final class SharePageRenderer
         if ($kind === 'text') {
             $body = $this->textBody((string)$content, $transcription, $extraction, $videoOptions);
         }
-        $assets = 'css/share-reader.css?v=8';
+        $assets = 'css/share-reader.css?v=9';
         return '<!doctype html>' . "\n"
             . '<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             . '<title>' . $this->e($name) . ' · ArcadeCloud Drive</title><link rel="icon" href="ellogo.png">'
             . '<link rel="stylesheet" href="css/styles.css"><link rel="stylesheet" href="' . $assets . '">'
-            . '<script src="js/book-ai-formatter.js?v=3" defer></script><script src="js/share-reader.js?v=6" defer></script></head>'
+            . '<script src="js/book-ai-formatter.js?v=3" defer></script><script src="js/share-reader.js?v=7" defer></script></head>'
             . '<body class="ui-theme theme-neon-green theme-dark vision-normal share-page">'
             . '<header class="share-header"><a href="./" class="share-brand"><img src="ellogo.png" alt="" width="50" height="40">ArcadeCloud <strong>Drive</strong></a><span>Servidor privado de Esforzados</span></header>'
             . '<main class="share-shell"><div class="share-heading"><span class="share-eyebrow">' . ($transcription && $kind === 'text' ? 'Lectura de documento' : $this->e($titleSuffix)) . '</span>'
@@ -147,8 +147,29 @@ final class SharePageRenderer
         if ($parsed !== null) {
             $html .= '<div data-reader-panel="transcript"' . ($mode !== 'transcript' ? ' hidden' : '') . '>';
             if ($showVideo) {
-                $html .= '<div class="transcript-layout' . ($hasVideo ? ' has-video' : '') . '">';
-                $html .= $this->videoPanel($hasVideo, $videoOptions['invalid'], $segments);
+                $csrf = (string)($videoOptions['link_csrf'] ?? '');
+                if ($csrf !== '') {
+                    $label = ($videoOptions['linked'] ?? false) ? 'Cambiar video del enlace público' : 'Vincular video al enlace público';
+                    $html .= '<details class="transcript-video-link"><summary>' . $label . '</summary>';
+                    if ($videoOptions['has_origin'] ?? false) {
+                        $html .= '<form data-transcript-video-link data-use-original data-csrf="' . $this->e($csrf) . '">'
+                            . '<p>Quien tenga este enlace podrá reproducir el video original.</p>'
+                            . '<button type="submit">Compartir video original</button>'
+                            . '<p data-video-link-status role="status"></p></form>';
+                    }
+                    $html .= '<form data-transcript-video-link data-csrf="' . $this->e($csrf) . '">'
+                        . '<label for="transcript-video-link">Enlace de un video que ya compartiste</label>'
+                        . '<input id="transcript-video-link" type="url" required>'
+                        . '<button type="submit">Guardar video para los lectores</button>'
+                        . '<p data-video-link-status role="status"></p></form>';
+                    if ($videoOptions['linked'] ?? false) {
+                        $html .= '<form data-transcript-video-link data-unlink-video data-csrf="' . $this->e($csrf) . '">'
+                            . '<button type="submit">Quitar video del enlace público</button>'
+                            . '<p data-video-link-status role="status"></p></form>';
+                    }
+                    $html .= '</details>';
+                }
+                if ($hasVideo) $html .= $this->videoPanel($segments);
                 $html .= '<div class="transcript-lines" data-transcript-lines>';
             }
         }
@@ -164,28 +185,27 @@ final class SharePageRenderer
             $html .= '<article class="reader-segment" id="segment-' . ($i + 1) . '"' . $timing . '><div class="segment-meta"><a href="#segment-' . ($i + 1) . '">' . TranscriptReader::timestamp($segment['start']) . '–' . TranscriptReader::timestamp($segment['end']) . '</a><span>' . $this->e($label) . '</span></div><p class="reader-text">' . $this->e($segment['text']) . '</p></article>';
         }
         if (!$segments && (!$isJson || $parsed !== null)) $html .= '<pre class="reader-text reader-plain">' . $this->e($text) . '</pre>';
-        if ($showVideo) $html .= '</div></div>';
+        if ($showVideo) $html .= '</div>';
         if ($parsed !== null) $html .= '</div>';
         return $html . '</div></section>';
     }
 
-    private function videoPanel(bool $available, bool $invalid, array $segments): string
+    private function videoPanel(array $segments): string
     {
-        $html = '<div class="transcript-video-panel">';
-        if ($available) {
-            $timed = array_filter($segments, static fn(array $segment): bool => $segment['start'] !== null);
-            $html .= '<video controls playsinline preload="metadata" aria-label="Video de la transcripción" data-transcript-video></video>';
-            if ($timed) {
-                $html .= '<label class="transcript-follow"><input type="checkbox" data-transcript-follow checked> Seguir video</label>';
-            }
-            return $html . '<p data-video-status role="status"></p></div>';
+        $timed = array_filter($segments, static fn(array $segment): bool => $segment['start'] !== null);
+        $html = '<button type="button" class="transcript-open-video" data-open-transcript-video>Ver video</button>'
+            . '<dialog class="transcript-player" aria-labelledby="transcript-player-title" data-transcript-player>'
+            . '<header><strong id="transcript-player-title">Video de la transcripción</strong>'
+            . '<button type="button" data-close-transcript-video aria-label="Cerrar video">×</button></header>'
+            . '<video controls playsinline preload="none" aria-label="Video de la transcripción" data-transcript-video></video>'
+            . '<div class="transcript-player-controls">'
+            . '<button type="button" data-offset="-10">−10 s</button>'
+            . '<button type="button" data-toggle-transcript-video>Reproducir</button>'
+            . '<button type="button" data-offset="10">+10 s</button>';
+        if ($timed) {
+            $html .= '<label class="transcript-follow"><input type="checkbox" data-transcript-follow checked> Seguir video</label>';
         }
-
-        return $html . '<form data-transcript-video-link>'
-            . '<label for="transcript-video-link">Enlace compartido del video</label>'
-            . '<input id="transcript-video-link" type="url" placeholder="Pega el enlace del video de ArcadeCloud" required>'
-            . '<button type="submit">Ver video con la transcripción</button>'
-            . '<p data-video-status role="status">' . ($invalid ? 'El enlace del video no está disponible o venció.' : '') . '</p></form></div>';
+        return $html . '</div><p data-video-status role="status"></p></dialog>';
     }
 
     public function error(string $message): string

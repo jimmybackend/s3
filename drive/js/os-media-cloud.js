@@ -443,7 +443,15 @@ class ArcadeCloudMediaCloud {
     this.applySavedGeometry();
     if (type !== 'video') this.setVideoMode('cloud', false);
     this.renderPlaylist();
-    await this.loadIndex(index, true);
+    await this.loadIndex(index, !options.segmentEditor);
+    if (options.segmentEditor) {
+      const selected = this.state.items[index];
+      const showEditor = () => {
+        if (!this.el.hidden && this.state.items[this.state.index] === selected) this.openSegmentEditor();
+      };
+      if (this.video.readyState >= 1) showEditor();
+      else this.video.addEventListener('loadedmetadata', showEditor, {once: true});
+    }
     return this;
   }
 
@@ -489,6 +497,7 @@ class ArcadeCloudMediaCloud {
 
   openSegmentEditor() {
     const item = this.state.items[this.state.index];
+    if (this.document.querySelector('.ac-segment-dialog')) return;
     if (!this.segmentSource || !item || !Number.isFinite(this.video.duration)) {
       this.showStatus('Espera a que el reproductor cargue la duración del MP4.');
       return;

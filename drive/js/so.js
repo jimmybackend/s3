@@ -214,7 +214,7 @@ class ArcadeCloudOsShell {
       text:['open','open-with','edit',...common,'details','polly','comprehend','security-lock'],
       image:['open',...common,'wallpaper','details','textract','translate','rekognition','security-lock'],
       audio:['open',...common,'details','transcribe','split-audio','security-lock'],
-      video:['open',...common,'details','transcribe','split-video','extract-mp3','security-lock'],
+      video:['open','video-segment',...common,'details','transcribe','split-video','extract-mp3','security-lock'],
       pdf:['open','open-tab',...common,'details','textract','translate','security-lock'],
       doc:['open','office',...common,'details','security-lock'],
       other:['open','open-with','office','edit',...common,'details','security-lock']
@@ -227,6 +227,7 @@ class ArcadeCloudOsShell {
       rekognition:'Identifica elementos y características de una imagen.',
       transcribe:'Convierte las palabras del audio o video en una transcripción.',
       'split-audio':'Separa el archivo de audio en segmentos.',
+      'video-segment':'Previsualiza o exporta un tramo del MP4.',
       'split-video':'Divide el video en segmentos.',
       'extract-mp3':'Obtiene el audio de un video y lo guarda en MP3.',
       'security-lock':'Protege el archivo mediante una contraseña.'
@@ -361,6 +362,8 @@ class ArcadeCloudOsShell {
     this.setContextAction('translate', !multi && !locked && entry.dataset.translate === '1');
     this.setContextAction('rekognition', !multi && !locked && entry.dataset.rekognition === '1');
     this.setContextAction('comprehend', !multi && !locked && entry.dataset.comprehend === '1');
+    this.setContextAction('video-segment', !multi && !locked && entry.dataset.ext?.toLowerCase() === 'mp4'
+      && Boolean(entry.dataset.openUrl && entry.dataset.key));
     this.setContextAction('split-video', !multi && !locked && entry.dataset.video === '1');
     this.setContextAction('extract-mp3', !multi && !locked && entry.dataset.video === '1');
     this.setContextAction('split-audio', !multi && !locked && entry.dataset.audio === '1');
@@ -1381,6 +1384,18 @@ class ArcadeCloudOsShell {
       translate: () => this.invokeGlobal('abrirModalTraducir', [key, name]),
       rekognition: () => this.invokeGlobal('abrirModalRekognition', [key]),
       comprehend: () => this.invokeComprehend(key, name),
+      'video-segment': async () => {
+        try {
+          const player = this.window.ArcadeCloudMediaCloud;
+          const file = this.window.ArcadeCloudFileApplications?.fileFromEntry(entry);
+          if (!player || !file || file.locked || file.extension !== 'mp4') {
+            throw new Error('El editor de segmentos requiere un MP4 disponible.');
+          }
+          await player.open(file, {type: 'video', segmentEditor: true});
+        } catch (error) {
+          this.notify(error.message || 'No se pudo abrir el editor de segmentos.', 'warning');
+        }
+      },
       'split-video': () => this.invokeMediaProcessing(entry, 'split_video'),
       'extract-mp3': () => this.invokeMediaProcessing(entry, 'extract_mp3'),
       'split-audio': () => this.invokeMediaProcessing(entry, 'split_audio')

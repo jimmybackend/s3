@@ -73,6 +73,37 @@ final class ShareTokenStore
         }
     }
 
+    public function linkTranscriptVideo(string $token, int $owner, ?string $videoToken, int $videoFileId = 0): void
+    {
+        $handle = @fopen($this->path, 'r+');
+        if ($handle === false) {
+            throw new ShareException('Enlace no disponible.', 404);
+        }
+
+        try {
+            if (!flock($handle, LOCK_EX)) {
+                throw new ShareException('No se pudo actualizar el enlace.', 503);
+            }
+            $tokens = $this->withoutExpired($this->readFromHandle($handle));
+            $transcript = $tokens[$token] ?? [];
+            $video = $videoToken === null ? [] : ($tokens[$videoToken] ?? []);
+            if ($owner <= 0 || (int)($transcript['user_id'] ?? 0) !== $owner
+                || ($transcript['legal_bridge'] ?? false)
+                || ($videoToken !== null && $videoFileId <= 0 && ((int)($video['user_id'] ?? 0) !== $owner || ($video['legal_bridge'] ?? false)))) {
+                throw new ShareException('Selecciona un enlace vigente de un video compartido desde tu cuenta.', 403);
+            }
+            unset($tokens[$token]['transcript_video_token'], $tokens[$token]['transcript_video_file_id']);
+            if ($videoFileId > 0) {
+                $tokens[$token]['transcript_video_file_id'] = $videoFileId;
+            } elseif ($videoToken !== null) {
+                $tokens[$token]['transcript_video_token'] = $videoToken;
+            }
+            $this->writeToHandle($handle, $tokens);
+        } finally {
+            fclose($handle);
+        }
+    }
+
     public function revokeBridge(string $token,int $owner): void
     {
         if (!preg_match('/^[a-f0-9]{32}$/D',$token) || $owner<1) throw new ShareException('Enlace no disponible.',404);

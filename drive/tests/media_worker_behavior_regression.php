@@ -30,6 +30,9 @@ try{
  $app=(new ReflectionClass(DriveApplication::class))->newInstanceWithoutConstructor();
  foreach(['s3'=>$s3,'bucket'=>'fixture','db'=>$db] as $p=>$v)(new ReflectionProperty($app,$p))->setValue($app,$v);
  $jobs=new MediaProcessingJobRepository($db);
+ $db->query('ALTER TABLE MediaProcessingJobs DROP COLUMN ParametersJson');
+ $jobs=new MediaProcessingJobRepository($db);
+ mediaCheck($db->query("SHOW COLUMNS FROM MediaProcessingJobs LIKE 'ParametersJson'")->num_rows===1,'existing queues gain segment parameters');
  $worker=(new ReflectionClass(MediaProcessingWorkerCommand::class))->newInstanceWithoutConstructor();
  foreach(['app'=>$app,'jobs'=>$jobs,'generated'=>new GeneratedFileRepository($db)]as $p=>$v)(new ReflectionProperty($worker,$p))->setValue($worker,$v);
  $invoke=static fn(string $name,...$args)=>(new ReflectionMethod($worker,$name))->invoke($worker,...$args);
@@ -59,6 +62,26 @@ try{
  try{$invoke('extractMp3',$job,$source,$dir);throw new LogicException('Cancellation ignored');}
  catch(RuntimeException $e){mediaCheck(str_starts_with($e->getMessage(),'[CANCELLED]'),'cancel requested prevents more work');}
  mediaCheck(count($outputs)===$count,'cancelled job publishes nothing else');
+ $jobs->markCancelled($job['job_id']);
+ $outputs=[];
+ $selection=['start'=>2.35,'end'=>5.55,'destination'=>'folder'];
+ $job=$jobs->enqueue(2,$record,'trim_video',1,0,0,$selection);
+ $job=$jobs->claimNext('fixture');
+ mediaCheck($job['parameters']===$selection,'selected interval and destination survive the queue');
+ $result=$invoke('trimVideo',$job,$source,$dir);
+ $jobs->complete($job['job_id'],$result);
+ $clip=$dir.'/verify-trim.mp4';file_put_contents($clip,$outputs[0]['bytes']);
+ mediaCheck($result[0]['name']==='segmento(00-00-02.350_a_00-00-05.550)-Audiencia.mp4','clip uses the interval and full source name');
+ mediaCheck(abs($invoke('probeDuration',$clip)-3.2)<0.15,'precise MP4 clip duration');
+ $audio=$invoke('runProcess',['ffprobe','-v','error','-select_streams','a','-show_entries','stream=codec_type','-of','csv=p=0',$clip],true);
+ mediaCheck(trim($audio)==='audio','MP4 clip preserves audio');
+ $outputs=[];
+ $job=$jobs->enqueue(2,$record,'trim_video',1,0,0,['start'=>9.0,'end'=>null,'destination'=>'download']);
+ $job=$jobs->claimNext('fixture');
+ $result=$invoke('trimVideo',$job,$source,$dir);
+ mediaCheck($result[0]['db_status']==='temporary' && str_starts_with($result[0]['key'],MediaProcessingJobRepository::EXPORT_PREFIX),'download stays out of the folder');
+ mediaCheck((int)$db->query('SELECT COUNT(*) n FROM FileS3 WHERE user_id_=2 AND Found=1')->fetch_assoc()['n']===5,'only the saved trim is added to the catalog');
+ mediaCheck(hash_file('sha256',$source)===$digest,'both exports preserve the original source');
 }finally{
  foreach(glob($dir.'/*')?:[]as $f)unlink($f);rmdir($dir);$db->query("DROP DATABASE `$database`");
 }

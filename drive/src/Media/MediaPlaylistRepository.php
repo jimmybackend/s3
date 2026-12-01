@@ -15,7 +15,7 @@ final class MediaPlaylistRepository
     public function listForRoute(int $userId, string $route): array
     {
         $sql = "
-            SELECT Nombre, Encriptado, Ruta, AccessType, Fecha
+            SELECT Nombre, Encriptado, Ruta, AccessType, Fecha, Tamano
             FROM FileS3
             WHERE user_id_ = ?
               AND Ruta = ?

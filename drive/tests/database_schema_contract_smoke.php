@@ -29,11 +29,15 @@ foreach ($iterator as $file) {
     if (str_contains($path, DIRECTORY_SEPARATOR . '.git' . DIRECTORY_SEPARATOR)) {
         continue;
     }
+    if (dirname($path) === $repo . '/drive/migrations'
+        && preg_match('/^\d{8}_[a-z0-9_]+\.sql$/D', basename($path))) {
+        continue;
+    }
     $sqlFiles[] = $path;
 }
 sort($sqlFiles);
 
-schemaContract($sqlFiles === [$canonical], 'adbbmis1_Cloud.sql es el único archivo SQL del repositorio');
+schemaContract($sqlFiles === [$canonical], 'adbbmis1_Cloud.sql es el único esquema completo fuera de las migraciones versionadas');
 schemaContract(is_readable($canonical), 'SQL canónico legible');
 
 $content = (string)file_get_contents($canonical);

@@ -13,6 +13,11 @@ class ArcadeCloudMediaCloud {
     this.current = null;
     this.videoMode = 'cloud';
     this.videoAspect = 16 / 9;
+    this.segmentEnd = null;
+    this.segmentSource = '';
+    this.segmentStartText = '';
+    this.segmentEndText = '';
+    this.videoEndedAtSegment = false;
     this.videoScreen = null;
     this.videoInlineHost = null;
     this.videoScreenBody = null;
@@ -222,6 +227,9 @@ class ArcadeCloudMediaCloud {
                   <strong data-media-title>Sin reproducción</strong>
                   <small><span data-media-counter>0 / 0</span><span class="ac-media-stream-badge"><i class="fas fa-bolt"></i> streaming</span></small>
                 </div>
+                <button type="button" class="ac-video-mode-toggle" data-video-segment hidden>
+                  <i class="fas fa-scissors" aria-hidden="true"></i><span>Segmento</span>
+                </button>
                 <button type="button" class="ac-video-mode-toggle" data-video-mode-toggle hidden title="Sacar video a pantalla flotante">
                   <i class="fas fa-display"></i><span>Pantalla</span>
                 </button>
@@ -325,6 +333,9 @@ class ArcadeCloudMediaCloud {
     });
     q('[data-media-pin]').addEventListener('click', () => this.setPinned(!this.state.pinned));
     q('[data-video-mode-toggle]').addEventListener('click', () => this.toggleVideoMode());
+    q('[data-video-segment]').addEventListener('click', () => this.openSegmentEditor());
+    this.video.addEventListener('timeupdate', () => this.pauseAtSegmentEnd());
+    this.video.addEventListener('ended', () => this.pauseAtSegmentEnd());
     this.videoScreen?.querySelector('[data-video-return]')?.addEventListener('click', () => this.setVideoMode('cloud'));
     this.videoScreen?.querySelector('[data-video-screen-close]')?.addEventListener('click', () => this.setVideoMode('cloud'));
     this.videoScreen?.querySelector('[data-video-screen-fullscreen]')?.addEventListener('click', () => this.requestVideoFullscreen());
@@ -380,6 +391,11 @@ class ArcadeCloudMediaCloud {
         if (player === this.video) this.updateVideoPresentation();
       });
       player.addEventListener('ended', () => {
+        if (player === this.video && this.videoEndedAtSegment) {
+          this.videoEndedAtSegment = false;
+          this.updatePlayButton();
+          return;
+        }
         if (this.state.index + 1 < this.state.items.length) this.loadIndex(this.state.index + 1, true);
         else this.updatePlayButton();
       });
@@ -437,6 +453,17 @@ class ArcadeCloudMediaCloud {
     if (index >= this.state.items.length) index = 0;
     this.state.index = index;
     const item = this.state.items[index];
+    const segmentSource = this.state.type === 'video' && item.key && /\.mp4$/i.test(item.nombre || '')
+      ? item.key
+      : '';
+    this.segmentEnd = null;
+    this.videoEndedAtSegment = false;
+    if (segmentSource !== this.segmentSource) {
+      this.segmentStartText = '';
+      this.segmentEndText = '';
+    }
+    this.segmentSource = segmentSource;
+    this.el.querySelector('[data-video-segment]').hidden = !segmentSource;
     const player = this.currentPlayer();
     const other = this.state.type === 'video' ? this.audio : this.video;
 
@@ -458,6 +485,108 @@ class ArcadeCloudMediaCloud {
     if (autoplay) {
       try { await player.play(); } catch (_) { this.updatePlayButton(); }
     }
+  }
+
+  openSegmentEditor() {
+    const item = this.state.items[this.state.index];
+    if (!this.segmentSource || !item || !Number.isFinite(this.video.duration)) {
+      this.showStatus('Espera a que el reproductor cargue la duración del MP4.');
+      return;
+    }
+    const dialog = this.document.createElement('dialog');
+    dialog.className = 'ac-segment-dialog';
+    dialog.setAttribute('aria-labelledby', 'ac-segment-title');
+    dialog.innerHTML = `
+      <form method="dialog">
+        <h2 id="ac-segment-title">Seleccionar segmento</h2>
+        <p>Escribe un tiempo en minutos y segundos (20:33) o en horas, minutos y segundos (01:20:33).</p>
+        <div class="ac-segment-fields">
+          <label for="ac-segment-start">Inicio</label>
+          <input id="ac-segment-start" type="text" maxlength="18" placeholder="00:00" autofocus>
+          <button type="button" data-mark="start">Marcar inicio actual</button>
+          <label for="ac-segment-end">Fin</label>
+          <input id="ac-segment-end" type="text" maxlength="18" placeholder="Fin del video">
+          <button type="button" data-mark="end">Marcar fin actual</button>
+        </div>
+        <p data-segment-feedback role="alert"></p>
+        <div class="ac-segment-actions">
+          <button type="button" data-preview>Previsualizar segmento</button>
+          <button type="button" data-export="download">Descargar segmento</button>
+          <button type="button" data-export="folder">Guardar en la misma carpeta</button>
+          <button type="submit">Cerrar</button>
+        </div>
+      </form>`;
+    const q = selector => dialog.querySelector(selector);
+    const startInput = q('#ac-segment-start');
+    const endInput = q('#ac-segment-end');
+    startInput.value = this.segmentStartText || '00:00';
+    endInput.value = this.segmentEndText || '';
+    dialog.querySelectorAll('[data-mark]').forEach(button => button.addEventListener('click', () => {
+      const time = Math.floor(this.video.currentTime * 1000);
+      const seconds = Math.floor(time / 1000);
+      const hours = String(Math.floor(seconds / 3600)).padStart(2, '0');
+      const minutes = String(Math.floor(seconds / 60) % 60).padStart(2, '0');
+      const remainder = String(seconds % 60).padStart(2, '0');
+      const fraction = String(time % 1000).padStart(3, '0');
+      const input = button.dataset.mark === 'start' ? startInput : endInput;
+      input.value = hours + ':' + minutes + ':' + remainder + '.' + fraction;
+    }));
+    const apply = (destination) => {
+      const start = this.parseSegmentTime(startInput.value);
+      const end = endInput.value.trim() ? this.parseSegmentTime(endInput.value) : null;
+      const duration = this.video.duration;
+      const feedback = q('[data-segment-feedback]');
+      if (this.state.items[this.state.index] !== item || !Number.isFinite(duration)
+          || !Number.isFinite(start) || start >= duration
+          || (end !== null && (!Number.isFinite(end) || end <= start || end > duration))) {
+        feedback.textContent = 'Indica un inicio dentro del video y un fin posterior al inicio, o déjalo vacío.';
+        return;
+      }
+      const processing = this.window.ArcadeCloudDrive?.modules?.mediaProcessing;
+      if (destination && !processing) {
+        feedback.textContent = 'No se pudo abrir el procesamiento multimedia. Recarga la página.';
+        return;
+      }
+      dialog.close();
+      if (destination) {
+        processing.openSegment(item, {
+          start, end, duration, destination,
+          startLabel: startInput.value.trim(),
+          endLabel: endInput.value.trim(),
+        });
+        return;
+      }
+      this.segmentEnd = end;
+      this.video.currentTime = start;
+      this.video.play().catch(() => this.showStatus('Pulsa Reproducir para previsualizar el segmento.'));
+    };
+    q('[data-preview]').addEventListener('click', () => apply(''));
+    dialog.querySelectorAll('[data-export]').forEach(button => button.addEventListener('click', () => apply(button.dataset.export)));
+    dialog.addEventListener('close', () => {
+      if (this.state.items[this.state.index] === item) {
+        this.segmentStartText = startInput.value;
+        this.segmentEndText = endInput.value;
+      }
+      dialog.remove();
+    }, {once: true});
+    this.document.body.append(dialog);
+    dialog.showModal();
+  }
+
+  parseSegmentTime(value) {
+    const match = /^(?:(\d+):)?(\d+):([0-5]\d)(?:[.,](\d{1,3}))?$/.exec(value.trim());
+    if (!match || (match[1] && Number(match[2]) >= 60)) return NaN;
+    return Number(match[1] || 0) * 3600 + Number(match[2]) * 60 + Number(match[3])
+      + Number('0.' + (match[4] || 0));
+  }
+
+  pauseAtSegmentEnd() {
+    if (this.segmentEnd === null || this.video.currentTime < this.segmentEnd) return;
+    const end = this.segmentEnd;
+    this.videoEndedAtSegment = this.video.ended || end >= this.video.duration;
+    this.segmentEnd = null;
+    this.video.pause();
+    if (this.video.currentTime > end) this.video.currentTime = end;
   }
 
   currentPlayer() {

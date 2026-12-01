@@ -30,6 +30,7 @@ final class MediaProcessingWorkerCommand
             );
         }
 
+        $nextExportCleanup = 0;
         do {
             // Un nodo incapaz no debe reclamar un job para fallarlo después.
             // El preflight se ejecuta antes de tocar la cola y se repite dentro
@@ -46,6 +47,14 @@ final class MediaProcessingWorkerCommand
                 continue;
             }
 
+            if (time() >= $nextExportCleanup) {
+                $nextExportCleanup = time() + 3600;
+                try {
+                    $this->purgeExpiredExports();
+                } catch (\Throwable $e) {
+                    error_log('[ArcadeCloud media-worker] Limpieza de segmentos: ' . $e->getMessage());
+                }
+            }
             $job = $this->jobs->claimNext($this->workerId());
             if ($job === null) {
                 $this->node->handleIdle($this->jobs);
@@ -122,6 +131,7 @@ final class MediaProcessingWorkerCommand
             $this->assertNotCancelled($jobId);
 
             $outputs = match ((string)$job['operation']) {
+                'trim_video' => $this->trimVideo($job, $sourcePath, $workDir),
                 'extract_mp3' => $this->extractMp3($job, $sourcePath, $workDir),
                 'split_video', 'split_audio' => $this->splitMedia($job, $sourcePath, $workDir),
                 default => throw new RuntimeException('Operación multimedia desconocida.'),
@@ -130,6 +140,76 @@ final class MediaProcessingWorkerCommand
             return $outputs;
         } finally {
             $this->removeTree($workDir);
+        }
+    }
+
+    private function trimVideo(array $job, string $sourcePath, string $workDir): array
+    {
+        $jobId = (string)$job['job_id'];
+        $parameters = $job['parameters'];
+        $start = (float)$parameters['start'];
+        $duration = $this->probeDuration($sourcePath);
+        $end = (float)($parameters['end'] ?? $duration);
+        if ($start < 0 || $end <= $start || $end > $duration + 0.001) {
+            throw new RuntimeException('El segmento queda fuera de la duración del video.');
+        }
+
+        $end = min($end, $duration);
+        $bounds = $this->segmentClock($start) . '_a_' . $this->segmentClock($end);
+        $name = 'segmento(' . $bounds . ')-' . $job['source_name'];
+        if (mb_strlen($name) > 255) {
+            $name = mb_substr($name, 0, 251) . '.mp4';
+        }
+        $out = $workDir . '/segment.mp4';
+        $length = $end - $start;
+        $this->transcodeVideoSegment($sourcePath, $out, 'mp4', $start, $length, 1, $jobId);
+        $this->assertMediaOutput($out, 1);
+        $this->assertNotCancelled($jobId);
+        $this->jobs->progress($jobId, 75);
+
+        $download = $parameters['destination'] === 'download';
+        $directory = dirname((string)$job['source_key']);
+        $prefix = $directory === '.' ? '' : rtrim($directory, '/') . '/';
+        $key = $download
+            ? MediaProcessingJobRepository::EXPORT_PREFIX . $jobId . '.mp4'
+            : $prefix . $jobId . '.mp4';
+
+        $route = (string)$job['source_route'];
+        $catalogPrefix = ltrim(rtrim($route, '/') . '/', '/');
+        $catalogKey = str_starts_with($key, $catalogPrefix) ? substr($key, strlen($catalogPrefix)) : $key;
+        $output = $this->publish(
+            $job,
+            ['route' => $route, 'key' => $key, 'name' => $name, 'catalog_key' => $catalogKey],
+            $out,
+            'video/mp4',
+            ['segment_start_seconds' => (string)$start, 'segment_end_seconds' => (string)$end],
+            !$download
+        );
+        return [$output];
+    }
+
+    private function segmentClock(float $seconds): string
+    {
+        $ms = (int)round($seconds * 1000);
+        $whole = intdiv($ms, 1000);
+        $clock = sprintf('%02d-%02d-%02d', intdiv($whole, 3600), intdiv($whole % 3600, 60), $whole % 60);
+        return $ms % 1000 ? $clock . sprintf('.%03d', $ms % 1000) : $clock;
+    }
+
+    private function purgeExpiredExports(): void
+    {
+        $s3 = $this->app->s3();
+        $bucket = $this->app->bucket();
+        $prefix = MediaProcessingJobRepository::EXPORT_PREFIX;
+        $cutoff = time() - MediaProcessingJobRepository::EXPORT_TTL;
+        foreach ($s3->getPaginator('ListObjectsV2', ['Bucket' => $bucket, 'Prefix' => $prefix]) as $page) {
+            foreach ($page['Contents'] ?? [] as $object) {
+                $key = (string)$object['Key'];
+                if (preg_match('~^[a-f0-9]{32}\.mp4$~D', substr($key, strlen($prefix)))
+                    && $object['LastModified']->getTimestamp() < $cutoff) {
+                    $s3->deleteObject(['Bucket' => $bucket, 'Key' => $key]);
+                }
+            }
         }
     }
 
@@ -358,7 +438,8 @@ final class MediaProcessingWorkerCommand
         string $sourceExt,
         float $start,
         float $length,
-        int $part
+        int $part,
+        ?string $trimJobId = null
     ): void {
         $encoders = [];
         if ($this->ffmpegHasEncoder('libx264')) $encoders[] = 'libx264';
@@ -377,11 +458,12 @@ final class MediaProcessingWorkerCommand
             $command = [
                 'ffmpeg','-hide_banner','-loglevel','warning','-nostdin','-y',
                 '-fflags','+genpts',
+                ...($trimJobId !== null ? ['-ss', sprintf('%.3f', $start)] : []),
                 '-i',$sourcePath,
-                '-ss',sprintf('%.3f',$start),
+                ...($trimJobId === null ? ['-ss', sprintf('%.3f', $start)] : []),
                 '-t',sprintf('%.3f',$length),
-                '-map','0:v:0',
-                '-map','0:a:0?',
+                '-map',$trimJobId === null ? '0:v:0' : '0:V:0',
+                '-map',$trimJobId === null ? '0:a:0?' : '0:a?',
                 '-sn','-dn',
                 '-map_metadata','-1',
                 '-map_chapters','-1',
@@ -409,7 +491,7 @@ final class MediaProcessingWorkerCommand
 
             $command = array_merge($command, [
                 '-max_muxing_queue_size','4096',
-                '-avoid_negative_ts','make_zero',
+                '-avoid_negative_ts',$trimJobId === null ? 'make_zero' : 'disabled',
             ]);
             if (in_array($sourceExt, ['mp4','m4v','mov'], true)) {
                 $command = array_merge($command, ['-movflags','+faststart']);
@@ -418,12 +500,18 @@ final class MediaProcessingWorkerCommand
             if ($muxer !== '') {
                 $command = array_merge($command, ['-f',$muxer]);
             }
+            if ($trimJobId !== null) {
+                array_push($command, '-nostats', '-progress', 'pipe:1');
+            }
             $command[] = $out;
 
             try {
-                $this->runProcess($command);
+                $this->runProcess($command, false, $trimJobId, $length);
                 return;
             } catch (\Throwable $e) {
+                if (str_starts_with($e->getMessage(), '[CANCELLED]')) {
+                    throw $e;
+                }
                 $errors[] = $videoEncoder . ': ' . $e->getMessage();
                 error_log(
                     '[ArcadeCloud media-worker] recodificación ' . $videoEncoder
@@ -456,7 +544,8 @@ final class MediaProcessingWorkerCommand
         array $dest,
         string $localPath,
         string $contentType,
-        array $extraMeta
+        array $extraMeta,
+        bool $catalog = true
     ): array {
         $size = (int)filesize($localPath);
         $metadata = array_merge([
@@ -465,14 +554,38 @@ final class MediaProcessingWorkerCommand
             'job-id' => (string)$job['job_id'],
         ], $extraMeta);
 
-        $this->app->s3()->putObject([
-            'Bucket' => $this->app->bucket(),
-            'Key' => $dest['key'],
-            'SourceFile' => $localPath,
-            'ACL' => 'private',
-            'ContentType' => $contentType,
-            'Metadata' => $metadata,
-        ]);
+        $s3 = $this->app->s3();
+        $bucket = $this->app->bucket();
+        if ($job['operation'] === 'trim_video' && $size > 5 * 1024 * 1024 * 1024) {
+            $body = fopen($localPath, 'rb');
+            if (!$body) throw new RuntimeException('No se pudo leer el MP4 para enviarlo a S3.');
+            try {
+                $s3->upload($bucket, $dest['key'], $body, 'private', [
+                    'params' => ['ContentType' => $contentType, 'Metadata' => $metadata],
+                ]);
+            } catch (\Aws\Exception\MultipartUploadException $e) {
+                $upload = $e->getState()->getId();
+                if (!empty($upload['UploadId'])) {
+                    try {
+                        $s3->abortMultipartUpload($upload);
+                    } catch (\Throwable $cleanupError) {
+                        error_log('[ArcadeCloud media-worker] ' . $cleanupError->getMessage());
+                    }
+                }
+                throw $e;
+            } finally {
+                if (is_resource($body)) fclose($body);
+            }
+        } else {
+            $s3->putObject([
+                'Bucket' => $bucket,
+                'Key' => $dest['key'],
+                'SourceFile' => $localPath,
+                'ACL' => 'private',
+                'ContentType' => $contentType,
+                'Metadata' => $metadata,
+            ]);
+        }
 
         $dbMeta = [
             'tipo' => $contentType,
@@ -490,14 +603,14 @@ final class MediaProcessingWorkerCommand
             'hora' => date('H:i:s'),
         ];
 
-        $status = $this->generated->upsert(
+        $status = $catalog ? $this->generated->upsert(
             (int)$job['user_id'],
             $dest['name'],
-            $dest['key'],
+            $dest['catalog_key'] ?? $dest['key'],
             $size,
             $dbMeta,
             $dest['route']
-        );
+        ) : 'temporary';
 
         return [
             'name' => $dest['name'],
@@ -640,7 +753,12 @@ final class MediaProcessingWorkerCommand
         return is_finite($seconds) && $seconds > 0.0 ? $seconds : 0.0;
     }
 
-    private function runProcess(array $command, bool $capture = false): string
+    private function runProcess(
+        array $command,
+        bool $capture = false,
+        ?string $jobId = null,
+        float $duration = 0.0
+    ): string
     {
         $binary = (string)($command[0] ?? '');
         if ($binary === '') {
@@ -668,12 +786,19 @@ final class MediaProcessingWorkerCommand
         $stderr = '';
         $lastStatus = null;
         $limit = 256 * 1024;
+        $progressBuffer = '';
+        $reported = 10;
+        $nextCancellationCheck = 0;
 
         stream_set_blocking($pipes[1], false);
         stream_set_blocking($pipes[2], false);
 
         try {
             while (true) {
+                if ($jobId !== null && time() >= $nextCancellationCheck) {
+                    $nextCancellationCheck = time() + 2;
+                    $this->assertNotCancelled($jobId);
+                }
                 $read = [];
                 if (!feof($pipes[1])) $read[] = $pipes[1];
                 if (!feof($pipes[2])) $read[] = $pipes[2];
@@ -686,7 +811,18 @@ final class MediaProcessingWorkerCommand
                         foreach ($read as $stream) {
                             $chunk = (string)fread($stream, 8192);
                             if ($chunk === '') continue;
-                            if ($stream === $pipes[1] && strlen($stdout) < $limit) {
+                            if ($stream === $pipes[1] && $jobId !== null) {
+                                $lines = explode("\n", $progressBuffer . $chunk);
+                                $progressBuffer = array_pop($lines);
+                                foreach ($lines as $line) {
+                                    if (!preg_match('/^out_time_us=(\d+)$/', trim($line), $match)) continue;
+                                    $progress = 10 + (int)min(60, 60 * (int)$match[1] / 1000000 / $duration);
+                                    if ($progress > $reported) {
+                                        $this->jobs->progress($jobId, $progress);
+                                        $reported = $progress;
+                                    }
+                                }
+                            } elseif ($stream === $pipes[1] && strlen($stdout) < $limit) {
                                 $stdout .= substr($chunk, 0, $limit - strlen($stdout));
                             } elseif ($stream === $pipes[2] && strlen($stderr) < $limit) {
                                 $stderr .= substr($chunk, 0, $limit - strlen($stderr));
@@ -712,12 +848,14 @@ final class MediaProcessingWorkerCommand
             if (is_string($tail) && $tail !== '' && strlen($stderr) < $limit) {
                 $stderr .= substr($tail, 0, $limit - strlen($stderr));
             }
+        } catch (\Throwable $e) {
+            proc_terminate($process, 9);
+            throw $e;
         } finally {
             fclose($pipes[1]);
             fclose($pipes[2]);
+            $code = proc_close($process);
         }
-
-        $code = proc_close($process);
         if ($code === -1 && is_array($lastStatus)) {
             $observed = (int)($lastStatus['exitcode'] ?? -1);
             if ($observed >= 0) {

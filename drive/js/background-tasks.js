@@ -440,6 +440,11 @@ class BackgroundTaskCenter {
 
         const button = event.target.closest('[data-bg-task-action]');
         if (!button) return;
+        if (button.dataset.bgTaskAction === 'download_segment') {
+          const jobId = /^media:([a-f0-9]{32})$/.exec(button.dataset.taskId || '')?.[1];
+          if (jobId) this.window.location.assign('media_processing.php?download_segment=' + jobId);
+          return;
+        }
         this.performAction(button);
       });
 

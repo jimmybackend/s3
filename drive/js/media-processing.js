@@ -88,11 +88,13 @@ class MediaProcessingModule {
     return {
       split_video: 'Dividir video',
       split_audio: 'Dividir audio',
-      extract_mp3: 'Extraer audio MP3'
+      extract_mp3: 'Extraer audio MP3',
+      trim_video: 'Exportar segmento de video'
     }[operation] || 'Procesar archivo';
   }
 
   submitLabel(operation) {
+    if (operation === 'trim_video') return 'Exportar segmento';
     return operation === 'extract_mp3' ? 'Extraer audio' : 'Iniciar división';
   }
 
@@ -101,6 +103,13 @@ class MediaProcessingModule {
       /^\[(NODE_START_AUTH_REQUIRED|NODE_RATE_REQUIRED|MEDIA_WORKER_UNAVAILABLE|DEPENDENCY_MISSING|CAPACITY_INSUFFICIENT)\]\s*/,
       ''
     );
+  }
+
+  openSegment(item, selection) {
+    this.openModal({
+      dataset: {key: item.key, nombre: item.nombre, bytes: item.bytes || 0},
+      selection
+    }, 'trim_video');
   }
 
   openModal(button, operation) {
@@ -131,16 +140,24 @@ class MediaProcessingModule {
     if (file) file.textContent = name || 'Archivo';
     if (size) size.textContent = this.formatBytes(bytes);
     if (duration) duration.textContent = 'Consultando…';
+    const usesParts = operation === 'split_audio' || operation === 'split_video';
     if (parts) {
       parts.value = '2';
-      parts.disabled = operation === 'extract_mp3';
+      parts.disabled = !usesParts;
     }
-    if (partsGroup) partsGroup.classList.toggle('d-none', operation === 'extract_mp3');
-    if (overlap) overlap.classList.toggle('d-none', operation === 'extract_mp3');
+    if (partsGroup) partsGroup.classList.toggle('d-none', !usesParts);
+    if (overlap) overlap.classList.toggle('d-none', !usesParts);
     if (resultInfo) {
       resultInfo.innerHTML = operation === 'extract_mp3'
         ? '<i class="fas fa-shield-alt mr-1"></i>El video original permanece intacto. El MP3 se guardará en la misma carpeta.'
         : '<i class="fas fa-shield-alt mr-1"></i>El original permanece intacto. Las partes se guardarán en la misma carpeta como <code>-parte1</code>, <code>-parte2</code>, etc.';
+    }
+    if (resultInfo && button.selection) {
+      const {startLabel, endLabel, destination} = button.selection;
+      const range = startLabel + ' – ' + (endLabel || 'Fin del video');
+      resultInfo.textContent = range + (destination === 'download'
+        ? ' · Podrás descargar el segmento desde Tareas durante 24 horas.'
+        : ' · El MP4 se guardará en la misma carpeta.');
     }
     if (authorization) authorization.checked = false;
     if (authorizationWrap) authorizationWrap.classList.add('d-none');
@@ -158,7 +175,12 @@ class MediaProcessingModule {
     if (this.window.jQuery && this.window.jQuery.fn.modal) {
       this.window.jQuery('#modalMediaSplit').modal('show');
       this.loadNodeStatus();
-      this.loadDuration(button, operation);
+      if (button.selection && duration) {
+        this.durationProbeId++;
+        duration.textContent = this.formatDuration(button.selection.duration);
+      } else {
+        this.loadDuration(button, operation);
+      }
     } else {
       alert('No se pudo abrir el formulario de procesamiento. Recarga la página e inténtalo de nuevo.');
     }
@@ -368,7 +390,8 @@ class MediaProcessingModule {
     }
 
     let parts = 1;
-    if (operation !== 'extract_mp3') {
+    const usesParts = operation === 'split_audio' || operation === 'split_video';
+    if (usesParts) {
       if (!partsInput) return;
       parts = parseInt(partsInput.value, 10);
       if (!Number.isInteger(parts) || parts < 2 || parts > 50) {
@@ -401,7 +424,7 @@ class MediaProcessingModule {
         this.window.setTimeout(() => {
           this.window.jQuery('#modalMediaSplit').modal('hide');
           if (submit) submit.textContent = this.submitLabel(operation);
-          if (partsInput && operation !== 'extract_mp3') partsInput.disabled = false;
+          if (partsInput && usesParts) partsInput.disabled = false;
         }, 450);
       }
     } catch (error) {
@@ -413,7 +436,7 @@ class MediaProcessingModule {
       if (message.includes('[NODE_START_AUTH_REQUIRED]')) {
         await this.loadNodeStatus();
       }
-      if (partsInput && operation !== 'extract_mp3') partsInput.disabled = false;
+      if (partsInput && usesParts) partsInput.disabled = false;
       this.updateSubmitAvailability();
     }
   }
@@ -435,6 +458,12 @@ class MediaProcessingModule {
       overlap_after: '3',
       authorize_node_start: authorizeNodeStart ? '1' : '0'
     });
+
+    if (button.selection) {
+      body.set('start', String(button.selection.start));
+      body.set('end', button.selection.end === null ? '' : String(button.selection.end));
+      body.set('destination', button.selection.destination);
+    }
 
     const response = await this.window.fetch(this.endpoint, {
       method: 'POST',

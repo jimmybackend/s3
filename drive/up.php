@@ -3,168 +3,82 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/app_bootstrap.php';
 
-use ArcadeCloud\Drive\Sharing\ShareTokenStore;
-use ArcadeCloud\Drive\Upload\AdminMultipartUploadService;
-use ArcadeCloud\Drive\Upload\PublicUploadInvitation;
-use ArcadeCloud\Drive\View\UserIdentityPresenter;
+use ArcadeCloud\Drive\Upload\PublicMultipartUploadService;
 
 $app = \ArcadeCloud\Drive\Core\ApplicationKernel::app();
-$bulkUpload = $bulkUpload ?? false;
-$page = $bulkUpload ? 'zoneup.php' : 'up.php';
-$pageTitle = $bulkUpload ? 'Subir fotos de un expediente' : 'Subida reanudable a S3';
+
 $session = $app->session();
+// up.php es intencionalmente público: la sesión anónima se usa solamente
+// para mantener un token CSRF por navegador y permitir reanudación segura.
+// No exige una cuenta autenticada para seleccionar un usuario y subirle archivos.
 $session->start();
-$actorUserId = $session->isAuthenticated() ? $session->userId() : 0;
+
+$actorUserId = $session->isAuthenticated()
+    ? $session->userId()
+    : 0;
+
 $adminUploadCsrf = (string)$session->get('admin_upload_csrf', '');
 if (!preg_match('/\A[a-f0-9]{64}\z/', $adminUploadCsrf)) {
     $adminUploadCsrf = bin2hex(random_bytes(32));
     $session->set('admin_upload_csrf', $adminUploadCsrf);
 }
 
-header('Cache-Control: no-store');
-header('Referrer-Policy: no-referrer');
-header('X-Robots-Tag: noindex, nofollow');
+$targetUserId = (int)(
+    $_POST['target_user_id']
+    ?? $_GET['target_user_id']
+    ?? 0
+);
+
 $adminUpload = $app->adminMultipartUploadService();
-$action = (string)($_POST['action'] ?? '');
-$renderForm = in_array($action, ['', 'select', 'issue'], true);
-$photoLimit = AdminMultipartUploadService::MAX_PHOTO_BYTES;
-if ($bulkUpload && function_exists('ini_parse_quantity')) {
-    foreach (['upload_max_filesize', 'post_max_size'] as $setting) {
-        $limit = ini_parse_quantity((string)ini_get($setting));
-        if ($limit > 32768) {
-            $photoLimit = min($photoLimit, $limit - ($setting === 'post_max_size' ? 32768 : 0));
-        }
-    }
-}
-$invitationToken = (string)($action === '' ? ($_GET['invitacion'] ?? '') : ($_POST['invitation'] ?? ''));
-$selection = (string)($action === '' && !$bulkUpload ? ($_GET['carga'] ?? '') : ($_POST['selection'] ?? ''));
-$selections = array_filter((array)$session->get('public_upload_selections', []),
-    static fn(array $entry): bool => $entry['until'] > time());
-$scope = $selections[$selection] ?? null;
-if (!$bulkUpload && isset($scope['folder_scope'])) {
-    $scope = null;
-}
-$targetUser = null;
-$destination = $scope['folder_scope'] ?? null;
-$invite = null;
-$availableUsers = [];
-$issuedToken = '';
-$formError = '';
+$targetUser = $targetUserId > 0
+    ? $adminUpload->targetUser($targetUserId)
+    : null;
+$users = $adminUpload->users();
 
-try {
-    if ($bulkUpload && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $action === '' && !empty($_SERVER['CONTENT_LENGTH'])) {
-        $renderForm = false;
-        throw new RuntimeException('La foto supera el tamaño aceptado por el servidor.', 413);
-    }
-    if ($action !== '' && !hash_equals($adminUploadCsrf, (string)($_POST['csrf'] ?? ''))) {
-        throw new RuntimeException('La página venció. Vuelve a abrir el enlace.', 403);
-    }
-    $invitationToken = $scope['token'] ?? $invitationToken;
-    if ($action === 'issue' || $invitationToken !== '') {
-        $dir = sys_get_temp_dir() . '/arcadecloud-public-upload-invitations';
-        if (!is_dir($dir) && !@mkdir($dir, 0700) && !is_dir($dir)) {
-            throw new RuntimeException('No se pudo abrir el almacén de invitaciones.');
-        }
-        $invitations = new PublicUploadInvitation(new ShareTokenStore($dir . '/tokens.json'));
-        if ($action === 'issue') {
-            if ($bulkUpload || $actorUserId <= 0) {
-                throw new RuntimeException('Inicia sesión en Drive para crear un enlace.', 403);
-            }
-            $issuedToken = $invitations->issue($actorUserId, (string)($_POST['reference'] ?? ''));
-            $invitationToken = $issuedToken;
-        }
+$action = trim((string)($_POST['action'] ?? ''));
+if ($action !== '') {
+    header('Content-Type: application/json; charset=utf-8');
 
-        $invite = $invitations->find($invitationToken);
-        if ($invite === null) {
-            throw new RuntimeException('El enlace de carga venció o no es válido.', 403);
-        }
-    }
-
-    $destination = $invite ?? $destination;
-    $allowedUserId = (int)($destination['user_id'] ?? $actorUserId);
-    $allowPublicSelection = $bulkUpload && $destination === null;
-    // Direct ZoneUp lists only active aliases. An invitation stays restricted
-    // to its original recipient, including when opened through ZoneUp.
-    if ($allowPublicSelection && $renderForm) {
-        foreach ($adminUpload->users() as $user) {
-            if ($user['userstatus'] === 'Activo') {
-                $availableUsers[(int)$user['id']] = $user;
-            }
-        }
-    } elseif ($allowedUserId > 0) {
-        $user = $adminUpload->targetUser($allowedUserId);
-        if ($user['userstatus'] === 'Activo') {
-            $availableUsers[$allowedUserId] = $user;
-        }
-    }
-
-    if ($action === 'select') {
-        $chosenId = filter_var($_POST['target_user_id'] ?? null, FILTER_VALIDATE_INT);
-        if (!$chosenId || !isset($availableUsers[$chosenId])) {
-            throw new RuntimeException('Selecciona un destinatario disponible.', 403);
-        }
-        if ($allowPublicSelection) {
-            $destination = PublicUploadInvitation::folderScope($chosenId, (string)($_POST['reference'] ?? ''));
-        }
-        $id = bin2hex(random_bytes(16));
-        $selections[$id] = [
-            'user_id' => $chosenId,
-            'token' => $invitationToken,
-            'folder_scope' => $invite === null ? $destination : null,
-            'until' => time() + 86400,
-        ];
-        $session->set('public_upload_selections', array_slice($selections, -30, null, true));
-        if (!$bulkUpload) {
-            header('Location: ' . $page . '?carga=' . $id, true, 303);
-            exit;
-        }
-        // Render this upload session in the POST response. The selection
-        // identifier is sent only in subsequent upload request bodies.
-        $selection = $id;
-        $scope = $selections[$id];
-        $allowedUserId = $chosenId;
-    }
-
-    if ($scope !== null && $scope['user_id'] === $allowedUserId) {
-        $targetUser = $availableUsers[$allowedUserId] ?? null;
-    }
-    if (!$renderForm) {
-        if ($targetUser === null || ($bulkUpload && $destination === null)) {
-            throw new RuntimeException('Primero confirma el destinatario en el enlace de carga.', 403);
-        }
-        // Several photo requests may run at once. Release the browser session lock.
-        $session->closeWrite();
-        if ($bulkUpload && $action === 'photo') {
-            $result = $adminUpload->uploadPhoto(
-                $actorUserId, $allowedUserId, $destination, $_FILES['photo'] ?? [], $_POST['relative_folder'] ?? ''
-            );
-        } elseif (!$bulkUpload) {
-            $result = $adminUpload->handle($actorUserId, $allowedUserId, $action, $_POST, $_FILES, $destination);
-        } else {
-            throw new RuntimeException('Acción de carga inválida.', 400);
-        }
-        header('Content-Type: application/json; charset=utf-8');
-        echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $sentCsrf = trim((string)($_POST['csrf'] ?? ''));
+    if ($sentCsrf === '' || !hash_equals($adminUploadCsrf, $sentCsrf)) {
+        http_response_code(403);
+        echo json_encode(['error' => 'Token CSRF inválido. Recarga la página.'], JSON_UNESCAPED_UNICODE);
         exit;
     }
-} catch (Throwable $error) {
-    $status = (int)$error->getCode();
-    if (!in_array($status, [400, 403, 409, 413], true)) {
-        $status = 500;
-        error_log('[ArcadeCloud public upload] ' . $error::class);
-    }
-    http_response_code($status);
-    $message = $status === 500 ? 'No se pudo guardar la carga. Intenta de nuevo.' : $error->getMessage();
-    if (!$renderForm) {
-        header('Content-Type: application/json; charset=utf-8');
-        echo json_encode(['error' => $message, 'moderation_blocked' => $status === 409], JSON_UNESCAPED_UNICODE);
-        exit;
-    }
-    $formError = $message;
-}
 
-$e = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-$selectionQuery = $bulkUpload || $targetUser === null ? '' : '?carga=' . $selection;
+    try {
+        if ($targetUser === null) {
+            throw new RuntimeException('Debes seleccionar el usuario destino.');
+        }
+
+        $result = $adminUpload->handle(
+            $actorUserId,
+            $targetUserId,
+            $action,
+            $_POST,
+            $_FILES
+        );
+
+        echo json_encode(
+            $result,
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+        );
+    } catch (Throwable $error) {
+        $status = (int)$error->getCode() === 409 ? 409 : 500;
+        http_response_code($status);
+
+        $payload = ['error' => $error->getMessage()];
+        if ($status === 409) {
+            $payload['moderation_blocked'] = true;
+        }
+
+        echo json_encode(
+            $payload,
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+        );
+    }
+    exit;
+}
 
 $stylesVersion = is_file(__DIR__ . '/css/styles.css') ? (int)filemtime(__DIR__ . '/css/styles.css') : 1;
 $responsiveVersion = is_file(__DIR__ . '/css/responsive.css') ? (int)filemtime(__DIR__ . '/css/responsive.css') : 1;
@@ -177,8 +91,8 @@ $themeBridgeVersion = is_file(__DIR__ . '/js/theme-state-bridge.js') ? (int)file
 <html lang="es">
 <head>
 <meta charset="utf-8" />
-<title><?= $e($pageTitle) ?> · ArcadeCloud</title>
-<link rel="icon" href="assets/esforzados-favicon.svg" type="image/svg+xml">
+<title>Subida reanudable a S3 (Directo)</title>
+<link rel="icon" href="ellogo.png" type="image/png">
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
@@ -219,112 +133,49 @@ $themeBridgeVersion = is_file(__DIR__ . '/js/theme-state-bridge.js') ? (int)file
 <body class="ui-theme theme-neon-green theme-dark vision-normal ascii-on up-page">
 
 <nav class="navbar navbar-expand-lg navbar-dark px-3 drive-navbar">
-  <?php if ($bulkUpload): ?>
-    <span class="navbar-brand d-flex align-items-center">
-      <img src="ellogo.png" width="48" height="38" class="drive-brand-logo mr-2" alt="">
-      Cloud Drive
-    </span>
-  <?php else: ?>
-    <a class="navbar-brand d-flex align-items-center" href="s3.php" title="Volver al Drive">
-      <img src="ellogo.png" width="48" height="38" class="drive-brand-logo mr-2" alt="Logo">
-      Cloud Drive
-    </a>
-    <div class="ml-auto d-flex align-items-center">
-      <a class="btn btn-outline-light btn-sm" href="s3.php"><i class="fas fa-arrow-left mr-1"></i>Drive</a>
-    </div>
-  <?php endif; ?>
+  <a class="navbar-brand d-flex align-items-center" href="s3.php" title="Volver al Drive">
+    <img src="ellogo.png" width="48" height="38" class="drive-brand-logo mr-2" alt="Logo">
+    Cloud Drive
+  </a>
+  <div class="ml-auto d-flex align-items-center">
+    <a class="btn btn-outline-light btn-sm" href="s3.php"><i class="fas fa-arrow-left mr-1"></i>Drive</a>
+  </div>
 </nav>
 
-<?php if ($formError !== ''): ?>
-  <div class="panel" role="alert"><?= $e($formError) ?></div>
-<?php endif; ?>
-
 <?php if ($targetUser === null): ?>
-<div class="panel">
-  <h1><?= $e($pageTitle) ?></h1>
-  <?php if ($issuedToken !== ''): ?>
-    <p class="sub">Comparte el enlace con quien tenga que enviar las fotos. Vence en 7 días.</p>
-    <p><a href="zoneup.php?invitacion=<?= $e($issuedToken) ?>">Enlace para subir fotos</a></p>
-    <p><a href="up.php?invitacion=<?= $e($issuedToken) ?>">Enlace para subir un archivo</a></p>
-  <?php endif; ?>
-  <?php if ($availableUsers !== []): ?>
-    <form method="post" action="<?= $e($page) ?>" class="uploader">
-      <input type="hidden" name="action" value="select">
-      <input type="hidden" name="csrf" value="<?= $e($adminUploadCsrf) ?>">
-      <input type="hidden" name="invitation" value="<?= $e($invitationToken) ?>">
-      <label for="upload-user">Seleccionar destinatario</label>
-      <select id="upload-user" name="target_user_id" class="form-control" required>
-        <option value="">Elige el destinatario</option>
-        <?php foreach ($availableUsers as $user): ?>
-          <option value="<?= (int)$user['id'] ?>"><?= $e(UserIdentityPresenter::alias($user['email'])) ?></option>
-        <?php endforeach; ?>
-      </select>
-      <?php if ($destination !== null): ?>
-        <p>Expediente: <strong><?= $e($destination['label']) ?></strong></p>
-      <?php elseif ($bulkUpload): ?>
-        <label for="zone-reference">Nombre de la carpeta o referencia del expediente</label>
-        <input id="zone-reference" name="reference" class="form-control" maxlength="80" required>
-      <?php endif; ?>
-      <button class="btn" type="submit"><?= $bulkUpload ? 'Abrir zona de carga' : 'Continuar' ?></button>
-    </form>
-  <?php elseif ($bulkUpload && $formError === ''): ?>
-    <p class="sub">No hay destinatarios disponibles para recibir fotos.</p>
-  <?php elseif ($actorUserId === 0 && $formError === ''): ?>
-    <p class="sub">Abre el enlace de carga que te compartió el destinatario.</p>
-  <?php endif; ?>
-  <?php if (!$bulkUpload && $actorUserId > 0 && $destination === null): ?>
-  <details class="mt-3">
-    <summary>Crear un enlace con destinatario fijo</summary>
-    <form method="post" action="<?= $e($page) ?>" class="uploader mt-3">
-      <input type="hidden" name="action" value="issue">
-      <input type="hidden" name="csrf" value="<?= $e($adminUploadCsrf) ?>">
-      <label for="upload-reference">Nombre o referencia del expediente</label>
-      <input id="upload-reference" name="reference" class="form-control" maxlength="80" required>
-      <button class="btn" type="submit">Crear enlace para recibir archivos</button>
-    </form>
-  </details>
-  <?php endif; ?>
-  <?php if (!$bulkUpload): ?>
-    <p class="mt-3"><a href="zoneup.php<?= $invitationToken !== '' ? '?invitacion=' . $e($invitationToken) : '' ?>">Subir varias fotos</a></p>
-  <?php endif; ?>
-</div>
-</body>
-</html>
-<?php return; endif; ?>
 
-<?php if ($bulkUpload && $destination !== null): ?>
 <div class="panel">
-  <h1>Subir fotos de un expediente</h1>
-  <p class="sub">Destinatario: <strong><?= $e(UserIdentityPresenter::alias($targetUser['email'])) ?></strong>
-    · Carpeta: <strong><?= $e($destination['label']) ?></strong></p>
-  <div class="uploader" id="zoneup" data-max-bytes="<?= $photoLimit ?>" data-selection="<?= $e($selection) ?>" data-csrf="<?= $e($adminUploadCsrf) ?>">
-    <button id="photo-dropzone" type="button" aria-describedby="photo-limit">
-      <i class="fas fa-cloud-arrow-up" aria-hidden="true"></i>
-      <strong>Arrastra fotos o carpetas aquí</strong>
-      <span>Pulsa esta zona para elegir fotos</span>
-    </button>
-    <input id="photos" type="file" multiple hidden accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif,.heic,.heif">
-    <input id="photo-folder" type="file" webkitdirectory multiple hidden>
-    <div class="zoneup-toolbar">
-      <button id="choose-photo-folder" type="button" class="btn secondary" aria-describedby="photo-limit" hidden>Elegir carpeta</button>
-      <p id="photo-limit" class="sub">Hasta <?= $e(number_format(floor($photoLimit / 104857.6) / 10, 1, ',', '') . ' MB') ?> por foto.</p>
-    </div>
-    <p id="photo-folder-message" class="sub" role="status" hidden></p>
-    <div class="zoneup-toolbar">
-      <p id="photo-status" role="status">Todavía no has seleccionado fotos.</p>
-      <button class="btn secondary" type="button" id="retry-photos" hidden>Reintentar fallidas</button>
-    </div>
-    <ul id="photo-list" aria-label="Estado de las fotos" hidden></ul>
-    <noscript>Activa JavaScript para usar la carga de fotos.</noscript>
+  <h1>Seleccionar usuario</h1>
+
+  <p class="sub">
+    Elige a qué usuario deseas subir los archivos.
+  </p>
+
+  <div style="display:grid;gap:10px;">
+    <?php foreach ($users as $user): ?>
+      <a
+        href="?target_user_id=<?= (int)$user['id'] ?>"
+        style="
+          display:block;
+          padding:14px 16px;
+          border:1px solid #334155;
+          border-radius:12px;
+          color:#e5e7eb;
+          text-decoration:none;
+          background:#0b1222;
+        "
+      >
+        <?= htmlspecialchars(\ArcadeCloud\Drive\View\UserIdentityPresenter::alias((string)$user['email']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>
+      </a>
+    <?php endforeach; ?>
   </div>
-  <form class="mt-3" method="get" action="zoneup.php">
-    <button type="submit" class="btn btn-outline-light">Subir en nueva carpeta o expediente</button>
-  </form>
 </div>
-<script defer src="js/zoneup.js?v=<?= (int)filemtime(__DIR__ . '/js/zoneup.js') ?>"></script>
+
 </body>
 </html>
-<?php return; endif; ?>
+<?php exit; ?>
+
+<?php endif; ?>
 
 <div class="panel">
 
@@ -337,12 +188,11 @@ $themeBridgeVersion = is_file(__DIR__ . '/js/theme-state-bridge.js') ? (int)file
     </span>
 
     <a
-      href="up.php<?= $invitationToken === '' ? '' : '?invitacion=' . $e($invitationToken) ?>"
+      href="up.php"
       style="margin-left:10px;color:#9aa7ff;"
     >
-      Seleccionar destinatario
+      Cambiar usuario
     </a>
-    <a class="ml-2" href="zoneup.php<?= $e($selectionQuery) ?>">Subir varias fotos</a>
 
     <button
       type="button"
@@ -402,7 +252,8 @@ $themeBridgeVersion = is_file(__DIR__ . '/js/theme-state-bridge.js') ? (int)file
 (() => {
   const $ = (id) => document.getElementById(id);
 
-  const UPLOAD_SELECTION = <?= json_encode($selection) ?>;
+  const TARGET_USER_ID =
+    <?= (int)$targetUserId ?>;
   const ADMIN_UPLOAD_CSRF =
     <?= json_encode($adminUploadCsrf, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
   const fileInput = $('file'), startBtn=$('startBtn'), pauseBtn=$('pauseBtn'), resumeBtn=$('resumeBtn');
@@ -590,7 +441,7 @@ $themeBridgeVersion = is_file(__DIR__ . '/js/theme-state-bridge.js') ? (int)file
     const form=new FormData();
 
     form.append('action', action);
-    form.append('selection', UPLOAD_SELECTION);
+    form.append('target_user_id', String(TARGET_USER_ID));
     form.append('csrf', ADMIN_UPLOAD_CSRF);
 
     for (const [k,v] of Object.entries(data)) {

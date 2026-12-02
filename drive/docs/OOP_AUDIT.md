@@ -6,7 +6,7 @@
 
 - PHP analizados: **637**
 - PHP que ya contienen clases/interfaces: **346**
-- PHP marcados para migración/revisión: **1**
+- PHP marcados para migración/revisión: **0**
 - Tests PHP separados del objetivo OOP de runtime: **114**
 - JavaScript analizados: **101**
 - JavaScript que ya contienen clases: **93**
@@ -667,7 +667,7 @@
 | `drive/workstation-control.php` | 54 | thin endpoint | 0 | — | — | — | — |
 | `drive/workstation-document.php` | 10 | thin endpoint | 0 | — | — | — | — |
 | `drive/zip_explorer.php` | 5 | thin endpoint | 0 | — | — | — | — |
-| `drive/zoneup.php` | 6 | procedural endpoint | 0 | — | — | — | — |
+| `drive/zoneup.php` | 6 | thin endpoint | 0 | — | — | — | — |
 
 ## JavaScript
 

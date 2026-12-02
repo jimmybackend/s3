@@ -2,7 +2,7 @@
   "summary": {
     "php_total": 637,
     "php_class_modules": 346,
-    "php_needs_migration": 1,
+    "php_needs_migration": 0,
     "php_tests": 114,
     "js_total": 101,
     "js_class_modules": 93,
@@ -9801,7 +9801,7 @@
     {
       "path": "drive/zoneup.php",
       "lines": 6,
-      "kind": "procedural endpoint",
+      "kind": "thin endpoint",
       "classes": 0,
       "functions": [],
       "session": false,

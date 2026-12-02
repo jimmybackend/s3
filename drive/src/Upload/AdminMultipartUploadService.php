@@ -62,18 +62,43 @@ final class AdminMultipartUploadService
             return $this->markTaskFailed($targetUserId, $post);
         }
 
+        if ($action === 'sign') return $service->sign($post);
+        if ($action === 'part') return $service->part($post, $files);
+
+        return $service->withStateLock(fn(): array => $this->handleStateAction(
+            $service, $actorUserId, $targetUserId, $action, $post, $targetUser, $invitation, $taskPrefix
+        ));
+    }
+
+    private function handleStateAction(
+        PublicMultipartUploadService $service,
+        int $actorUserId,
+        int $targetUserId,
+        string $action,
+        array $post,
+        array $targetUser,
+        ?array $invitation,
+        ?string $taskPrefix
+    ): array {
+        $id = $this->taskId($post, $taskPrefix);
+        if ($id !== '' && in_array($action, ['resume', 'complete'], true)) {
+            $job = $this->taskStore->findForUser($targetUserId, $id);
+            if ($job === null || ($job['upload_mode'] ?? '') !== 'public_multipart'
+                || in_array($job['status'] ?? '', ['cancelled', 'completed'], true)) {
+                throw new RuntimeException('Esta subida pública ya no está disponible. Inicia una nueva subida.');
+            }
+        }
+
         try {
             $result = match ($action) {
                 'init' => $service->init($post),
-                'sign' => $service->sign($post),
-                'part' => $service->part($post, $files),
                 'resume' => $service->resume($post),
                 'complete' => $service->complete($post),
                 default => throw new RuntimeException('Acción no válida.'),
             };
 
-            $taskId = $this->taskId($post, $result, $taskPrefix);
-            if ($taskId !== '' && in_array($action, ['init', 'resume'], true)) {
+            $taskId = $this->taskId($result + $post, $taskPrefix);
+            if ($taskId !== '' && ($action === 'init' || ($action === 'resume' && !empty($result['found'])))) {
                 $fileName = trim((string)($post['filename'] ?? $result['filename'] ?? 'Archivo'));
                 $fileSize = max(0, (int)($post['filesize'] ?? $result['filesize'] ?? 0));
                 $parts = is_array($result['etags'] ?? null) ? count($result['etags']) : 0;
@@ -125,14 +150,13 @@ final class AdminMultipartUploadService
 
             return $result;
         } catch (\Throwable $e) {
-            $taskId = $this->taskId($post, [], $taskPrefix);
-            if ($taskId !== '' && in_array($action, ['complete'], true)) {
+            if ($id !== '' && $action === 'complete') {
                 try {
-                    $this->taskStore->put($targetUserId, $taskId, [
+                    $this->taskStore->put($targetUserId, $id, [
                         'status' => 'failed',
                         'progress' => 100,
                         'detail' => $e->getMessage(),
-                    ]);
+                    ], true);
                 } catch (\Throwable) {
                 }
             }
@@ -140,10 +164,42 @@ final class AdminMultipartUploadService
         }
     }
 
+    public function cancelForUser(int $userId, string $id): string
+    {
+        $service = $this->multipartFor($userId, null);
+        return $service->withStateLock(function () use ($service, $userId, $id): string {
+            $job = $this->taskStore->findForUser($userId, $id);
+            if ($job === null || !self::isPublicUpload($job)) {
+                throw new RuntimeException('Subida pública no encontrada.');
+            }
+            if ($job['status'] === 'cancelled') return (string)$job['detail'];
+            if ($job['status'] === 'completed') {
+                throw new RuntimeException('La subida ya terminó. Puedes quitarla de Tareas.');
+            }
+
+            $aborted = $service->abortForTask($id);
+            $detail = $aborted
+                ? 'Subida cancelada. Puedes eliminar su registro de Tareas.'
+                : 'Tarea cancelada. El servidor ya no tiene el estado de reanudación de esta subida.';
+            $this->taskStore->put($userId, $id, ['status' => 'cancelled', 'detail' => $detail], true);
+            return $detail;
+        });
+    }
+
+    public static function isPublicUpload(array $job): bool
+    {
+        return ($job['source'] ?? '') === 'UP.php'
+            && ($job['upload_mode'] ?? '') === 'public_multipart'
+            && preg_match('/\Aupload-public:[a-f0-9]{32}\z/', (string)($job['id'] ?? '')) === 1;
+    }
+
     private function updateTaskProgress(int $targetUserId, array $post): array
     {
         $taskId = $this->taskId($post);
-        if ($taskId === '') throw new RuntimeException('Falta el identificador de la tarea pública.');
+        $job = $taskId !== '' ? $this->taskStore->findForUser($targetUserId, $taskId) : null;
+        if ($job === null || ($job['upload_mode'] ?? '') !== 'public_multipart') {
+            throw new RuntimeException('Subida pública no encontrada.');
+        }
         $status = strtolower(trim((string)($post['status'] ?? 'running')));
         if (!in_array($status, ['queued','pending','running'], true)) $status = 'running';
         $this->taskStore->put($targetUserId, $taskId, [
@@ -154,32 +210,34 @@ final class AdminMultipartUploadService
             'bytes_uploaded' => (int)($post['bytes_uploaded'] ?? 0),
             'parts_total' => (int)($post['parts_total'] ?? 0),
             'part_number' => (int)($post['part_number'] ?? 0),
-        ]);
+        ], true);
         return ['ok' => true, 'task_id' => $taskId];
     }
 
     private function markTaskFailed(int $targetUserId, array $post): array
     {
         $taskId = $this->taskId($post);
-        if ($taskId === '') throw new RuntimeException('Falta el identificador de la tarea pública.');
+        $job = $taskId !== '' ? $this->taskStore->findForUser($targetUserId, $taskId) : null;
+        if ($job === null || ($job['upload_mode'] ?? '') !== 'public_multipart') {
+            throw new RuntimeException('Subida pública no encontrada.');
+        }
         $this->taskStore->put($targetUserId, $taskId, [
             'status' => 'failed',
             'progress' => 100,
             'detail' => (string)($post['detail'] ?? 'La subida pública falló.'),
-        ]);
+        ], true);
         return ['ok' => true, 'task_id' => $taskId];
     }
 
-    private function taskId(array $input, array $result = [], ?string $prefix = null): string
+    private function taskId(array $input, ?string $prefix = null): string
     {
-        $explicit = trim((string)($input['task_id'] ?? $result['task_id'] ?? ''));
-        if ($explicit !== '') return $explicit;
+        $uploadId = trim((string)($input['uploadId'] ?? ''));
+        $key = trim((string)($input['key'] ?? ''));
+        if ($uploadId !== '' && $key !== '') {
+            return PublicMultipartUploadService::taskId($uploadId, $key, $prefix ?? 'upload-public:');
+        }
 
-        $uploadId = trim((string)($input['uploadId'] ?? $result['uploadId'] ?? ''));
-        $key = trim((string)($input['key'] ?? $result['key'] ?? ''));
-        if ($uploadId === '' || $key === '') return '';
-
-        return ($prefix ?? 'upload-public:') . substr(hash('sha256', $uploadId . '|' . $key), 0, 32);
+        return trim((string)($input['task_id'] ?? ''));
     }
 
     private function multipartFor(int $targetUserId, ?array $invitation): PublicMultipartUploadService

@@ -27,12 +27,12 @@ final class UploadTaskStore
         @chmod($this->directory, 0700);
     }
 
-    public function put(int $userId, string $id, array $changes): array
+    public function put(int $userId, string $id, array $changes, bool $existingOnly = false): array
     {
         if ($userId <= 0) throw new RuntimeException('Usuario de tarea de subida inválido.');
         $id = $this->normalizeId($id);
         $path = $this->path($id);
-        $fh = @fopen($path, 'c+');
+        $fh = @fopen($path, $existingOnly ? 'r+' : 'c+');
         if (!$fh) throw new RuntimeException('No se pudo abrir la tarea de subida.');
 
         try {
@@ -41,6 +41,7 @@ final class UploadTaskStore
             $raw = stream_get_contents($fh);
             $job = $raw !== '' ? json_decode((string)$raw, true) : null;
             if (!is_array($job)) {
+                if ($existingOnly) throw new RuntimeException('Tarea de subida no encontrada.');
                 $now = gmdate('c');
                 $job = [
                     'id' => $id,
@@ -66,7 +67,8 @@ final class UploadTaskStore
             }
             // En particular, un fallo tardío del navegador no revierte un éxito
             // ya confirmado por el backend y su registro FileS3.
-            if ($currentStatus === 'completed' && $nextStatus !== 'completed') {
+            if (($currentStatus === 'cancelled' && ($job['upload_mode'] ?? '') === 'public_multipart')
+                || ($currentStatus === 'completed' && $nextStatus !== 'completed')) {
                 flock($fh, LOCK_UN);
                 return $job;
             }
@@ -128,6 +130,20 @@ final class UploadTaskStore
             strcmp((string)($b['updated_at'] ?? ''), (string)($a['updated_at'] ?? ''))
         );
         return array_slice($rows, 0, max(1, min(150, $limit)));
+    }
+
+    public function findForUser(int $userId, string $id): ?array
+    {
+        $fh = @fopen($this->path($this->normalizeId($id)), 'rb');
+        if (!$fh) return null;
+
+        try {
+            if (!flock($fh, LOCK_SH)) throw new RuntimeException('No se pudo leer la tarea de subida.');
+            $job = json_decode((string)stream_get_contents($fh), true);
+            return is_array($job) && (int)($job['user_id'] ?? 0) === $userId ? $job : null;
+        } finally {
+            fclose($fh);
+        }
     }
 
     public function deleteForUser(int $userId, string $id): void

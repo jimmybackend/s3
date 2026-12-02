@@ -272,6 +272,8 @@ body.ui-theme.theme-light.up-page .result {
   }
 }
 
+#zoneup.uploader { gap: .5rem; }
+#zoneup #photo-limit { margin: 0; }
 #zoneup [hidden] { display: none !important; }
 #photo-dropzone {
   display: grid;
@@ -311,6 +313,8 @@ body.ui-theme.theme-light.up-page .result {
   content-visibility: auto;
   contain-intrinsic-size: auto 4.5rem;
 }
+.zoneup-file-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+.zoneup-file-actions .btn { padding: .35rem .6rem; font-size: .85rem; }
 .zoneup-file-info, .zoneup-transfer { display: grid; gap: .25rem; }
 .zoneup-transfer progress { width: 100%; accent-color: #667aff; }
 .zoneup-transfer span { font-size: .85rem; }

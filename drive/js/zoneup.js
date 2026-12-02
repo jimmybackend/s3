@@ -3,6 +3,9 @@ class ZonePhotoUpload {
     this.zone = zone;
     this.dropzone = zone.querySelector('#photo-dropzone');
     this.input = zone.querySelector('#photos');
+    this.folderInput = zone.querySelector('#photo-folder');
+    this.chooseFolder = zone.querySelector('#choose-photo-folder');
+    this.folderMessage = zone.querySelector('#photo-folder-message');
     this.retry = zone.querySelector('#retry-photos');
     this.status = zone.querySelector('#photo-status');
     this.list = zone.querySelector('#photo-list');
@@ -16,10 +19,17 @@ class ZonePhotoUpload {
 
   bind() {
     this.dropzone.addEventListener('click', () => this.input.click());
-    this.input.addEventListener('change', () => {
-      this.addFiles(this.input.files);
-      this.input.value = '';
-    });
+    this.chooseFolder.hidden = !('webkitdirectory' in this.folderInput);
+    this.chooseFolder.addEventListener('click', () => this.folderInput.click());
+    for (const input of [this.input, this.folderInput]) {
+      input.addEventListener('change', () => {
+        this.showFolderMessage('');
+        this.addFiles(Array.from(input.files, file => ({
+          file, folder: (file.webkitRelativePath || '').split('/').slice(0, -1).join('/')
+        })));
+        input.value = '';
+      });
+    }
     this.dropzone.addEventListener('dragover', event => {
       event.preventDefault();
       this.dropzone.classList.add('zoneup-dragging');
@@ -28,7 +38,7 @@ class ZonePhotoUpload {
     this.dropzone.addEventListener('drop', event => {
       event.preventDefault();
       this.dropzone.classList.remove('zoneup-dragging');
-      this.addFiles(event.dataTransfer.files);
+      this.addDrop(event.dataTransfer);
     });
     this.retry.addEventListener('click', () => {
       for (const item of this.failed) this.requeue(item);
@@ -42,11 +52,82 @@ class ZonePhotoUpload {
     });
   }
 
+  async addDrop(transfer) {
+    this.showFolderMessage('');
+    // Capture entries while the drop event still grants access to its file list.
+    const files = [];
+    const entries = [];
+    for (const item of Array.from(transfer.items || [])) {
+      if (item.kind !== 'file') continue;
+      const entry = item.webkitGetAsEntry?.();
+      if (entry?.isDirectory) {
+        entries.push(entry);
+      } else {
+        const file = item.getAsFile();
+        if (file) files.push({ file, folder: '' });
+      }
+    }
+    if (!entries.length && !files.length) {
+      for (const file of transfer.files) files.push({ file, folder: '' });
+    }
+    this.addFiles(files);
+    if (!entries.length) return;
+
+    this.showFolderMessage('Leyendo las carpetas…');
+    let unreadable = false;
+    const folders = [];
+    for (const entry of entries) {
+      try {
+        await this.readDirectory(entry, '', folders);
+      } catch {
+        unreadable = true;
+      }
+    }
+    if (unreadable) {
+      this.showFolderMessage('Algunas fotos de la carpeta no se pudieron leer. Puedes volver a elegir la carpeta.');
+    } else if (!folders.length) {
+      this.showFolderMessage('Las carpetas seleccionadas están vacías.');
+    } else {
+      this.showFolderMessage('');
+    }
+    this.addFiles(folders);
+  }
+
+  async readDirectory(entry, parent, files) {
+    const folder = parent ? parent + '/' + entry.name : entry.name;
+    const reader = entry.createReader();
+    let failed = false;
+    // A reader can return a partial batch even when more entries are available.
+    while (true) {
+      const batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+      if (!batch.length) break;
+      for (const child of batch) {
+        try {
+          if (child.isDirectory) {
+            await this.readDirectory(child, folder, files);
+          } else if (child.isFile) {
+            const file = await new Promise((resolve, reject) => child.file(resolve, reject));
+            files.push({ file, folder });
+          }
+        } catch {
+          failed = true;
+        }
+      }
+    }
+    if (failed) throw new Error('No se pudo leer el contenido de la carpeta.');
+  }
+
+  showFolderMessage(message) {
+    this.folderMessage.textContent = message;
+    this.folderMessage.hidden = !message;
+  }
+
   addFiles(files) {
+    if (!files.length) return;
     const maxBytes = Number(this.zone.dataset.maxBytes);
     const rows = document.createDocumentFragment();
-    for (const file of files) {
-      const item = this.createItem(file);
+    for (const { file, folder } of files) {
+      const item = this.createItem(file, folder);
       rows.append(item.row);
       if (!file.size || file.size > maxBytes) {
         item.permanent = true;
@@ -62,7 +143,7 @@ class ZonePhotoUpload {
     this.pump();
   }
 
-  createItem(file) {
+  createItem(file, folder) {
     const row = document.createElement('li');
     row.className = 'zoneup-file';
     row.innerHTML = '<div class="zoneup-file-info"><strong></strong><small></small></div>'
@@ -72,18 +153,19 @@ class ZonePhotoUpload {
       + '<button type="button" class="btn secondary" data-retry hidden>Reintentar</button>'
       + '</div>';
     const name = row.querySelector('strong');
-    name.textContent = file.name;
+    const displayName = folder ? folder + '/' + file.name : file.name;
+    name.textContent = displayName;
     row.querySelector('small').textContent = file.size < 1048576
       ? `${(file.size / 1024).toLocaleString('es-MX', { maximumFractionDigits: 1 })} KB`
       : `${(file.size / 1048576).toLocaleString('es-MX', { maximumFractionDigits: 1 })} MB`;
 
     const item = {
-      file, row, label: row.querySelector('span'), progress: row.querySelector('progress'),
+      file, folder, row, label: row.querySelector('span'), progress: row.querySelector('progress'),
       cancel: row.querySelector('[data-cancel]'), retry: row.querySelector('[data-retry]')
     };
-    item.cancel.setAttribute('aria-label', 'Cancelar ' + file.name);
-    item.retry.setAttribute('aria-label', 'Reintentar ' + file.name);
-    item.progress.setAttribute('aria-label', 'Progreso de ' + file.name);
+    item.cancel.setAttribute('aria-label', 'Cancelar ' + displayName);
+    item.retry.setAttribute('aria-label', 'Reintentar ' + displayName);
+    item.progress.setAttribute('aria-label', 'Progreso de ' + displayName);
     item.cancel.addEventListener('click', () => {
       if (item.request && !item.cancel.disabled) {
         item.request.abort();
@@ -195,6 +277,7 @@ class ZonePhotoUpload {
     form.set('action', 'photo');
     form.set('csrf', this.zone.dataset.csrf);
     form.set('selection', this.zone.dataset.selection);
+    if (item.folder) form.set('relative_folder', item.folder);
     form.set('photo', item.file);
     request.open('POST', 'zoneup.php');
     request.responseType = 'json';

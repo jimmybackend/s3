@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace ArcadeCloud\Drive\Upload;
 
 use ArcadeCloud\Drive\Security\UserDirectoryRepository;
+use ArcadeCloud\Drive\Storage\StorageObjectNameCodec;
 use ArcadeCloud\Drive\Storage\UserStorageProvisioner;
 use Aws\S3\S3Client;
 use DateTimeImmutable;
@@ -205,7 +206,8 @@ final class AdminMultipartUploadService
         int $targetUserId,
         string $targetEmail,
         ?array $invitation = null,
-        ?string $verifiedHash = null
+        ?string $verifiedHash = null,
+        array $relativeFolders = []
     ): void {
         $key = trim((string)($result['key'] ?? ''));
         if ($key === '') {
@@ -263,8 +265,11 @@ final class AdminMultipartUploadService
         }
 
         if ($route !== '') {
-            $folderName = $invitation['label'] ?? basename(rtrim($route, '/'));
-            $parentDir = dirname(rtrim($route, '/'));
+            $destinationRoute = $relativeFolders === []
+                ? $route
+                : dirname(rtrim(array_key_first($relativeFolders), '/')) . '/';
+            $folderName = $invitation['label'] ?? basename(rtrim($destinationRoute, '/'));
+            $parentDir = dirname(rtrim($destinationRoute, '/'));
             $parentPrefix = $parentDir === '.'
                 ? null
                 : rtrim($parentDir, '/') . '/';
@@ -277,10 +282,16 @@ final class AdminMultipartUploadService
 
             $this->catalog->ensureFolder(
                 $targetUserId,
-                $route,
+                $destinationRoute,
                 $folderName,
                 $parentPrefix
             );
+
+            $parentPrefix = $destinationRoute;
+            foreach ($relativeFolders as $prefix => $label) {
+                $this->catalog->ensureFolder($targetUserId, $prefix, $label, $parentPrefix);
+                $parentPrefix = $prefix;
+            }
         }
 
         $this->catalog->upsertCompletedMultipart(
@@ -300,8 +311,9 @@ final class AdminMultipartUploadService
         $result['target_email'] = $targetEmail;
     }
 
-    public function uploadPhoto(int $actorUserId, int $targetUserId, array $invitation, array $file): array
-    {
+    public function uploadPhoto(
+        int $actorUserId, int $targetUserId, array $invitation, array $file, mixed $relativeFolder = ''
+    ): array {
         $tmp = (string)($file['tmp_name'] ?? '');
         $size = (int)($file['size'] ?? 0);
         if (($file['error'] ?? null) !== UPLOAD_ERR_OK || !is_uploaded_file($tmp)
@@ -331,13 +343,17 @@ final class AdminMultipartUploadService
 
         $target = $this->targetUser($targetUserId);
         $route = rtrim($this->provisioner->ensureRoot($targetUserId), '/') . '/uploads/' . $invitation['folder'] . '/';
+        $relativeFolders = $this->photoFolders($route, $relativeFolder);
+        $route = array_key_last($relativeFolders) ?? $route;
         // Repetir una petición después de perder la respuesta conserva la misma clave.
         $objectName = 'f_' . substr(hash('sha256', $name . "\0" . $sha256), 0, 32) . '-' . $name;
         if (mb_strlen($route) > 256 || mb_strlen($objectName) > 255) {
             throw new RuntimeException('Acorta la referencia o el nombre de la foto.', 400);
         }
         $key = $route . $objectName;
-        \ArcadeCloud\Drive\Storage\StorageObjectNameCodec::assertS3KeyLength($key);
+        if (strlen($key) > StorageObjectNameCodec::MAX_S3_KEY_BYTES) {
+            throw new RuntimeException('La ruta completa de la foto es demasiado larga.', 400);
+        }
         $this->s3->putObject([
             'Bucket' => $this->bucket,
             'Key' => $key,
@@ -348,8 +364,36 @@ final class AdminMultipartUploadService
 
         $result = ['ok' => true, 'key' => $key];
         $this->registerCompleted($result, ['filename' => $name], $actorUserId, $targetUserId,
-            (string)$target['email'], $invitation, $sha256);
+            (string)$target['email'], $invitation, $sha256, $relativeFolders);
         return ['ok' => true, 'name' => $name];
+    }
+
+    /** @return array<string, string> Storage prefixes mapped to visible folder names. */
+    private function photoFolders(string $route, mixed $relativeFolder): array
+    {
+        if ($relativeFolder === '') {
+            return [];
+        }
+        if (!is_string($relativeFolder) || strlen($relativeFolder) > StorageObjectNameCodec::MAX_S3_KEY_BYTES) {
+            throw new RuntimeException('La ruta de la carpeta es inválida o demasiado larga.', 400);
+        }
+
+        $folders = [];
+        foreach (explode('/', $relativeFolder) as $label) {
+            if ($label !== trim($label) || $label === '.' || $label === '..'
+                || str_contains($label, '\\') || !preg_match('/\A[^\x00-\x1F\x7F]{1,180}\z/u', $label)) {
+                throw new RuntimeException('La ruta contiene un nombre de carpeta inválido.', 400);
+            }
+
+            // Keep the full identifier inside S3Folders' unique 191-character prefix index.
+            $identifier = 'd_' . substr(hash('sha256', $route . $label), 0, 16);
+            if (mb_strlen($route . $identifier) > 191) {
+                throw new RuntimeException('Acorta los nombres de carpeta o reduce el número de subcarpetas.', 400);
+            }
+            $route .= $identifier . '-' . $label . '/';
+            $folders[$route] = $label;
+        }
+        return $folders;
     }
 
     private function hashObject(string $key, int $expectedBytes): string

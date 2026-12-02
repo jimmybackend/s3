@@ -273,7 +273,7 @@ body.ui-theme.theme-light.up-page .result {
 }
 
 #zoneup.uploader { gap: .5rem; }
-#zoneup #photo-limit { margin: 0; }
+#zoneup #photo-limit, #zoneup #photo-folder-message { margin: 0; }
 #zoneup [hidden] { display: none !important; }
 #photo-dropzone {
   display: grid;

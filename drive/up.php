@@ -135,7 +135,9 @@ try {
         // Several photo requests may run at once. Release the browser session lock.
         $session->closeWrite();
         if ($bulkUpload && $action === 'photo') {
-            $result = $adminUpload->uploadPhoto($actorUserId, $allowedUserId, $destination, $_FILES['photo'] ?? []);
+            $result = $adminUpload->uploadPhoto(
+                $actorUserId, $allowedUserId, $destination, $_FILES['photo'] ?? [], $_POST['relative_folder'] ?? ''
+            );
         } elseif (!$bulkUpload) {
             $result = $adminUpload->handle($actorUserId, $allowedUserId, $action, $_POST, $_FILES, $destination);
         } else {
@@ -298,11 +300,16 @@ $themeBridgeVersion = is_file(__DIR__ . '/js/theme-state-bridge.js') ? (int)file
   <div class="uploader" id="zoneup" data-max-bytes="<?= $photoLimit ?>" data-selection="<?= $e($selection) ?>" data-csrf="<?= $e($adminUploadCsrf) ?>">
     <button id="photo-dropzone" type="button" aria-describedby="photo-limit">
       <i class="fas fa-cloud-arrow-up" aria-hidden="true"></i>
-      <strong>Arrastra tus fotos aquí</strong>
-      <span>También puedes pulsar esta zona para elegirlas</span>
+      <strong>Arrastra fotos o carpetas aquí</strong>
+      <span>Pulsa esta zona para elegir fotos</span>
     </button>
     <input id="photos" type="file" multiple hidden accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif,.heic,.heif">
-    <p id="photo-limit" class="sub">Hasta <?= $e(number_format(floor($photoLimit / 104857.6) / 10, 1, ',', '') . ' MB') ?> por foto.</p>
+    <input id="photo-folder" type="file" webkitdirectory multiple hidden>
+    <div class="zoneup-toolbar">
+      <button id="choose-photo-folder" type="button" class="btn secondary" aria-describedby="photo-limit" hidden>Elegir carpeta</button>
+      <p id="photo-limit" class="sub">Hasta <?= $e(number_format(floor($photoLimit / 104857.6) / 10, 1, ',', '') . ' MB') ?> por foto.</p>
+    </div>
+    <p id="photo-folder-message" class="sub" role="status" hidden></p>
     <div class="zoneup-toolbar">
       <p id="photo-status" role="status">Todavía no has seleccionado fotos.</p>
       <button class="btn secondary" type="button" id="retry-photos" hidden>Reintentar fallidas</button>

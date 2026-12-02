@@ -19,7 +19,7 @@ final class PublicSharedPageRenderer
             . '<title>Subida y Navegación Pública</title>'
             . '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css">'
             . '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/dropzone/5.9.3/min/dropzone.min.css">'
-            . '<link rel="icon" href="../assets/img/icono.png" type="image/x-icon">'
+            . '<link rel="icon" href="../assets/esforzados-favicon.svg" type="image/svg+xml">'
             . '<style>#zona-subida{position:sticky;top:0;z-index:1000;background:#fff;padding-top:20px}</style>'
             . '</head><body><div class="container py-4">';
 

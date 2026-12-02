@@ -13,6 +13,8 @@ use RuntimeException;
 
 final class AdminMultipartUploadService
 {
+    public const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
+
     public function __construct(
         private UserDirectoryRepository $users,
         private UserStorageProvisioner $provisioner,
@@ -39,10 +41,18 @@ final class AdminMultipartUploadService
         int $targetUserId,
         string $action,
         array $post,
-        array $files
+        array $files,
+        ?array $invitation = null
     ): array {
         $targetUser = $this->targetUser($targetUserId);
-        $service = $this->multipartFor($targetUserId);
+        $service = $this->multipartFor($targetUserId, $invitation);
+        $taskPrefix = $invitation !== null
+            ? 'upload-public:' . substr(hash('sha256', $invitation['folder']), 0, 16) . ':'
+            : null;
+        if ($taskPrefix !== null && !empty($post['task_id'])
+            && !preg_match('/\A' . preg_quote($taskPrefix, '/') . '[a-f0-9]{32}\z/', (string)$post['task_id'])) {
+            throw new RuntimeException('La tarea no corresponde a este expediente.', 403);
+        }
 
         if ($action === 'progress') {
             return $this->updateTaskProgress($targetUserId, $post);
@@ -61,7 +71,7 @@ final class AdminMultipartUploadService
                 default => throw new RuntimeException('Acción no válida.'),
             };
 
-            $taskId = $this->taskId($post, $result);
+            $taskId = $this->taskId($post, $result, $taskPrefix);
             if ($taskId !== '' && in_array($action, ['init', 'resume'], true)) {
                 $fileName = trim((string)($post['filename'] ?? $result['filename'] ?? 'Archivo'));
                 $fileSize = max(0, (int)($post['filesize'] ?? $result['filesize'] ?? 0));
@@ -78,7 +88,7 @@ final class AdminMultipartUploadService
                         : 'Subida pública directa a Amazon S3.',
                     'source' => 'UP.php',
                     'upload_mode' => 'public_multipart',
-                    'destination' => 'uploads/',
+                    'destination' => $invitation === null ? 'uploads/' : 'uploads/' . $invitation['label'] . '/',
                     'bytes_total' => $fileSize,
                     'bytes_uploaded' => $uploaded,
                     'parts_total' => $fileSize > 0 && $chunkSize > 0 ? (int)ceil($fileSize / $chunkSize) : 0,
@@ -95,7 +105,8 @@ final class AdminMultipartUploadService
                     $post,
                     $actorUserId,
                     $targetUserId,
-                    (string)$targetUser['email']
+                    (string)$targetUser['email'],
+                    $invitation
                 );
                 if ($taskId !== '') {
                     $bytes = max(0, (int)($post['filesize'] ?? 0));
@@ -113,7 +124,7 @@ final class AdminMultipartUploadService
 
             return $result;
         } catch (\Throwable $e) {
-            $taskId = $this->taskId($post);
+            $taskId = $this->taskId($post, [], $taskPrefix);
             if ($taskId !== '' && in_array($action, ['complete'], true)) {
                 try {
                     $this->taskStore->put($targetUserId, $taskId, [
@@ -158,7 +169,7 @@ final class AdminMultipartUploadService
         return ['ok' => true, 'task_id' => $taskId];
     }
 
-    private function taskId(array $input, array $result = []): string
+    private function taskId(array $input, array $result = [], ?string $prefix = null): string
     {
         $explicit = trim((string)($input['task_id'] ?? $result['task_id'] ?? ''));
         if ($explicit !== '') return $explicit;
@@ -167,19 +178,23 @@ final class AdminMultipartUploadService
         $key = trim((string)($input['key'] ?? $result['key'] ?? ''));
         if ($uploadId === '' || $key === '') return '';
 
-        return 'upload-public:' . substr(hash('sha256', $uploadId . '|' . $key), 0, 32);
+        return ($prefix ?? 'upload-public:') . substr(hash('sha256', $uploadId . '|' . $key), 0, 32);
     }
 
-    private function multipartFor(int $targetUserId): PublicMultipartUploadService
+    private function multipartFor(int $targetUserId, ?array $invitation): PublicMultipartUploadService
     {
         $root = $this->provisioner->ensureRoot($targetUserId);
         $prefix = rtrim($root, '/') . '/uploads';
+        if ($invitation !== null) {
+            $prefix .= '/' . $invitation['folder'];
+        }
 
         return new PublicMultipartUploadService(
             $this->s3,
             $this->bucket,
             $this->stateDir,
-            $prefix
+            $prefix,
+            $invitation !== null
         );
     }
 
@@ -188,7 +203,9 @@ final class AdminMultipartUploadService
         array $post,
         int $actorUserId,
         int $targetUserId,
-        string $targetEmail
+        string $targetEmail,
+        ?array $invitation = null,
+        ?string $verifiedHash = null
     ): void {
         $key = trim((string)($result['key'] ?? ''));
         if ($key === '') {
@@ -214,7 +231,7 @@ final class AdminMultipartUploadService
                 ->format('Y-m-d H:i:s');
         }
 
-        $sha256 = $this->hashObject($key, $size);
+        $sha256 = $verifiedHash ?? $this->hashObject($key, $size);
         if ($this->catalog->isContentBlocked($sha256)) {
             try {
                 $this->s3->deleteObject([
@@ -235,7 +252,7 @@ final class AdminMultipartUploadService
         }
 
         $metadata = json_encode([
-            'source' => 'up.php',
+            'source' => $verifiedHash === null ? 'up.php' : 'zoneup.php',
             'uploaded_by_user_id' => $actorUserId,
             'uploaded_at_utc' => $uploadedAt,
             'hash_sha256' => $sha256,
@@ -246,11 +263,17 @@ final class AdminMultipartUploadService
         }
 
         if ($route !== '') {
-            $folderName = basename(rtrim($route, '/'));
+            $folderName = $invitation['label'] ?? basename(rtrim($route, '/'));
             $parentDir = dirname(rtrim($route, '/'));
             $parentPrefix = $parentDir === '.'
                 ? null
                 : rtrim($parentDir, '/') . '/';
+
+            if ($invitation !== null && $parentPrefix !== null) {
+                $root = dirname(rtrim($parentPrefix, '/'));
+                $rootPrefix = $root === '.' ? null : rtrim($root, '/') . '/';
+                $this->catalog->ensureFolder($targetUserId, $parentPrefix, 'uploads', $rootPrefix);
+            }
 
             $this->catalog->ensureFolder(
                 $targetUserId,
@@ -275,6 +298,58 @@ final class AdminMultipartUploadService
         $result['registered_route'] = $route;
         $result['target_user_id'] = $targetUserId;
         $result['target_email'] = $targetEmail;
+    }
+
+    public function uploadPhoto(int $actorUserId, int $targetUserId, array $invitation, array $file): array
+    {
+        $tmp = (string)($file['tmp_name'] ?? '');
+        $size = (int)($file['size'] ?? 0);
+        if (($file['error'] ?? null) !== UPLOAD_ERR_OK || !is_uploaded_file($tmp)
+            || $size <= 0 || $size > self::MAX_PHOTO_BYTES) {
+            throw new RuntimeException('No se recibió una foto válida de hasta 15 MB.', 400);
+        }
+
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($tmp);
+        $extensions = [
+            'image/jpeg' => ['jpg', 'jpeg', 'jpe'], 'image/png' => ['png'], 'image/webp' => ['webp'],
+            'image/avif' => ['avif'], 'image/heic' => ['heic', 'heif'], 'image/heif' => ['heic', 'heif'],
+        ];
+        $name = basename(str_replace('\\', '/', (string)($file['name'] ?? '')));
+        if (!in_array(strtolower(pathinfo($name, PATHINFO_EXTENSION)), $extensions[$mime] ?? [], true)) {
+            throw new RuntimeException('Selecciona una foto JPEG, PNG, WebP, AVIF, HEIC o HEIF con su extensión original.', 400);
+        }
+        if (!preg_match('/\A[^\x00-\x1F\x7F]{1,220}\z/u', $name)) {
+            throw new RuntimeException('El nombre de la foto es inválido o demasiado largo.', 400);
+        }
+        $sha256 = hash_file('sha256', $tmp);
+        if ($sha256 === false) {
+            throw new RuntimeException('No se pudo leer la foto recibida.');
+        }
+        if ($this->catalog->isContentBlocked($sha256)) {
+            throw new RuntimeException('Este contenido está bloqueado por moderación.', 409);
+        }
+
+        $target = $this->targetUser($targetUserId);
+        $route = rtrim($this->provisioner->ensureRoot($targetUserId), '/') . '/uploads/' . $invitation['folder'] . '/';
+        // Repetir una petición después de perder la respuesta conserva la misma clave.
+        $objectName = 'f_' . substr(hash('sha256', $name . "\0" . $sha256), 0, 32) . '-' . $name;
+        if (mb_strlen($route) > 256 || mb_strlen($objectName) > 255) {
+            throw new RuntimeException('Acorta la referencia o el nombre de la foto.', 400);
+        }
+        $key = $route . $objectName;
+        \ArcadeCloud\Drive\Storage\StorageObjectNameCodec::assertS3KeyLength($key);
+        $this->s3->putObject([
+            'Bucket' => $this->bucket,
+            'Key' => $key,
+            'SourceFile' => $tmp,
+            'ContentType' => $mime,
+            'ACL' => 'private',
+        ]);
+
+        $result = ['ok' => true, 'key' => $key];
+        $this->registerCompleted($result, ['filename' => $name], $actorUserId, $targetUserId,
+            (string)$target['email'], $invitation, $sha256);
+        return ['ok' => true, 'name' => $name];
     }
 
     private function hashObject(string $key, int $expectedBytes): string

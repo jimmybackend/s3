@@ -20,7 +20,7 @@ $archivo = trim((string)$_GET['archivo']);
 <meta charset="utf-8">
 <title>Editor</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="ellogo.png" type="image/x-icon">
+<link rel="icon" href="assets/esforzados-favicon.svg" type="image/svg+xml">
 <style>
 html, body {
     height: 100%;

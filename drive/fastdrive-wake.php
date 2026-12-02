@@ -99,6 +99,7 @@ $waiting = in_array($state, ['pending', 'running', 'stopping', 'shutting-down'],
 ?><!doctype html>
 <html lang="es">
 <head>
+  <link rel="icon" href="assets/esforzados-favicon.svg" type="image/svg+xml">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FastDrive · ArcadeCloud</title>

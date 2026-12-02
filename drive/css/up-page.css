@@ -271,3 +271,19 @@ body.ui-theme.theme-light.up-page .result {
     padding: 18px !important;
   }
 }
+
+#photo-dropzone {
+  padding: 1rem;
+  border: 2px dashed currentColor;
+  border-radius: .75rem;
+}
+#photo-dropzone.zoneup-dragging {
+  border-color: #9898ff;
+  background: rgba(125, 125, 255, .15);
+}
+#photo-list {
+  max-height: 16rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  margin-bottom: 0;
+}

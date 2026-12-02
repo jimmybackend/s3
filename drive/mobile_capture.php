@@ -30,7 +30,7 @@ header('Referrer-Policy: same-origin');
 header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src blob:; media-src blob:; base-uri 'none'; form-action 'self'");
 ?>
 <!doctype html>
-<html lang="es"><head>
+<html lang="es"><head><link rel="icon" href="assets/esforzados-favicon.svg" type="image/svg+xml">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Captura móvil · ArcadeCloud</title><link rel="stylesheet" href="css/mobile-capture.css"></head>
 <body><main>

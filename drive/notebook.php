@@ -23,6 +23,7 @@ if (!preg_match('/\A[a-f0-9]{64}\z/', $csrf)) {
 ?><!doctype html>
 <html lang="es">
 <head>
+  <link rel="icon" href="assets/esforzados-favicon.svg" type="image/svg+xml">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Notebook · ArcadeCloud</title>

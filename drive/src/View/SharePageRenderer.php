@@ -85,7 +85,7 @@ final class SharePageRenderer
         $assets = 'css/share-reader.css?v=9';
         return '<!doctype html>' . "\n"
             . '<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-            . '<title>' . $this->e($name) . ' · ArcadeCloud Drive</title><link rel="icon" href="ellogo.png">'
+            . '<title>' . $this->e($name) . ' · ArcadeCloud Drive</title><link rel="icon" href="assets/esforzados-favicon.svg" type="image/svg+xml">'
             . '<link rel="stylesheet" href="css/styles.css"><link rel="stylesheet" href="' . $assets . '">'
             . '<script src="js/book-ai-formatter.js?v=3" defer></script><script src="js/share-reader.js?v=8" defer></script></head>'
             . '<body class="ui-theme theme-neon-green theme-dark vision-normal share-page">'
@@ -217,7 +217,7 @@ final class SharePageRenderer
 
     public function error(string $message): string
     {
-        return '<!doctype html><html lang="es"><head><meta charset="utf-8">'
+        return '<!doctype html><html lang="es"><head><link rel="icon" href="assets/esforzados-favicon.svg" type="image/svg+xml"><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width,initial-scale=1">'
             . '<title>Enlace no disponible</title></head>'
             . '<body style="font-family:system-ui,sans-serif;padding:2rem">'

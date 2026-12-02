@@ -20,7 +20,7 @@ final class FederationModerationPageRenderer
 <title>Moderación · ArcadeCloud Drive</title>
 <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-<link rel="icon" href="../ellogo.png" type="image/png">
+<link rel="icon" href="../assets/esforzados-favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../css/styles.css">
 <link rel="stylesheet" href="../css/responsive.css">
 <link rel="stylesheet" href="../css/vision-accessibility.css">

@@ -12,7 +12,8 @@ final class PublicMultipartUploadService
         private S3Client $s3,
         private string $bucket,
         private string $stateDir,
-        private string $prefix = 'Data/uploads'
+        private string $prefix = 'Data/uploads',
+        private bool $fixedFolder = false
     ) {
         $this->stateDir = rtrim($this->stateDir, '/\\');
         if (!is_dir($this->stateDir) && !@mkdir($this->stateDir, 0770, true) && !is_dir($this->stateDir)) {
@@ -43,7 +44,8 @@ final class PublicMultipartUploadService
 
         $sig = $this->signature($filename, $filesize);
         $basename = preg_replace('/[^\w\-.]+/u', '_', basename($filename)) ?: 'archivo';
-        $key = $this->prefix . '/' . gmdate('Ymd') . '/' . $sig . '-' . $basename;
+        $directory = $this->fixedFolder ? $this->prefix : $this->prefix . '/' . gmdate('Ymd');
+        $key = $directory . '/' . $sig . '-' . $basename;
         \ArcadeCloud\Drive\Storage\StorageObjectNameCodec::assertS3KeyLength($key);
 
         $res = $this->s3->createMultipartUpload([
@@ -204,7 +206,8 @@ final class PublicMultipartUploadService
     private function assertKey(string $key): void
     {
         $prefix = rtrim($this->prefix, '/') . '/';
-        if ($key === '' || strpos($key, $prefix) !== 0 || str_contains($key, '..')) {
+        if ($key === '' || strpos($key, $prefix) !== 0 || str_contains($key, '..')
+            || ($this->fixedFolder && str_contains(substr($key, strlen($prefix)), '/'))) {
             throw new RuntimeException('Key pública inválida.');
         }
     }

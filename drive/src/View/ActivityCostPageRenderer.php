@@ -113,7 +113,7 @@ final class ActivityCostPageRenderer
   <title>Actividad y costos · ArcadeCloud Drive</title>
   <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-  <link rel="icon" href="ellogo.png" type="image/png">
+  <link rel="icon" href="assets/esforzados-favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/responsive.css">
   <link rel="stylesheet" href="css/vision-accessibility.css">
@@ -255,7 +255,7 @@ HTML;
     public function renderError(string $message): string
     {
         $message = $this->e($message);
-        return '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Actividad y costos</title><link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css"></head><body class="p-4"><div class="container"><div class="alert alert-danger"><strong>No se pudo cargar Actividad y costos.</strong><br>' . $message . '</div><a class="btn btn-primary" href="s3.php">Volver al Drive</a></div></body></html>';
+        return '<!doctype html><html lang="es"><head><link rel="icon" href="assets/esforzados-favicon.svg" type="image/svg+xml"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Actividad y costos</title><link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css"></head><body class="p-4"><div class="container"><div class="alert alert-danger"><strong>No se pudo cargar Actividad y costos.</strong><br>' . $message . '</div><a class="btn btn-primary" href="s3.php">Volver al Drive</a></div></body></html>';
     }
 
     /**

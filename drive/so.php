@@ -260,7 +260,7 @@ if ($isDrive3dNativeActions) ob_start();
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>ArcadeCloud OS</title>
-  <link rel="icon" href="ellogo.png" type="image/png">
+  <link rel="icon" href="assets/esforzados-favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
   <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
   <link rel="stylesheet" href="css/so.css?v=<?= (int)filemtime(__DIR__ . '/css/so.css') ?>">
@@ -972,6 +972,7 @@ Escribe help o usa uno de los botones disponibles.</pre>
       <div class="os-window-body">
         <div class="os-links-grid">
           <a href="https://drive.esforzados.com/up.php" target="_blank" rel="noopener noreferrer"><i class="fas fa-cloud-arrow-up"></i><span><strong>Subir archivos</strong><small>Subida pública a usuarios</small></span></a>
+          <a href="zoneup.php" target="_blank" rel="noopener noreferrer"><i class="fas fa-images"></i><span><strong>Subir fotos de expediente</strong><small>Carga múltiple con enlace de recepción</small></span></a>
           <a href="https://drive.esforzados.com/federationcloud/" target="_blank" rel="noopener noreferrer"><i class="fas fa-link"></i><span><strong>ArcadeLink</strong><small>Identidad federada</small></span></a>
           <a href="https://drive.esforzados.com/federationcloud/portal.php?view=shares" target="_blank" rel="noopener noreferrer"><i class="fas fa-globe"></i><span><strong>FederationCloud</strong><small>Portal de compartidos</small></span></a>
           <?php if ($isSuperAdmin): ?>

@@ -145,7 +145,7 @@ final class ZipLambdaExplorerService
         header('Content-Type: text/html; charset=utf-8');
         header('Cache-Control: no-store');
         header('Referrer-Policy: no-referrer');
-        echo '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>'
+        echo '<!doctype html><html lang="es"><head><link rel="icon" href="assets/esforzados-favicon.svg" type="image/svg+xml"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>'
             . '*{box-sizing:border-box}body{background:#0d2033;color:#e3eef8;font:14px Arial,sans-serif;margin:0}header,main{padding:16px}a{color:#95ddff}'
             . '.item{padding:12px 5px;border-bottom:1px solid #345;display:flex;gap:12px;align-items:center}.name{flex:1;overflow-wrap:anywhere}'
             . 'nav{display:flex;gap:16px;flex-wrap:wrap;margin:16px 0}.muted{color:#b8c9d6}</style></head><body><header><strong>ZIP en AWS Lambda — '

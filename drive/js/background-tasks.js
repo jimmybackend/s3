@@ -410,7 +410,7 @@ class BackgroundTaskCenter {
             Eliminar seleccionadas
           </button>
           <button type="button" class="bg-task-bulk-action danger" data-bg-task-clean-terminal>
-            Limpiar terminadas/fallidas
+            Limpiar tareas finalizadas
           </button>
         </div>
         <div class="bg-task-summary"></div>
@@ -652,7 +652,7 @@ class BackgroundTaskCenter {
 
     const needsConfirm = button.dataset.confirm === '1';
     if (needsConfirm) {
-      const question = action === 'cancel_upload'
+      const question = action === 'cancel_upload' || (action === 'cancel' && taskId.startsWith('upload-task:'))
         ? '¿Cancelar la subida ahora? Se interrumpirá la transferencia y no se reintentará automáticamente.'
         : action === 'cancel'
         ? '¿Detener esta tarea? El servidor la detendrá en un punto seguro para no dejar una operación a medias.'
@@ -814,7 +814,7 @@ class BackgroundTaskCenter {
     const cleanButton = panel.querySelector('[data-bg-task-clean-terminal]');
     if (cleanButton) {
       cleanButton.disabled = this.bulkBusy || !this.tasks.some((task) => this.removalAction(task));
-      cleanButton.textContent = this.bulkBusy ? 'Limpiando…' : 'Limpiar terminadas/fallidas';
+      cleanButton.textContent = this.bulkBusy ? 'Limpiando…' : 'Limpiar tareas finalizadas';
     }
 
     const visible = this.visibleRemovableTasks();
@@ -1156,6 +1156,7 @@ class BackgroundTaskCenter {
       ? Math.max(0, Math.min(100, Math.round(numericProgress))) + '%'
       : this.statusLabel(status);
 
+    const uploadCancel = this.uploadCancelAction(task);
     return `
       <article class="bg-task-active-card">
         <div class="bg-task-active-head">
@@ -1168,20 +1169,21 @@ class BackgroundTaskCenter {
         <div class="bg-task-active-detail">${this.escapeHtml(task.detail || 'Procesando…')}</div>
         <div class="bg-task-active-meta">${pieces.map((item) => `<span>${this.escapeHtml(item)}</span>`).join('')}</div>
         <div class="bg-task-progress ${progress.cssClass}"><span style="${progress.widthStyle}"></span></div>
-        ${this.uploadCancelHtml(task)}
+        ${uploadCancel ? `<div class="bg-task-actions">${this.actionHtml(task, uploadCancel)}</div>` : ''}
       </article>
     `;
   }
 
-  uploadCancelHtml(task) {
+  uploadCancelAction(task) {
+    if (task.kind !== 'upload') return null;
+    const persisted = task.actions?.find((action) => action.id === 'cancel');
+    if (persisted) return persisted;
     const manager = this.window.ArcadeCloudUploadManager;
     const local = manager?.tasks?.get?.(String(task.id || ''));
-    if (task.kind !== 'upload' || !local ||
+    if (!local ||
         !['queued', 'pending', 'running'].includes(String(local.status || '')) ||
-        Number(local.progress || 0) >= 96) return '';
-    return '<div class="bg-task-actions">' + this.actionHtml(task, {
-      id: 'cancel_upload', label: 'Cancelar subida', tone: 'danger', confirm: true
-    }) + '</div>';
+        Number(local.progress || 0) >= 96) return null;
+    return { id: 'cancel_upload', label: 'Cancelar subida', tone: 'danger', confirm: true };
   }
 
   taskListHtml(tasks) {
@@ -1294,8 +1296,9 @@ class BackgroundTaskCenter {
 
     const progress = this.progressInfo(task, status, meta);
     const actions = Array.isArray(task.actions) ? [...task.actions] : [];
-    if (this.uploadCancelHtml(task) && !actions.some((action) => action.id === 'cancel_upload')) {
-      actions.push({ id: 'cancel_upload', label: 'Cancelar subida', tone: 'danger', confirm: true });
+    const uploadCancel = this.uploadCancelAction(task);
+    if (uploadCancel && !actions.some((action) => action.id === uploadCancel.id)) {
+      actions.push(uploadCancel);
     }
     const actionHtml = actions.length
       ? `<div class="bg-task-actions">${actions.map((action) => this.actionHtml(task, action)).join('')}</div>`

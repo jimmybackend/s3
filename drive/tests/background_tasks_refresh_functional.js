@@ -33,6 +33,18 @@ const context={URL,CustomEvent:class {constructor(type, options){this.type=type;
  assert.equal((resilient.match(/class="bg-task-item/g)||[]).length,2,'one malformed task cannot blank the whole list');
  assert.match(resilient,/bg-task-item-fallback/,'malformed task gets a visible fallback card');
 
+ const publicUpload={
+  id:'upload-public:fixture',control_id:'upload-task:upload-public:fixture',
+  kind:'upload',status:'pending',title:'video.mp4',detail:'Subida pausada',
+  actions:[{id:'cancel',label:'Cancelar subida',confirm:true}]
+ };
+ assert.match(center.activeTaskHtml(publicUpload),/data-bg-task-action="cancel"/,'server-only upload can be cancelled from the active card');
+ assert.match(center.taskListHtml([publicUpload]),/Cancelar subida/,'server-only upload can be cancelled from filtered rows');
+ assert.equal(center.removalAction(publicUpload),null,'active upload cannot be removed');
+ const cancelled={...publicUpload,status:'cancelled',actions:[{id:'delete',label:'Eliminar de Tareas'}]};
+ assert.match(center.taskListHtml([cancelled]),/data-bg-task-action="delete"/,'cancelled upload can be removed');
+ assert.equal(center.removalAction(cancelled).controlId,publicUpload.control_id,'bulk removal uses the persisted identity');
+
  const local={id:'upload:single',kind:'upload',status:'running',title:'uno.txt',actions:[]};
  win.ArcadeCloudUploadManager={taskSnapshots:()=>[local]};
  center.serverTasks=[{...local,control_id:'upload-task:upload:single',actions:[{id:'delete'}]}];

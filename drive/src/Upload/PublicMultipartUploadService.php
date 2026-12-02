@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace ArcadeCloud\Drive\Upload;
 
+use Aws\S3\Exception\S3Exception;
 use Aws\S3\S3Client;
 use RuntimeException;
 
@@ -19,6 +20,56 @@ final class PublicMultipartUploadService
         if (!is_dir($this->stateDir) && !@mkdir($this->stateDir, 0770, true) && !is_dir($this->stateDir)) {
             throw new RuntimeException('No se pudo crear el directorio privado de estado de subidas públicas.');
         }
+    }
+
+    /** Serialize changes to resumable state and final registration for this destination. */
+    public function withStateLock(callable $operation): mixed
+    {
+        $lock = $this->stateDir . '/' . hash('sha256', $this->bucket . '|' . $this->prefix) . '.lock';
+        $file = @fopen($lock, 'c');
+        if (!$file) throw new RuntimeException('No se pudo abrir el bloqueo de subidas públicas.');
+
+        try {
+            if (!flock($file, LOCK_EX)) throw new RuntimeException('No se pudo bloquear el estado de la subida.');
+            return $operation();
+        } finally {
+            fclose($file);
+        }
+    }
+
+    public function abortForTask(string $taskId): bool
+    {
+        foreach (glob($this->stateDir . '/*.json') ?: [] as $path) {
+            $state = json_decode((string)@file_get_contents($path), true);
+            $uploadId = (string)($state['uploadId'] ?? '');
+            $key = (string)($state['key'] ?? '');
+            if ($uploadId === '' || $key === '' || $taskId !== self::taskId($uploadId, $key)) {
+                continue;
+            }
+
+            $this->assertKey($key);
+            try {
+                $this->s3->abortMultipartUpload([
+                    'Bucket' => $this->bucket,
+                    'Key' => $key,
+                    'UploadId' => $uploadId,
+                ]);
+            } catch (S3Exception $error) {
+                if ($error->getAwsErrorCode() !== 'NoSuchUpload') throw $error;
+            }
+            if (!@unlink($path) && is_file($path)) {
+                throw new RuntimeException('No se pudo quitar el estado de reanudación.');
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    public static function taskId(string $uploadId, string $key, string $prefix = 'upload-public:'): string
+    {
+        return $prefix . substr(hash('sha256', $uploadId . '|' . $key), 0, 32);
     }
 
     public function init(array $input): array

@@ -10,6 +10,7 @@ use ArcadeCloud\Drive\Admin\ServerMaintenanceJobStore;
 use ArcadeCloud\Drive\Http\JsonResponse;
 use ArcadeCloud\Drive\Media\MediaProcessingJobRepository;
 use ArcadeCloud\Drive\Sync\SyncJobStore;
+use ArcadeCloud\Drive\Upload\AdminMultipartUploadService;
 use RuntimeException;
 
 /**
@@ -183,6 +184,10 @@ final class BackgroundTaskController extends AbstractJsonController
                 ? max(0, min(100, (int)$job['progress']))
                 : null;
             $actions = [];
+            if (in_array($status, ['queued', 'pending', 'running'], true)
+                && AdminMultipartUploadService::isPublicUpload($job)) {
+                $actions[] = $this->uiAction('cancel', 'Cancelar subida', 'danger', true);
+            }
             if ($status === 'failed' && in_array((string)($job['upload_mode'] ?? ''), ['chunked', 'local_put'], true)) {
                 // La recuperación de subidas locales depende del archivo disponible en el navegador.
                 $actions[] = $this->uiAction('retry_upload', 'Volver a poner en cola', 'primary', false);
@@ -230,6 +235,9 @@ final class BackgroundTaskController extends AbstractJsonController
 
     private function handleUploadAction(int $userId, string $id, string $action): string
     {
+        if ($action === 'cancel') {
+            return $this->app->adminMultipartUploadService()->cancelForUser($userId, $id);
+        }
         if (!in_array($action, ['delete', 'dismiss'], true)) {
             throw new RuntimeException('Acción de subida no permitida.');
         }

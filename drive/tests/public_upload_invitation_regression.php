@@ -21,6 +21,9 @@ try {
     $first = $invitations->issue(7, 'Expediente 12-2026');
     $second = $invitations->issue(8, 'Expediente 12-2026');
     $scope = $invitations->find($first);
+    $direct = PublicUploadInvitation::folderScope(8, 'Expediente 12-2026');
+    checkInvitation($direct['user_id'] === 8 && $direct['label'] === 'Expediente 12-2026'
+        && $direct['folder'] !== $scope['folder'], 'A direct selection keeps the recipient in an independent folder.');
     checkInvitation($scope['user_id'] === 7 && $scope['label'] === 'Expediente 12-2026', 'The grant determines the recipient and reference.');
     checkInvitation($invitations->find($second)['folder'] !== $scope['folder'], 'Same labels do not share a storage folder.');
     checkInvitation($invitations->find($first . '7') === null, 'Modified link is invalid.');

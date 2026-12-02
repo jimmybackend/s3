@@ -8,10 +8,10 @@
 - PHP que ya contienen clases/interfaces: **345**
 - PHP marcados para migración/revisión: **0**
 - Tests PHP separados del objetivo OOP de runtime: **113**
-- JavaScript analizados: **99**
-- JavaScript que ya contienen clases: **90**
-- JavaScript runtime marcados para migración/revisión: **1**
-- Tests JavaScript separados del objetivo OOP de runtime: **13**
+- JavaScript analizados: **100**
+- JavaScript que ya contienen clases: **92**
+- JavaScript runtime marcados para migración/revisión: **0**
+- Tests JavaScript separados del objetivo OOP de runtime: **14**
 - JavaScript OOP con fachada `window` de compatibilidad: **8**
 - Clientes AJAX detectados: **63** módulos / **131** llamadas
 - JSON analizados: **10**; inválidos: **0**
@@ -243,7 +243,7 @@
 | `drive/src/Aws/FileRecordLocator.php` | 75 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Aws/FolderTextractJobStore.php` | 143 | class/module | 1 | — | — | — | — |
 | `drive/src/Aws/FolderTextractService.php` | 232 | class/module | 1 | — | ⚠️ | — | — |
-| `drive/src/Aws/GeneratedFileRepository.php` | 36 | class/module | 1 | — | ⚠️ | — | — |
+| `drive/src/Aws/GeneratedFileRepository.php` | 58 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Aws/PersonalAwsConfig.php` | 122 | class/module | 1 | — | — | — | — |
 | `drive/src/Aws/PersonalAwsRuntime.php` | 61 | class/module | 1 | — | — | — | — |
 | `drive/src/Aws/PersonalTotpService.php` | 44 | class/module | 1 | — | — | — | — |
@@ -259,7 +259,7 @@
 | `drive/src/Book/BookLayoutStore.php` | 56 | class/module | 1 | — | — | — | — |
 | `drive/src/Console/ActivityRetentionCommand.php` | 38 | class/module | 1 | — | — | — | — |
 | `drive/src/Console/FolderTextractWorkerCommand.php` | 130 | class/module | 1 | — | — | — | — |
-| `drive/src/Console/MediaProcessingWorkerCommand.php` | 1057 | class/module | 1 | — | — | — | — |
+| `drive/src/Console/MediaProcessingWorkerCommand.php` | 1054 | class/module | 1 | — | — | — | — |
 | `drive/src/Console/MoveJobWorkerCommand.php` | 155 | class/module | 1 | — | — | — | — |
 | `drive/src/Console/ServerMaintenanceWorkerCommand.php` | 32 | class/module | 1 | — | — | — | — |
 | `drive/src/Console/SyncWorkerCommand.php` | 182 | class/module | 1 | — | — | — | — |
@@ -350,7 +350,7 @@
 | `drive/src/Http/Controller/AwsCostController.php` | 61 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/AwsFileController.php` | 384 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/BackgroundTaskCompatibilityController.php` | 245 | class/module | 1 | — | ⚠️ | — | — |
-| `drive/src/Http/Controller/BackgroundTaskController.php` | 1115 | class/module | 1 | — | ⚠️ | — | — |
+| `drive/src/Http/Controller/BackgroundTaskController.php` | 1116 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Http/Controller/DatabaseBackupController.php` | 50 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/Drive3dBackgroundUploadController.php` | 94 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/FederationAccessController.php` | 123 | class/module | 1 | ⚠️ | — | — | — |
@@ -417,7 +417,7 @@
 | `drive/src/Media/MediaPlaylistRepository.php` | 49 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Media/MediaPlaylistService.php` | 67 | class/module | 1 | — | — | — | — |
 | `drive/src/Media/MediaProcessingJobRepository.php` | 487 | class/module | 1 | — | ⚠️ | — | — |
-| `drive/src/Media/MediaProcessingService.php` | 128 | class/module | 1 | — | — | — | — |
+| `drive/src/Media/MediaProcessingService.php` | 127 | class/module | 1 | — | — | — | — |
 | `drive/src/Media/MediaWorkerNodeService.php` | 916 | class/module | 1 | — | — | — | — |
 | `drive/src/Media/MediaWorkerNodeSessionRepository.php` | 243 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Media/ThumbnailService.php` | 658 | class/module | 1 | — | ⚠️ | — | — |
@@ -575,7 +575,7 @@
 | `drive/tests/local_container_capabilities_regression.php` | 56 | test script | 0 | — | — | — | — |
 | `drive/tests/login_lockout_regression.php` | 77 | test script | 0 | — | — | — | — |
 | `drive/tests/media_processing_contract_smoke.php` | 189 | test script | 0 | — | — | — | — |
-| `drive/tests/media_worker_behavior_regression.php` | 88 | test script | 0 | — | ⚠️ | — | — |
+| `drive/tests/media_worker_behavior_regression.php` | 95 | test script | 0 | — | ⚠️ | — | — |
 | `drive/tests/mobile_capture_contract_smoke.php` | 33 | test script | 0 | — | — | — | — |
 | `drive/tests/native_api_authorization_regression.php` | 81 | test script | 3 | — | — | — | — |
 | `drive/tests/native_authentication_regression.php` | 65 | test script | 1 | ⚠️ | — | — | — |
@@ -670,7 +670,7 @@
 
 | Archivo | Líneas | Tipo detectado | Clases | Funciones globales | `window` funciones | Observaciones |
 |---|---:|---|---|---|---|---|
-| `drive/docker/workstation/arcadecloud-audio.js` | 203 | procedural script | — | — | — | no ES class |
+| `drive/docker/workstation/arcadecloud-audio.js` | 212 | class/module | OfficeAudioPlayer | — | — | — |
 | `drive/js/actualizar-hora.js` | 36 | class/module | ActualizarHoraModule | — | — | — |
 | `drive/js/ai-search.js` | 187 | class/module | DriveAiSearchModule | — | — | — |
 | `drive/js/arcadecloud-updater.js` | 326 | class/module | ArcadeCloudUpdaterModule | — | — | — |
@@ -679,7 +679,7 @@
 | `drive/js/audiovideo.js` | 619 | class/module | AudiovideoModule | — | audioNext, audioPrev, reproducirVideoDesde, videoNext, videoPlayPause, videoPrev | window functions: audioNext, audioPrev, reproducirVideoDesde, videoNext, videoPlayPause, videoPrev, wavePlayPause |
 | `drive/js/aws-comprehend.js` | 355 | class/module | AwsComprehendModule, AwsFileActionRouter | — | — | — |
 | `drive/js/background-task-feedback.js` | 180 | class/module | BackgroundTaskFeedbackModule | — | — | — |
-| `drive/js/background-tasks.js` | 1472 | class/module | BackgroundTaskCenter | — | — | — |
+| `drive/js/background-tasks.js` | 1481 | class/module | BackgroundTaskCenter | — | — | — |
 | `drive/js/book-ai-formatter.js` | 106 | class/module | BookAiFormatter | — | — | — |
 | `drive/js/carpetas.js` | 1208 | class/module | CarpetasModule | — | actualizarBloqueCarpetas | window functions: actualizarBloqueCarpetas |
 | `drive/js/compute-node-idle.js` | 290 | class/module | ArcadeCloudComputeIdleGuard | — | — | — |
@@ -712,14 +712,14 @@
 | `drive/js/imagenes.js` | 535 | class/module | ImagenesModule | — | getGaleriaGridSize, setGaleriaGridSize | window functions: getGaleriaGridSize, setGaleriaGridSize |
 | `drive/js/login-cooldown.js` | 26 | class/module | LoginCooldown | — | — | — |
 | `drive/js/media-floating.js` | 696 | class/module | MediaFloatingApp | — | — | — |
-| `drive/js/media-processing.js` | 527 | class/module | MediaProcessingModule | — | — | — |
+| `drive/js/media-processing.js` | 529 | class/module | MediaProcessingModule | — | — | — |
 | `drive/js/mediaFloating.js` | 38 | class/module | MediaFloatingModule | — | — | — |
 | `drive/js/mobile-capture.js` | 166 | class/module | ArcadeCloudMobileCapture | — | — | — |
 | `drive/js/move-tasks.js` | 262 | class/module | DriveMoveTasks | — | — | — |
 | `drive/js/notebook.js` | 268 | class/module | NotebookEditor | — | — | — |
 | `drive/js/obtenerFiltros.js` | 125 | class/module | ObtenerFiltrosModule | — | — | — |
-| `drive/js/os-media-cloud.js` | 1245 | class/module | ArcadeCloudMediaCloud | — | — | — |
-| `drive/js/os-window-manager.js` | 1392 | class/module | ArcadeCloudEventBus, ArcadeCloudWindowLayoutConfig, ArcadeCloudImageWindowFit, ArcadeCloudWindowManager, ExplorerWindowFactory, ArcadeCloudExplorerWindow, ArcadeCloudDesktopRuntime | — | — | — |
+| `drive/js/os-media-cloud.js` | 1244 | class/module | ArcadeCloudMediaCloud | — | — | — |
+| `drive/js/os-window-manager.js` | 1394 | class/module | ArcadeCloudEventBus, ArcadeCloudWindowLayoutConfig, ArcadeCloudImageWindowFit, ArcadeCloudWindowManager, ExplorerWindowFactory, ArcadeCloudExplorerWindow, ArcadeCloudDesktopRuntime | — | — | — |
 | `drive/js/page-task-manager.js` | 119 | class/module | ArcadeCloudPageTaskManager | — | — | — |
 | `drive/js/pdf-pantalla-completa.js` | 45 | class/module | PdfPantallaCompletaModule | — | — | — |
 | `drive/js/polly-background.js` | 306 | class/module | PollyBackgroundModule | — | — | — |
@@ -756,10 +756,11 @@
 | `drive/js/ver-metadatos.js` | 75 | class/module | VerMetadatosModule | — | verMetadatos | window functions: verMetadatos |
 | `drive/js/ver-pdf.js` | 112 | class/module | VerPdfModule | — | — | — |
 | `drive/js/video-poster-loader.js` | 148 | class/module | VideoPosterLoader | — | — | — |
-| `drive/tests/background_tasks_refresh_functional.js` | 57 | procedural script | — | — | — | top-level state: assert, vm, fs, source, context; no ES class |
+| `drive/tests/background_tasks_refresh_functional.js` | 79 | procedural script | — | — | — | top-level state: assert, vm, fs, source, context; no ES class |
 | `drive/tests/classic_mutation_csrf_functional.js` | 56 | class/module | FixtureFormData | — | — | — |
 | `drive/tests/local_container_programs_functional.js` | 25 | class/module | Element | — | — | — |
 | `drive/tests/login_cooldown_functional.js` | 33 | procedural script | — | — | — | top-level state: fs, vm, assert, now, interval, reloaded, visibility, output; no ES class |
+| `drive/tests/office_audio_regression.test.js` | 141 | class/module | FakeAudio | setup | — | top-level functions: setup |
 | `drive/tests/os_image_window_fit.test.js` | 89 | procedural script | — | — | — | top-level state: assert, scenarios, win, image, cleanup, manager, style, classes; no ES class |
 | `drive/tests/web_os_desktop_shell_functional.js` | 40 | procedural script | — | assert | — | top-level functions: assert; top-level state: editable, records, instance, registered, declarative, launcher, remoteApps; no ES class |
 | `drive/tests/web_os_file_applications_functional.js` | 54 | class/module | Bus | assert | — | top-level functions: assert |

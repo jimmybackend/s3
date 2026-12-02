@@ -70,7 +70,6 @@ class ZonePhotoUpload {
       + '<div class="zoneup-file-actions">'
       + '<button type="button" class="btn secondary" data-cancel>Cancelar</button>'
       + '<button type="button" class="btn secondary" data-retry hidden>Reintentar</button>'
-      + '<button type="button" class="btn secondary" data-remove hidden>Quitar de la lista</button>'
       + '</div>';
     const name = row.querySelector('strong');
     name.textContent = file.name;
@@ -80,12 +79,10 @@ class ZonePhotoUpload {
 
     const item = {
       file, row, label: row.querySelector('span'), progress: row.querySelector('progress'),
-      cancel: row.querySelector('[data-cancel]'), retry: row.querySelector('[data-retry]'),
-      remove: row.querySelector('[data-remove]')
+      cancel: row.querySelector('[data-cancel]'), retry: row.querySelector('[data-retry]')
     };
     item.cancel.setAttribute('aria-label', 'Cancelar ' + file.name);
     item.retry.setAttribute('aria-label', 'Reintentar ' + file.name);
-    item.remove.setAttribute('aria-label', 'Quitar de la lista ' + file.name);
     item.progress.setAttribute('aria-label', 'Progreso de ' + file.name);
     item.cancel.addEventListener('click', () => {
       if (item.request && !item.cancel.disabled) {
@@ -99,11 +96,6 @@ class ZonePhotoUpload {
       this.requeue(item);
       this.pump();
     });
-    item.remove.addEventListener('click', () => {
-      this.failed.delete(item);
-      this.removeRow(item);
-      this.updateSummary();
-    });
     return item;
   }
 
@@ -113,7 +105,6 @@ class ZonePhotoUpload {
     item.cancel.hidden = !canCancel;
     item.cancel.disabled = !canCancel;
     item.retry.hidden = state !== 'failed' || item.permanent || this.authorizationError;
-    item.remove.hidden = state !== 'failed' && state !== 'saved';
   }
 
   requeue(item) {
@@ -123,14 +114,10 @@ class ZonePhotoUpload {
     this.setState(item, 'En cola', 'pending');
   }
 
-  removeRow(item) {
-    item.row.remove();
-    this.list.hidden = !this.list.childElementCount;
-  }
-
   removeCancelled(item) {
     this.cancelled++;
-    this.removeRow(item);
+    item.row.remove();
+    this.list.hidden = !this.list.childElementCount;
   }
 
   pump() {

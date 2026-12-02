@@ -217,13 +217,20 @@ $themeBridgeVersion = is_file(__DIR__ . '/js/theme-state-bridge.js') ? (int)file
 <body class="ui-theme theme-neon-green theme-dark vision-normal ascii-on up-page">
 
 <nav class="navbar navbar-expand-lg navbar-dark px-3 drive-navbar">
-  <a class="navbar-brand d-flex align-items-center" href="s3.php" title="Volver al Drive">
-    <img src="ellogo.png" width="48" height="38" class="drive-brand-logo mr-2" alt="Logo">
-    Cloud Drive
-  </a>
-  <div class="ml-auto d-flex align-items-center">
-    <a class="btn btn-outline-light btn-sm" href="s3.php"><i class="fas fa-arrow-left mr-1"></i>Drive</a>
-  </div>
+  <?php if ($bulkUpload): ?>
+    <span class="navbar-brand d-flex align-items-center">
+      <img src="ellogo.png" width="48" height="38" class="drive-brand-logo mr-2" alt="">
+      Cloud Drive
+    </span>
+  <?php else: ?>
+    <a class="navbar-brand d-flex align-items-center" href="s3.php" title="Volver al Drive">
+      <img src="ellogo.png" width="48" height="38" class="drive-brand-logo mr-2" alt="Logo">
+      Cloud Drive
+    </a>
+    <div class="ml-auto d-flex align-items-center">
+      <a class="btn btn-outline-light btn-sm" href="s3.php"><i class="fas fa-arrow-left mr-1"></i>Drive</a>
+    </div>
+  <?php endif; ?>
 </nav>
 
 <?php if ($formError !== ''): ?>
@@ -303,7 +310,9 @@ $themeBridgeVersion = is_file(__DIR__ . '/js/theme-state-bridge.js') ? (int)file
     <ul id="photo-list" aria-label="Estado de las fotos" hidden></ul>
     <noscript>Activa JavaScript para usar la carga de fotos.</noscript>
   </div>
-  <p class="mt-3"><a href="zoneup.php">Subir en nueva carpeta</a></p>
+  <form class="mt-3" method="get" action="zoneup.php">
+    <button type="submit" class="btn btn-outline-light">Subir en nueva carpeta o expediente</button>
+  </form>
 </div>
 <script defer src="js/zoneup.js?v=<?= (int)filemtime(__DIR__ . '/js/zoneup.js') ?>"></script>
 </body>

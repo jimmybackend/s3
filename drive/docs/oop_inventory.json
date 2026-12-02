@@ -9463,7 +9463,7 @@
     },
     {
       "path": "drive/up.php",
-      "lines": 1076,
+      "lines": 926,
       "kind": "view/entrypoint",
       "classes": 0,
       "functions": [],
@@ -9471,8 +9471,7 @@
       "superglobals": [
         "FILES",
         "GET",
-        "POST",
-        "SERVER"
+        "POST"
       ],
       "db": false,
       "s3": false,
@@ -9800,16 +9799,21 @@
     },
     {
       "path": "drive/zoneup.php",
-      "lines": 6,
-      "kind": "thin endpoint",
+      "lines": 269,
+      "kind": "view/entrypoint",
       "classes": 0,
       "functions": [],
       "session": false,
-      "superglobals": [],
+      "superglobals": [
+        "FILES",
+        "GET",
+        "POST",
+        "SERVER"
+      ],
       "db": false,
       "s3": false,
-      "bootstrap": false,
-      "html": false,
+      "bootstrap": true,
+      "html": true,
       "namespace": false,
       "issues": []
     }

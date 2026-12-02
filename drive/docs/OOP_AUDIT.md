@@ -645,7 +645,7 @@
 | `drive/transcribir_iniciar.php` | 8 | thin endpoint | 0 | — | — | — | — |
 | `drive/unlock_file.php` | 10 | thin endpoint | 0 | — | — | — | — |
 | `drive/up-clean.php` | 10 | thin endpoint | 0 | — | — | — | — |
-| `drive/up.php` | 1076 | view/entrypoint | 0 | — | — | — | — |
+| `drive/up.php` | 926 | view/entrypoint | 0 | — | — | — | — |
 | `drive/update.php` | 11 | thin endpoint | 0 | — | — | — | — |
 | `drive/upload/ModerationUploadGuard.php` | 187 | class/module | 2 | — | ⚠️ | — | — |
 | `drive/upload/UploadFactory.php` | 60 | class/module | 1 | — | — | — | — |
@@ -667,7 +667,7 @@
 | `drive/workstation-control.php` | 54 | thin endpoint | 0 | — | — | — | — |
 | `drive/workstation-document.php` | 10 | thin endpoint | 0 | — | — | — | — |
 | `drive/zip_explorer.php` | 5 | thin endpoint | 0 | — | — | — | — |
-| `drive/zoneup.php` | 6 | thin endpoint | 0 | — | — | — | — |
+| `drive/zoneup.php` | 269 | view/entrypoint | 0 | — | — | — | — |
 
 ## JavaScript
 

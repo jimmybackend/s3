@@ -275,7 +275,8 @@
         "drive/ver_pdf.php",
         "drive/workstation-control.php",
         "drive/workstation-document.php",
-        "drive/zip_explorer.php"
+        "drive/zip_explorer.php",
+        "drive/zoneup.php"
       ]
     },
     {
@@ -5214,7 +5215,7 @@
     },
     {
       "path": "drive/up.php",
-      "size": 39043,
+      "size": 29257,
       "active": true,
       "references": [
         "drive/so.php",
@@ -5449,12 +5450,11 @@
     },
     {
       "path": "drive/zoneup.php",
-      "size": 81,
+      "size": 13896,
       "active": true,
       "references": [
         "drive/so.php",
         "drive/src/Upload/AdminMultipartUploadService.php",
-        "drive/up.php",
         "drive/js/zoneup.js"
       ]
     }

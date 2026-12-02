@@ -37,7 +37,7 @@ if ($bulkUpload && function_exists('ini_parse_quantity')) {
     }
 }
 $invitationToken = (string)($action === '' ? ($_GET['invitacion'] ?? '') : ($_POST['invitation'] ?? ''));
-$selection = (string)($action === '' ? ($_GET['carga'] ?? '') : ($_POST['selection'] ?? ''));
+$selection = (string)($action === '' && !$bulkUpload ? ($_GET['carga'] ?? '') : ($_POST['selection'] ?? ''));
 $selections = array_filter((array)$session->get('public_upload_selections', []),
     static fn(array $entry): bool => $entry['until'] > time());
 $scope = $selections[$selection] ?? null;
@@ -67,7 +67,7 @@ try {
         }
         $invitations = new PublicUploadInvitation(new ShareTokenStore($dir . '/tokens.json'));
         if ($action === 'issue') {
-            if ($actorUserId <= 0) {
+            if ($bulkUpload || $actorUserId <= 0) {
                 throw new RuntimeException('Inicia sesión en Drive para crear un enlace.', 403);
             }
             $issuedToken = $invitations->issue($actorUserId, (string)($_POST['reference'] ?? ''));
@@ -114,8 +114,15 @@ try {
             'until' => time() + 86400,
         ];
         $session->set('public_upload_selections', array_slice($selections, -30, null, true));
-        header('Location: ' . $page . '?carga=' . $id, true, 303);
-        exit;
+        if (!$bulkUpload) {
+            header('Location: ' . $page . '?carga=' . $id, true, 303);
+            exit;
+        }
+        // Render this upload session in the POST response. The selection
+        // identifier is sent only in subsequent upload request bodies.
+        $selection = $id;
+        $scope = $selections[$id];
+        $allowedUserId = $chosenId;
     }
 
     if ($scope !== null && $scope['user_id'] === $allowedUserId) {
@@ -155,7 +162,7 @@ try {
 }
 
 $e = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-$selectionQuery = $targetUser === null ? '' : '?carga=' . $selection;
+$selectionQuery = $bulkUpload || $targetUser === null ? '' : '?carga=' . $selection;
 
 $stylesVersion = is_file(__DIR__ . '/css/styles.css') ? (int)filemtime(__DIR__ . '/css/styles.css') : 1;
 $responsiveVersion = is_file(__DIR__ . '/css/responsive.css') ? (int)filemtime(__DIR__ . '/css/responsive.css') : 1;
@@ -256,7 +263,7 @@ $themeBridgeVersion = is_file(__DIR__ . '/js/theme-state-bridge.js') ? (int)file
   <?php elseif ($actorUserId === 0 && $formError === ''): ?>
     <p class="sub">Abre el enlace de carga que te compartió el destinatario.</p>
   <?php endif; ?>
-  <?php if ($actorUserId > 0 && $destination === null): ?>
+  <?php if (!$bulkUpload && $actorUserId > 0 && $destination === null): ?>
   <details class="mt-3">
     <summary>Crear un enlace con destinatario fijo</summary>
     <form method="post" action="<?= $e($page) ?>" class="uploader mt-3">
@@ -268,7 +275,9 @@ $themeBridgeVersion = is_file(__DIR__ . '/js/theme-state-bridge.js') ? (int)file
     </form>
   </details>
   <?php endif; ?>
-  <p class="mt-3"><a href="<?= $bulkUpload ? 'up.php' : 'zoneup.php' ?><?= $invitationToken !== '' ? '?invitacion=' . $e($invitationToken) : '' ?>"><?= $bulkUpload ? 'Subir un archivo' : 'Subir varias fotos' ?></a></p>
+  <?php if (!$bulkUpload): ?>
+    <p class="mt-3"><a href="zoneup.php<?= $invitationToken !== '' ? '?invitacion=' . $e($invitationToken) : '' ?>">Subir varias fotos</a></p>
+  <?php endif; ?>
 </div>
 </body>
 </html>
@@ -278,7 +287,7 @@ $themeBridgeVersion = is_file(__DIR__ . '/js/theme-state-bridge.js') ? (int)file
 <div class="panel">
   <h1>Subir fotos de un expediente</h1>
   <p class="sub">Destinatario: <strong><?= $e(UserIdentityPresenter::alias($targetUser['email'])) ?></strong>
-    · Expediente: <strong><?= $e($destination['label'] ?? '') ?></strong></p>
+    · Carpeta: <strong><?= $e($destination['label']) ?></strong></p>
   <div class="uploader" id="zoneup" data-max-bytes="<?= $photoLimit ?>" data-selection="<?= $e($selection) ?>" data-csrf="<?= $e($adminUploadCsrf) ?>">
     <button id="photo-dropzone" type="button" aria-describedby="photo-limit">
       <i class="fas fa-cloud-arrow-up" aria-hidden="true"></i>
@@ -294,8 +303,7 @@ $themeBridgeVersion = is_file(__DIR__ . '/js/theme-state-bridge.js') ? (int)file
     <ul id="photo-list" aria-label="Estado de las fotos" hidden></ul>
     <noscript>Activa JavaScript para usar la carga de fotos.</noscript>
   </div>
-  <p class="mt-3"><a href="zoneup.php<?= $invitationToken !== '' ? '?invitacion=' . $e($invitationToken) : '' ?>">Cambiar destino</a>
-    · <a href="up.php<?= $invitationToken !== '' ? $e($selectionQuery) : '' ?>">Subir un archivo</a></p>
+  <p class="mt-3"><a href="zoneup.php">Subir en nueva carpeta</a></p>
 </div>
 <script defer src="js/zoneup.js?v=<?= (int)filemtime(__DIR__ . '/js/zoneup.js') ?>"></script>
 </body>

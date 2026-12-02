@@ -4154,7 +4154,7 @@
     },
     {
       "path": "drive/src/Upload/AdminMultipartUploadService.php",
-      "size": 16119,
+      "size": 18299,
       "active": false,
       "references": [
         "drive/tests/federation_moderation_contract_smoke.php",
@@ -4197,7 +4197,7 @@
     },
     {
       "path": "drive/src/Upload/PublicUploadInvitation.php",
-      "size": 1385,
+      "size": 1539,
       "active": false,
       "references": [
         "drive/tests/public_upload_invitation_regression.php"
@@ -4904,7 +4904,7 @@
     },
     {
       "path": "drive/tests/public_upload_invitation_regression.php",
-      "size": 1730,
+      "size": 2016,
       "active": false,
       "references": []
     },
@@ -5214,7 +5214,7 @@
     },
     {
       "path": "drive/up.php",
-      "size": 36589,
+      "size": 39043,
       "active": true,
       "references": [
         "drive/so.php",

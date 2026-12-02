@@ -47,6 +47,12 @@ def php_info(p):
     html = bool(re.search(r'<(?:html|div|ul|li|form|button|script|footer|nav|section)\b', text, re.I))
     namespace = bool(re.search(r'(?m)^\s*namespace\s+', php_text))
     lines = text.count('\n') + 1
+    delegates_to_entrypoint = bool(re.fullmatch(
+        r'''\s*declare\(strict_types=1\);\s*
+            (?:\$[A-Za-z_]\w*\s*=\s*(?:true|false);\s*)?
+            require(?:_once)?\s+__DIR__\s*\.\s*['"]/([\w-]+\.php)['"];\s*''',
+        php_text, re.VERBOSE,
+    ))
 
     if path.startswith('drive/tests/'):
         kind = 'test script'
@@ -58,6 +64,8 @@ def php_info(p):
         kind = 'thin cli entrypoint' if not funcs and lines <= 120 else 'cli entrypoint with logic'
     elif html:
         kind = 'view/entrypoint'
+    elif delegates_to_entrypoint:
+        kind = 'thin endpoint'
     elif app_bootstrap and not funcs:
         kind = 'thin endpoint' if lines <= 100 else 'endpoint with logic'
     elif not funcs and lines <= 30 and re.search(r'Controller\s*\(', php_text):

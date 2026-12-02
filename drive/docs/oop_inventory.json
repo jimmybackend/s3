@@ -1,16 +1,16 @@
 {
   "summary": {
-    "php_total": 634,
-    "php_class_modules": 345,
+    "php_total": 637,
+    "php_class_modules": 346,
     "php_needs_migration": 0,
-    "php_tests": 113,
-    "js_total": 100,
-    "js_class_modules": 92,
+    "php_tests": 114,
+    "js_total": 101,
+    "js_class_modules": 93,
     "js_needs_migration": 0,
     "js_tests": 14,
     "js_compatibility_facades": 8,
-    "ajax_clients": 63,
-    "ajax_calls": 131,
+    "ajax_clients": 64,
+    "ajax_calls": 132,
     "json_total": 10,
     "json_invalid": 0
   },
@@ -965,7 +965,7 @@
     },
     {
       "path": "drive/fastdrive-control.php",
-      "lines": 163,
+      "lines": 164,
       "kind": "view/entrypoint",
       "classes": 0,
       "functions": [],
@@ -995,7 +995,7 @@
     },
     {
       "path": "drive/fastdrive-wake.php",
-      "lines": 188,
+      "lines": 189,
       "kind": "view/entrypoint",
       "classes": 0,
       "functions": [],
@@ -1985,7 +1985,7 @@
     },
     {
       "path": "drive/notebook.php",
-      "lines": 206,
+      "lines": 207,
       "kind": "view/entrypoint",
       "classes": 0,
       "functions": [],
@@ -2000,7 +2000,7 @@
     },
     {
       "path": "drive/office-gateway.php",
-      "lines": 746,
+      "lines": 747,
       "kind": "view/entrypoint",
       "classes": 0,
       "functions": [],
@@ -2341,7 +2341,7 @@
     },
     {
       "path": "drive/setup/index.php",
-      "lines": 90,
+      "lines": 91,
       "kind": "view/entrypoint",
       "classes": 0,
       "functions": [],
@@ -2358,7 +2358,7 @@
     },
     {
       "path": "drive/so.php",
-      "lines": 2374,
+      "lines": 2375,
       "kind": "view/entrypoint",
       "classes": 0,
       "functions": [],
@@ -5334,7 +5334,7 @@
     },
     {
       "path": "drive/src/Http/Controller/LoginErrorController.php",
-      "lines": 87,
+      "lines": 88,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -6901,7 +6901,7 @@
     },
     {
       "path": "drive/src/Upload/AdminMultipartUploadService.php",
-      "lines": 326,
+      "lines": 445,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -6946,7 +6946,7 @@
     },
     {
       "path": "drive/src/Upload/PublicMultipartUploadService.php",
-      "lines": 263,
+      "lines": 266,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -6977,6 +6977,21 @@
     {
       "path": "drive/src/Upload/PublicSharedBrowserService.php",
       "lines": 189,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
+      "path": "drive/src/Upload/PublicUploadInvitation.php",
+      "lines": 55,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -7126,7 +7141,7 @@
     },
     {
       "path": "drive/src/View/FederationDropPageRenderer.php",
-      "lines": 228,
+      "lines": 229,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -7156,7 +7171,7 @@
     },
     {
       "path": "drive/src/View/FederationOsAdminRenderer.php",
-      "lines": 200,
+      "lines": 201,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -8726,6 +8741,23 @@
       "issues": []
     },
     {
+      "path": "drive/tests/public_upload_invitation_regression.php",
+      "lines": 42,
+      "kind": "test script",
+      "classes": 0,
+      "functions": [
+        "checkInvitation"
+      ],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": false,
+      "issues": []
+    },
+    {
       "path": "drive/tests/public_upload_rollback_regression.php",
       "lines": 68,
       "kind": "test script",
@@ -9281,7 +9313,7 @@
     },
     {
       "path": "drive/three-lab/drive3d-lab.php",
-      "lines": 33,
+      "lines": 34,
       "kind": "view/entrypoint",
       "classes": 0,
       "functions": [],
@@ -9431,7 +9463,7 @@
     },
     {
       "path": "drive/up.php",
-      "lines": 926,
+      "lines": 1076,
       "kind": "view/entrypoint",
       "classes": 0,
       "functions": [],
@@ -9439,7 +9471,8 @@
       "superglobals": [
         "FILES",
         "GET",
-        "POST"
+        "POST",
+        "SERVER"
       ],
       "db": false,
       "s3": false,
@@ -9761,6 +9794,21 @@
       "db": false,
       "s3": false,
       "bootstrap": true,
+      "html": false,
+      "namespace": false,
+      "issues": []
+    },
+    {
+      "path": "drive/zoneup.php",
+      "lines": 6,
+      "kind": "thin endpoint",
+      "classes": 0,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
       "html": false,
       "namespace": false,
       "issues": []
@@ -11832,6 +11880,29 @@
       "issues": []
     },
     {
+      "path": "drive/js/zoneup.js",
+      "lines": 298,
+      "kind": "class/module",
+      "classes": [
+        "ZonePhotoUpload"
+      ],
+      "functions": [],
+      "window_assign": [],
+      "window_func": [],
+      "top_vars": [
+        "zone"
+      ],
+      "iife": false,
+      "ajax": {
+        "fetch": 0,
+        "xhr": 1,
+        "jquery": 0,
+        "json_consumers": 0,
+        "response_checks": 8
+      },
+      "issues": []
+    },
+    {
       "path": "drive/tests/background_tasks_refresh_functional.js",
       "lines": 79,
       "kind": "procedural script",
@@ -12335,7 +12406,7 @@
     },
     {
       "path": "drive/docs/runtime_endpoints.json",
-      "bytes": 150887,
+      "bytes": 151770,
       "valid": true,
       "root_type": "object",
       "keys": [

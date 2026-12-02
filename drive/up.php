@@ -41,9 +41,13 @@ $selection = (string)($action === '' ? ($_GET['carga'] ?? '') : ($_POST['selecti
 $selections = array_filter((array)$session->get('public_upload_selections', []),
     static fn(array $entry): bool => $entry['until'] > time());
 $scope = $selections[$selection] ?? null;
+if (!$bulkUpload && isset($scope['folder_scope'])) {
+    $scope = null;
+}
 $targetUser = null;
-$invitation = null;
-$availableUser = null;
+$destination = $scope['folder_scope'] ?? null;
+$invite = null;
+$availableUsers = [];
 $issuedToken = '';
 $formError = '';
 
@@ -70,45 +74,63 @@ try {
             $invitationToken = $issuedToken;
         }
 
-        $invitation = $invitations->find($invitationToken);
-        if ($invitation === null) {
+        $invite = $invitations->find($invitationToken);
+        if ($invite === null) {
             throw new RuntimeException('El enlace de carga venció o no es válido.', 403);
         }
     }
 
-    $allowedUserId = (int)($invitation['user_id'] ?? $actorUserId);
-    if ($allowedUserId > 0) {
-        $availableUser = $adminUpload->targetUser($allowedUserId);
-        if ($availableUser['userstatus'] !== 'Activo') {
-            throw new RuntimeException('El destinatario no está disponible.', 403);
+    $destination = $invite ?? $destination;
+    $allowedUserId = (int)($destination['user_id'] ?? $actorUserId);
+    $allowPublicSelection = $bulkUpload && $destination === null;
+    // Direct ZoneUp lists only active aliases. An invitation stays restricted
+    // to its original recipient, including when opened through ZoneUp.
+    if ($allowPublicSelection && $renderForm) {
+        foreach ($adminUpload->users() as $user) {
+            if ($user['userstatus'] === 'Activo') {
+                $availableUsers[(int)$user['id']] = $user;
+            }
+        }
+    } elseif ($allowedUserId > 0) {
+        $user = $adminUpload->targetUser($allowedUserId);
+        if ($user['userstatus'] === 'Activo') {
+            $availableUsers[$allowedUserId] = $user;
         }
     }
 
     if ($action === 'select') {
-        if ($availableUser === null || (int)($_POST['target_user_id'] ?? 0) !== $allowedUserId
-            || ($bulkUpload && $invitation === null)) {
-            throw new RuntimeException('Selecciona el destinatario autorizado para este enlace.', 403);
+        $chosenId = filter_var($_POST['target_user_id'] ?? null, FILTER_VALIDATE_INT);
+        if (!$chosenId || !isset($availableUsers[$chosenId])) {
+            throw new RuntimeException('Selecciona un destinatario disponible.', 403);
+        }
+        if ($allowPublicSelection) {
+            $destination = PublicUploadInvitation::folderScope($chosenId, (string)($_POST['reference'] ?? ''));
         }
         $id = bin2hex(random_bytes(16));
-        $selections[$id] = ['user_id' => $allowedUserId, 'token' => $invitationToken, 'until' => time() + 86400];
+        $selections[$id] = [
+            'user_id' => $chosenId,
+            'token' => $invitationToken,
+            'folder_scope' => $invite === null ? $destination : null,
+            'until' => time() + 86400,
+        ];
         $session->set('public_upload_selections', array_slice($selections, -30, null, true));
         header('Location: ' . $page . '?carga=' . $id, true, 303);
         exit;
     }
 
-    if ($scope !== null && $availableUser !== null && (!$bulkUpload || $invitation !== null) && $scope['user_id'] === $allowedUserId) {
-        $targetUser = $availableUser;
+    if ($scope !== null && $scope['user_id'] === $allowedUserId) {
+        $targetUser = $availableUsers[$allowedUserId] ?? null;
     }
     if (!$renderForm) {
-        if ($targetUser === null || ($bulkUpload && $invitation === null)) {
+        if ($targetUser === null || ($bulkUpload && $destination === null)) {
             throw new RuntimeException('Primero confirma el destinatario en el enlace de carga.', 403);
         }
         // Several photo requests may run at once. Release the browser session lock.
         $session->closeWrite();
         if ($bulkUpload && $action === 'photo') {
-            $result = $adminUpload->uploadPhoto($actorUserId, $allowedUserId, $invitation, $_FILES['photo'] ?? []);
+            $result = $adminUpload->uploadPhoto($actorUserId, $allowedUserId, $destination, $_FILES['photo'] ?? []);
         } elseif (!$bulkUpload) {
-            $result = $adminUpload->handle($actorUserId, $allowedUserId, $action, $_POST, $_FILES, $invitation);
+            $result = $adminUpload->handle($actorUserId, $allowedUserId, $action, $_POST, $_FILES, $destination);
         } else {
             throw new RuntimeException('Acción de carga inválida.', 400);
         }
@@ -209,7 +231,7 @@ $themeBridgeVersion = is_file(__DIR__ . '/js/theme-state-bridge.js') ? (int)file
     <p><a href="zoneup.php?invitacion=<?= $e($issuedToken) ?>">Enlace para subir fotos</a></p>
     <p><a href="up.php?invitacion=<?= $e($issuedToken) ?>">Enlace para subir un archivo</a></p>
   <?php endif; ?>
-  <?php if ($availableUser !== null && (!$bulkUpload || $invitation !== null)): ?>
+  <?php if ($availableUsers !== []): ?>
     <form method="post" action="<?= $e($page) ?>" class="uploader">
       <input type="hidden" name="action" value="select">
       <input type="hidden" name="csrf" value="<?= $e($adminUploadCsrf) ?>">
@@ -217,17 +239,26 @@ $themeBridgeVersion = is_file(__DIR__ . '/js/theme-state-bridge.js') ? (int)file
       <label for="upload-user">Seleccionar destinatario</label>
       <select id="upload-user" name="target_user_id" class="form-control" required>
         <option value="">Elige el destinatario</option>
-        <option value="<?= (int)$availableUser['id'] ?>"><?= $e(UserIdentityPresenter::alias($availableUser['email'])) ?></option>
+        <?php foreach ($availableUsers as $user): ?>
+          <option value="<?= (int)$user['id'] ?>"><?= $e(UserIdentityPresenter::alias($user['email'])) ?></option>
+        <?php endforeach; ?>
       </select>
-      <?php if ($invitation !== null): ?>
-        <p>Expediente: <strong><?= $e($invitation['label']) ?></strong></p>
+      <?php if ($destination !== null): ?>
+        <p>Expediente: <strong><?= $e($destination['label']) ?></strong></p>
+      <?php elseif ($bulkUpload): ?>
+        <label for="zone-reference">Nombre de la carpeta o referencia del expediente</label>
+        <input id="zone-reference" name="reference" class="form-control" maxlength="80" required>
       <?php endif; ?>
-      <button class="btn" type="submit">Continuar</button>
+      <button class="btn" type="submit"><?= $bulkUpload ? 'Abrir zona de carga' : 'Continuar' ?></button>
     </form>
+  <?php elseif ($bulkUpload && $formError === ''): ?>
+    <p class="sub">No hay destinatarios disponibles para recibir fotos.</p>
   <?php elseif ($actorUserId === 0 && $formError === ''): ?>
     <p class="sub">Abre el enlace de carga que te compartió el destinatario.</p>
   <?php endif; ?>
-  <?php if ($actorUserId > 0 && $invitation === null): ?>
+  <?php if ($actorUserId > 0 && $destination === null): ?>
+  <details class="mt-3">
+    <summary>Crear un enlace con destinatario fijo</summary>
     <form method="post" action="<?= $e($page) ?>" class="uploader mt-3">
       <input type="hidden" name="action" value="issue">
       <input type="hidden" name="csrf" value="<?= $e($adminUploadCsrf) ?>">
@@ -235,6 +266,7 @@ $themeBridgeVersion = is_file(__DIR__ . '/js/theme-state-bridge.js') ? (int)file
       <input id="upload-reference" name="reference" class="form-control" maxlength="80" required>
       <button class="btn" type="submit">Crear enlace para recibir archivos</button>
     </form>
+  </details>
   <?php endif; ?>
   <p class="mt-3"><a href="<?= $bulkUpload ? 'up.php' : 'zoneup.php' ?><?= $invitationToken !== '' ? '?invitacion=' . $e($invitationToken) : '' ?>"><?= $bulkUpload ? 'Subir un archivo' : 'Subir varias fotos' ?></a></p>
 </div>
@@ -242,26 +274,28 @@ $themeBridgeVersion = is_file(__DIR__ . '/js/theme-state-bridge.js') ? (int)file
 </html>
 <?php return; endif; ?>
 
-<?php if ($bulkUpload && $invitation !== null): ?>
+<?php if ($bulkUpload && $destination !== null): ?>
 <div class="panel">
   <h1>Subir fotos de un expediente</h1>
   <p class="sub">Destinatario: <strong><?= $e(UserIdentityPresenter::alias($targetUser['email'])) ?></strong>
-    · Expediente: <strong><?= $e($invitation['label'] ?? '') ?></strong></p>
+    · Expediente: <strong><?= $e($destination['label'] ?? '') ?></strong></p>
   <div class="uploader" id="zoneup" data-max-bytes="<?= $photoLimit ?>" data-selection="<?= $e($selection) ?>" data-csrf="<?= $e($adminUploadCsrf) ?>">
-    <div id="photo-dropzone">
-      <p>Arrastra las fotos aquí o selecciónalas desde tu dispositivo.</p>
-      <label for="photos">Seleccionar fotos</label>
-      <input id="photos" type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif,.heic,.heif">
+    <button id="photo-dropzone" type="button" aria-describedby="photo-limit">
+      <i class="fas fa-cloud-arrow-up" aria-hidden="true"></i>
+      <strong>Arrastra tus fotos aquí</strong>
+      <span>También puedes pulsar esta zona para elegirlas</span>
+    </button>
+    <input id="photos" type="file" multiple hidden accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif,.heic,.heif">
+    <p id="photo-limit" class="sub">Hasta <?= $e(number_format(floor($photoLimit / 104857.6) / 10, 1, ',', '') . ' MB') ?> por foto.</p>
+    <div class="zoneup-toolbar">
+      <p id="photo-status" role="status">Todavía no has seleccionado fotos.</p>
+      <button class="btn secondary" type="button" id="retry-photos" hidden>Reintentar fallidas</button>
     </div>
-    <p class="sub">Hasta <?= $e(number_format(floor($photoLimit / 104857.6) / 10, 1, ',', '') . ' MB') ?> por foto. Puedes agregar más después de empezar.</p>
-    <div class="row">
-      <button class="btn" type="button" id="upload-photos" disabled>Subir fotos</button>
-      <button class="btn secondary" type="button" id="retry-photos" disabled>Reintentar fallidas</button>
-    </div>
-    <p id="photo-status" role="status">Todavía no has seleccionado fotos.</p>
-    <ul id="photo-list"></ul>
+    <ul id="photo-list" aria-label="Estado de las fotos" hidden></ul>
+    <noscript>Activa JavaScript para usar la carga de fotos.</noscript>
   </div>
-  <p class="mt-3"><a href="up.php<?= $e($selectionQuery) ?>">Subir un archivo</a></p>
+  <p class="mt-3"><a href="zoneup.php<?= $invitationToken !== '' ? '?invitacion=' . $e($invitationToken) : '' ?>">Cambiar destino</a>
+    · <a href="up.php<?= $invitationToken !== '' ? $e($selectionQuery) : '' ?>">Subir un archivo</a></p>
 </div>
 <script defer src="js/zoneup.js?v=<?= (int)filemtime(__DIR__ . '/js/zoneup.js') ?>"></script>
 </body>

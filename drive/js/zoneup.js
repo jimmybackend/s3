@@ -3,20 +3,19 @@ class ZonePhotoUpload {
     this.zone = zone;
     this.dropzone = zone.querySelector('#photo-dropzone');
     this.input = zone.querySelector('#photos');
-    this.start = zone.querySelector('#upload-photos');
     this.retry = zone.querySelector('#retry-photos');
     this.status = zone.querySelector('#photo-status');
     this.list = zone.querySelector('#photo-list');
-    this.pending = [];
-    this.failed = [];
-    this.recent = [];
+    this.pending = new Set();
+    this.failed = new Set();
     this.active = 0;
     this.saved = 0;
-    this.running = false;
+    this.cancelled = 0;
     this.authorizationError = false;
   }
 
   bind() {
+    this.dropzone.addEventListener('click', () => this.input.click());
     this.input.addEventListener('change', () => {
       this.addFiles(this.input.files);
       this.input.value = '';
@@ -31,14 +30,18 @@ class ZonePhotoUpload {
       this.dropzone.classList.remove('zoneup-dragging');
       this.addFiles(event.dataTransfer.files);
     });
-    this.start.addEventListener('click', () => this.run());
     this.retry.addEventListener('click', () => {
-      this.pending.push(...this.failed.filter(item => !item.permanent));
-      this.failed = this.failed.filter(item => item.permanent);
-      this.run();
+      for (const item of this.failed) {
+        if (item.permanent) continue;
+        this.failed.delete(item);
+        item.progress.value = 0;
+        this.pending.add(item);
+        this.setState(item, 'En cola', true);
+      }
+      this.pump();
     });
     window.addEventListener('beforeunload', event => {
-      if (this.active || this.pending.length || this.failed.some(item => !item.permanent)) {
+      if (this.active || this.pending.size) {
         event.preventDefault();
         event.returnValue = '';
       }
@@ -47,72 +50,147 @@ class ZonePhotoUpload {
 
   addFiles(files) {
     const maxBytes = Number(this.zone.dataset.maxBytes);
+    const rows = document.createDocumentFragment();
     for (const file of files) {
+      const item = this.createItem(file);
+      rows.append(item.row);
       if (!file.size || file.size > maxBytes) {
-        this.failed.push({ file, error: 'La foto está vacía o supera el límite de tamaño.', permanent: true });
+        item.permanent = true;
+        this.failed.add(item);
+        this.setState(item, 'Vacía o supera el límite de tamaño');
       } else {
-        this.pending.push({ file });
+        this.pending.add(item);
+        this.setState(item, 'En cola', true);
       }
     }
-    if (this.running) this.run();
-    else this.render();
+    this.list.append(rows);
+    this.list.hidden = !this.list.childElementCount;
+    this.pump();
   }
 
-  run() {
-    this.running = !this.authorizationError;
-    while (this.running && this.active < 3 && this.pending.length) {
-      const item = this.pending.shift();
+  createItem(file) {
+    const row = document.createElement('li');
+    row.className = 'zoneup-file';
+    row.innerHTML = '<div class="zoneup-file-info"><strong></strong><small></small></div>'
+      + '<div class="zoneup-transfer"><progress max="100" value="0"></progress><span></span></div>'
+      + '<button type="button" class="btn secondary">Cancelar</button>';
+    const name = row.querySelector('strong');
+    name.textContent = file.name;
+    row.querySelector('small').textContent = file.size < 1048576
+      ? `${(file.size / 1024).toLocaleString('es-MX', { maximumFractionDigits: 1 })} KB`
+      : `${(file.size / 1048576).toLocaleString('es-MX', { maximumFractionDigits: 1 })} MB`;
+
+    const cancel = row.querySelector('button');
+    const item = { file, row, label: row.querySelector('span'), progress: row.querySelector('progress'), cancel };
+    cancel.setAttribute('aria-label', 'Cancelar ' + file.name);
+    item.progress.setAttribute('aria-label', 'Progreso de ' + file.name);
+    cancel.addEventListener('click', () => {
+      if (item.request && !cancel.disabled) {
+        item.request.abort();
+      } else if (this.pending.delete(item)) {
+        this.cancelled++;
+        this.setState(item, 'Cancelada');
+        this.updateSummary();
+      }
+    });
+    return item;
+  }
+
+  setState(item, text, canCancel = false) {
+    item.label.textContent = text;
+    item.cancel.hidden = !canCancel;
+    item.cancel.disabled = !canCancel;
+  }
+
+  pump() {
+    while (!this.authorizationError && this.active < 3 && this.pending.size) {
+      const item = this.pending.values().next().value;
+      this.pending.delete(item);
       this.active++;
-      void this.upload(item);
+      this.upload(item);
     }
-    if (!this.active) this.running = false;
-    this.render();
+    this.updateSummary();
   }
 
-  async upload(item) {
-    try {
-      const form = new FormData();
-      form.set('action', 'photo');
-      form.set('csrf', this.zone.dataset.csrf);
-      form.set('selection', this.zone.dataset.selection);
-      form.set('photo', item.file);
-      const response = await fetch('zoneup.php', {
-        method: 'POST', body: form, credentials: 'same-origin',
-        signal: AbortSignal.timeout(120000)
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok || !result.ok) {
-        if (response.status === 403) this.authorizationError = true;
-        if ([400, 409, 413].includes(response.status)) item.permanent = true;
-        const detail = response.status === 413 ? 'La foto supera el tamaño aceptado por el servidor.' : 'No se pudo confirmar la subida.';
-        throw new Error(result.error || detail);
+  upload(item) {
+    const request = new XMLHttpRequest();
+    item.request = request;
+    let timer;
+    let stalled = false;
+    let sent = false;
+    const watchProgress = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        stalled = true;
+        request.abort();
+      }, 180000);
+    };
+    const finish = (state, message) => {
+      clearTimeout(timer);
+      item.request = null;
+      if (state === 'saved') {
+        this.saved++;
+        item.progress.value = 100;
+      } else if (state === 'cancelled') {
+        this.cancelled++;
+        item.progress.value = 0;
+        item.progress.hidden = true;
+      } else {
+        this.failed.add(item);
       }
-      this.saved++;
-      this.recent.unshift(result.name);
-      if (this.recent.length > 15) this.recent.pop();
-    } catch (error) {
-      item.error = error.name === 'TimeoutError' ? 'La subida tardó demasiado.' : error.message;
-      this.failed.push(item);
-    } finally {
+      this.setState(item, message);
       this.active--;
-      this.run();
-    }
+      this.pump();
+    };
+
+    request.upload.addEventListener('progress', event => {
+      watchProgress();
+      if (event.lengthComputable && event.total > 0) {
+        const percent = Math.min(99, Math.floor(event.loaded * 100 / event.total));
+        item.progress.value = percent;
+        this.setState(item, `Subiendo · ${percent}%`, true);
+      }
+    });
+    request.upload.addEventListener('load', () => {
+      sent = true;
+      watchProgress();
+      item.progress.value = 100;
+      this.setState(item, '100% enviado · guardando');
+    });
+    request.addEventListener('load', () => {
+      const result = request.response;
+      if (request.status >= 200 && request.status < 300 && result?.ok) {
+        finish('saved', 'Guardada · 100%');
+        return;
+      }
+      if (request.status === 403) this.authorizationError = true;
+      item.permanent = [400, 409, 413].includes(request.status);
+      finish('failed', result?.error || (request.status === 413
+        ? 'La foto supera el límite del servidor.'
+        : 'No se pudo confirmar la subida.'));
+    });
+    request.addEventListener('error', () => finish('failed', 'Se interrumpió la conexión.'));
+    request.addEventListener('abort', () => finish(
+      stalled ? 'failed' : 'cancelled',
+      stalled ? (sent ? 'El servidor aún no confirmó el guardado.' : 'La transferencia dejó de avanzar.') : 'Cancelada'
+    ));
+
+    const form = new FormData();
+    form.set('action', 'photo');
+    form.set('csrf', this.zone.dataset.csrf);
+    form.set('selection', this.zone.dataset.selection);
+    form.set('photo', item.file);
+    request.open('POST', 'zoneup.php');
+    request.responseType = 'json';
+    this.setState(item, 'Subiendo · 0%', true);
+    watchProgress();
+    request.send(form);
   }
 
-  render() {
-    this.start.disabled = this.running || this.authorizationError || !this.pending.length;
-    this.retry.disabled = this.running || this.authorizationError || !this.failed.some(item => !item.permanent);
-    this.status.textContent = `Guardadas: ${this.saved} · Subiendo: ${this.active} · Pendientes: ${this.pending.length} · Fallidas: ${this.failed.length}`
-      + (this.authorizationError ? ' Vuelve a abrir tu enlace de carga para confirmar el destinatario.' : '');
-    const rows = [
-      ...this.failed.slice(-15).map(item => `${item.file.name}: ${item.error}`),
-      ...this.recent.map(name => `Guardada: ${name}`)
-    ];
-    this.list.replaceChildren(...rows.map(label => {
-      const row = document.createElement('li');
-      row.textContent = label;
-      return row;
-    }));
+  updateSummary() {
+    this.retry.hidden = this.active > 0 || this.authorizationError || ![...this.failed].some(item => !item.permanent);
+    this.status.textContent = `Guardadas: ${this.saved} · Subiendo: ${this.active} · Pendientes: ${this.pending.size} · Fallidas: ${this.failed.size} · Canceladas: ${this.cancelled}`
+      + (this.authorizationError ? ' Confirma de nuevo el destinatario para continuar.' : '');
   }
 }
 

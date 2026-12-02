@@ -60,10 +60,11 @@
 | `drive/src/Setup/BootstrapSetupAuth.php` | `drive/setup/api.php`, `drive/setup/index.php`, `drive/tests/setup_bootstrap_smoke.php` |
 | `drive/src/Setup/SetupEntryGuard.php` | `drive/index.php`, `drive/tests/setup_entry_guard_smoke.php` |
 | `drive/thumb.php` | `drive/bloque_archivos.php`, `drive/dataword3d.php`, `drive/so.php`, `drive/src/Http/Controller/Drive3dBackgroundUploadController.php`, `drive/tests/dataword3d_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/js/file-applications.js`, `drive/js/imagenes.js` |
-| `drive/up.php` | `drive/so.php`, `drive/src/Admin/ProductionPreflightService.php`, `drive/src/Http/Controller/UploadCleanupController.php`, `drive/src/Upload/AdminMultipartUploadService.php`, `drive/tests/database_backup_contract_smoke.php`, `drive/tests/federation_moderation_contract_smoke.php`, `drive/tests/upload_catalog_registration_regression.php`, `drive/tests/upload_task_center_contract.php`, `drive/js/estilo.js`, `drive/js/so-node.js` |
+| `drive/up.php` | `drive/so.php`, `drive/src/Admin/ProductionPreflightService.php`, `drive/src/Http/Controller/UploadCleanupController.php`, `drive/src/Upload/AdminMultipartUploadService.php`, `drive/tests/database_backup_contract_smoke.php`, `drive/tests/federation_moderation_contract_smoke.php`, `drive/tests/upload_catalog_registration_regression.php`, `drive/tests/upload_task_center_contract.php`, `drive/zoneup.php`, `drive/js/estilo.js`, `drive/js/so-node.js`, `drive/js/zoneup.js` |
 | `drive/upload.php` | `drive/dataword3d.php`, `drive/s3.php`, `drive/so.php`, `drive/tests/mobile_capture_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/js/dataword3d.js`, `drive/js/mobile-capture.js`, `drive/js/so-screenshot-paste.js`, `drive/js/soportesMediaTypes.js`, `drive/js/subir-chunked.js`, `drive/js/subir-dropzone.js`, `drive/js/subir.js`, `drive/js/upload-center.js` |
 | `drive/validar_php.php` | `drive/editor.php` |
 | `drive/ver_archivo.php` | `drive/bloque_archivos.php`, `drive/dataword3d.php`, `drive/so.php`, `drive/src/Http/Controller/Drive3dBackgroundUploadController.php`, `drive/src/Media/MediaPlaylistService.php`, `drive/src/Security/Drive3dPreferenceSanitizer.php`, `drive/tests/drive3d_surface_picture_test.php`, `drive/tests/web_os_contract_smoke.php`, `drive/js/archivos.js`, `drive/js/imagenes.js` |
+| `drive/zoneup.php` | `drive/so.php`, `drive/src/Upload/AdminMultipartUploadService.php`, `drive/up.php`, `drive/js/zoneup.js` |
 
 ## PHP no alcanzables por referencias internas
 
@@ -452,17 +453,17 @@
 | `drive/src/Setup/SetupConfigurationService.php` | `drive/setup/api.php`, `drive/tests/fresh_install_contract_smoke.php` |
 | `drive/src/Setup/SuperAdminBootstrapService.php` | `drive/setup/api.php`, `drive/tests/setup_finalize_contract_smoke.php` |
 | `drive/src/Sharing/ShareAccessService.php` | ninguna |
-| `drive/src/Sharing/ShareException.php` | `drive/tests/legal_timed_token_store_test.php` |
+| `drive/src/Sharing/ShareException.php` | `drive/tests/legal_timed_token_store_test.php`, `drive/tests/public_upload_invitation_regression.php` |
 | `drive/src/Sharing/ShareFileRepository.php` | ninguna |
 | `drive/src/Sharing/ShareLinkService.php` | ninguna |
 | `drive/src/Sharing/ShareObjectStorage.php` | ninguna |
-| `drive/src/Sharing/ShareTokenStore.php` | `drive/tests/legal_timed_token_store_test.php` |
+| `drive/src/Sharing/ShareTokenStore.php` | `drive/tests/legal_timed_token_store_test.php`, `drive/tests/public_upload_invitation_regression.php` |
 | `drive/src/Storage/FileRecordRepository.php` | `drive/tests/web_os_clipboard_contract_smoke.php` |
 | `drive/src/Storage/FolderMutationRepository.php` | `drive/tests/web_os_clipboard_contract_smoke.php` |
 | `drive/src/Storage/FolderRepository.php` | `drive/tests/web_os_contract_smoke.php`, `drive/tests/web_os_multiwindow_smoke.php` |
 | `drive/src/Storage/MoveJobStore.php` | `drive/tests/web_os_contract_smoke.php` |
 | `drive/src/Storage/S3ObjectCopyService.php` | `drive/tests/storage_object_name_codec_regression.php` |
-| `drive/src/Storage/StorageObjectNameCodec.php` | `drive/tests/chunked_upload_cleanup_regression.php`, `drive/tests/storage_object_name_codec_regression.php` |
+| `drive/src/Storage/StorageObjectNameCodec.php` | `drive/tests/chunked_upload_cleanup_regression.php`, `drive/tests/public_upload_invitation_regression.php`, `drive/tests/storage_object_name_codec_regression.php` |
 | `drive/src/Storage/StorageUsageService.php` | ninguna |
 | `drive/src/Storage/UserStoragePath.php` | `drive/tests/chunked_upload_cleanup_regression.php`, `drive/tests/native_drive_policy_regression.php` |
 | `drive/src/Storage/UserStorageProvisioner.php` | ninguna |
@@ -483,6 +484,7 @@
 | `drive/src/Upload/PublicMultipartUploadService.php` | ninguna |
 | `drive/src/Upload/PublicSharedBrowserRepository.php` | ninguna |
 | `drive/src/Upload/PublicSharedBrowserService.php` | ninguna |
+| `drive/src/Upload/PublicUploadInvitation.php` | `drive/tests/public_upload_invitation_regression.php` |
 | `drive/src/Upload/SingleUploadService.php` | `drive/tests/federation_moderation_contract_smoke.php` |
 | `drive/src/Upload/UploadCatalogRepository.php` | `drive/tests/federation_moderation_contract_smoke.php`, `drive/tests/upload_catalog_registration_regression.php` |
 | `drive/src/Upload/UploadCleanupService.php` | `drive/tests/chunked_upload_cleanup_regression.php` |
@@ -591,6 +593,7 @@
 | `drive/tests/office_user_container_identity_smoke.php` | ninguna |
 | `drive/tests/password_credential_verifier_smoke.php` | ninguna |
 | `drive/tests/production_preflight_contract_smoke.php` | ninguna |
+| `drive/tests/public_upload_invitation_regression.php` | ninguna |
 | `drive/tests/public_upload_rollback_regression.php` | ninguna |
 | `drive/tests/scoped_sync_repository_regression.php` | ninguna |
 | `drive/tests/security_hardening_smoke.php` | ninguna |

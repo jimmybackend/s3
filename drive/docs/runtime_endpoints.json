@@ -47,7 +47,8 @@
     "drive/up.php",
     "drive/upload.php",
     "drive/validar_php.php",
-    "drive/ver_archivo.php"
+    "drive/ver_archivo.php",
+    "drive/zoneup.php"
   ],
   "rows": [
     {
@@ -614,7 +615,7 @@
     },
     {
       "path": "drive/dataword3d.php",
-      "size": 28719,
+      "size": 28742,
       "active": true,
       "references": [
         "drive/so.php",
@@ -697,7 +698,7 @@
     },
     {
       "path": "drive/ec2.php",
-      "size": 50177,
+      "size": 50200,
       "active": true,
       "references": [
         "drive/personal_aws_bootstrap.php",
@@ -714,7 +715,7 @@
     },
     {
       "path": "drive/editor.php",
-      "size": 16563,
+      "size": 16583,
       "active": true,
       "references": [
         "drive/bloque_archivos.php",
@@ -752,7 +753,7 @@
     },
     {
       "path": "drive/fastdrive-control.php",
-      "size": 7652,
+      "size": 7730,
       "active": false,
       "references": [
         "drive/tests/fastdrive_control_contract_smoke.php"
@@ -771,7 +772,7 @@
     },
     {
       "path": "drive/fastdrive-wake.php",
-      "size": 9719,
+      "size": 9797,
       "active": false,
       "references": [
         "drive/tests/fastdrive_control_contract_smoke.php"
@@ -1314,7 +1315,7 @@
     },
     {
       "path": "drive/index.php",
-      "size": 17744,
+      "size": 17767,
       "active": true,
       "references": [
         "drive/bloque_archivos.php",
@@ -1371,7 +1372,7 @@
     },
     {
       "path": "drive/login.php",
-      "size": 3420,
+      "size": 3427,
       "active": true,
       "references": [
         "drive/src/Federation/FederationDropGoogleAuthService.php",
@@ -1430,7 +1431,7 @@
     },
     {
       "path": "drive/mobile_capture.php",
-      "size": 3107,
+      "size": 3182,
       "active": false,
       "references": [
         "drive/tests/mobile_capture_contract_smoke.php"
@@ -1497,7 +1498,7 @@
     },
     {
       "path": "drive/notebook.php",
-      "size": 9702,
+      "size": 9780,
       "active": true,
       "references": [
         "drive/so.php",
@@ -1508,7 +1509,7 @@
     },
     {
       "path": "drive/office-gateway.php",
-      "size": 33238,
+      "size": 33316,
       "active": false,
       "references": [
         "drive/tests/compute_admission_lock_contract_smoke.php",
@@ -1667,7 +1668,7 @@
     },
     {
       "path": "drive/s3.php",
-      "size": 97184,
+      "size": 97207,
       "active": true,
       "references": [
         "drive/app_bootstrap.php",
@@ -1747,7 +1748,7 @@
     },
     {
       "path": "drive/setup/index.php",
-      "size": 5725,
+      "size": 5806,
       "active": true,
       "references": [
         "drive/bloque_archivos.php",
@@ -1779,7 +1780,7 @@
     },
     {
       "path": "drive/so.php",
-      "size": 135208,
+      "size": 135448,
       "active": true,
       "references": [
         "drive/dataword3d.php",
@@ -2186,7 +2187,7 @@
     },
     {
       "path": "drive/src/Application/ZipLambdaExplorerService.php",
-      "size": 10989,
+      "size": 11064,
       "active": false,
       "references": [
         "drive/tests/native_zip_json_authorization.php",
@@ -2263,7 +2264,7 @@
     },
     {
       "path": "drive/src/Aws/GeneratedFileRepository.php",
-      "size": 1683,
+      "size": 2782,
       "active": false,
       "references": [
         "drive/tests/media_processing_contract_smoke.php"
@@ -2369,7 +2370,7 @@
     },
     {
       "path": "drive/src/Console/MediaProcessingWorkerCommand.php",
-      "size": 40012,
+      "size": 40023,
       "active": false,
       "references": [
         "drive/tests/fresh_install_contract_smoke.php",
@@ -3129,7 +3130,7 @@
     },
     {
       "path": "drive/src/Http/Controller/BackgroundTaskController.php",
-      "size": 51014,
+      "size": 51125,
       "active": false,
       "references": [
         "drive/tests/folder_textract_background_task_contract.php",
@@ -3354,7 +3355,7 @@
     },
     {
       "path": "drive/src/Http/Controller/LoginErrorController.php",
-      "size": 5152,
+      "size": 5230,
       "active": true,
       "references": [
         "drive/login-error.php"
@@ -3616,7 +3617,7 @@
     },
     {
       "path": "drive/src/Media/MediaProcessingService.php",
-      "size": 4922,
+      "size": 4793,
       "active": false,
       "references": [
         "drive/tests/compute_admission_lock_contract_smoke.php",
@@ -3959,7 +3960,8 @@
       "size": 383,
       "active": false,
       "references": [
-        "drive/tests/legal_timed_token_store_test.php"
+        "drive/tests/legal_timed_token_store_test.php",
+        "drive/tests/public_upload_invitation_regression.php"
       ]
     },
     {
@@ -3985,7 +3987,8 @@
       "size": 6686,
       "active": false,
       "references": [
-        "drive/tests/legal_timed_token_store_test.php"
+        "drive/tests/legal_timed_token_store_test.php",
+        "drive/tests/public_upload_invitation_regression.php"
       ]
     },
     {
@@ -4035,6 +4038,7 @@
       "active": false,
       "references": [
         "drive/tests/chunked_upload_cleanup_regression.php",
+        "drive/tests/public_upload_invitation_regression.php",
         "drive/tests/storage_object_name_codec_regression.php"
       ]
     },
@@ -4150,7 +4154,7 @@
     },
     {
       "path": "drive/src/Upload/AdminMultipartUploadService.php",
-      "size": 12071,
+      "size": 16119,
       "active": false,
       "references": [
         "drive/tests/federation_moderation_contract_smoke.php",
@@ -4175,7 +4179,7 @@
     },
     {
       "path": "drive/src/Upload/PublicMultipartUploadService.php",
-      "size": 9953,
+      "size": 10154,
       "active": false,
       "references": []
     },
@@ -4190,6 +4194,14 @@
       "size": 5716,
       "active": false,
       "references": []
+    },
+    {
+      "path": "drive/src/Upload/PublicUploadInvitation.php",
+      "size": 1385,
+      "active": false,
+      "references": [
+        "drive/tests/public_upload_invitation_regression.php"
+      ]
     },
     {
       "path": "drive/src/Upload/SingleUploadService.php",
@@ -4234,7 +4246,7 @@
     },
     {
       "path": "drive/src/View/ActivityCostPageRenderer.php",
-      "size": 31536,
+      "size": 31634,
       "active": false,
       "references": []
     },
@@ -4264,7 +4276,7 @@
     },
     {
       "path": "drive/src/View/FederationDropPageRenderer.php",
-      "size": 11754,
+      "size": 11835,
       "active": false,
       "references": [
         "drive/tests/federation_drop_contract_smoke.php"
@@ -4272,7 +4284,7 @@
     },
     {
       "path": "drive/src/View/FederationModerationPageRenderer.php",
-      "size": 9122,
+      "size": 9145,
       "active": false,
       "references": [
         "drive/tests/federation_moderation_contract_smoke.php",
@@ -4282,7 +4294,7 @@
     },
     {
       "path": "drive/src/View/FederationOsAdminRenderer.php",
-      "size": 10186,
+      "size": 10267,
       "active": false,
       "references": [
         "drive/tests/system_panel_fixture.php",
@@ -4291,7 +4303,7 @@
     },
     {
       "path": "drive/src/View/FederationPageRenderer.php",
-      "size": 13592,
+      "size": 13615,
       "active": false,
       "references": [
         "drive/tests/arcadelink_collection_regression.php",
@@ -4300,7 +4312,7 @@
     },
     {
       "path": "drive/src/View/FederationPortalRenderer.php",
-      "size": 10914,
+      "size": 10937,
       "active": false,
       "references": [
         "drive/tests/federation_drop_contract_smoke.php",
@@ -4309,7 +4321,7 @@
     },
     {
       "path": "drive/src/View/FederationReportPageRenderer.php",
-      "size": 6073,
+      "size": 6096,
       "active": false,
       "references": [
         "drive/tests/federation_moderation_contract_smoke.php"
@@ -4339,19 +4351,19 @@
     },
     {
       "path": "drive/src/View/PersonalAwsPageRenderer.php",
-      "size": 9786,
+      "size": 9809,
       "active": false,
       "references": []
     },
     {
       "path": "drive/src/View/PublicSharedPageRenderer.php",
-      "size": 4559,
+      "size": 4569,
       "active": false,
       "references": []
     },
     {
       "path": "drive/src/View/SharePageRenderer.php",
-      "size": 15270,
+      "size": 15385,
       "active": false,
       "references": [
         "drive/tests/shared_transcript_reader.php"
@@ -4754,7 +4766,7 @@
     },
     {
       "path": "drive/tests/media_worker_behavior_regression.php",
-      "size": 7121,
+      "size": 7608,
       "active": false,
       "references": []
     },
@@ -4887,6 +4899,12 @@
     {
       "path": "drive/tests/production_preflight_contract_smoke.php",
       "size": 2178,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/public_upload_invitation_regression.php",
+      "size": 1730,
       "active": false,
       "references": []
     },
@@ -5102,7 +5120,7 @@
     },
     {
       "path": "drive/three-lab/drive3d-lab.php",
-      "size": 2269,
+      "size": 2350,
       "active": false,
       "references": []
     },
@@ -5196,7 +5214,7 @@
     },
     {
       "path": "drive/up.php",
-      "size": 29257,
+      "size": 36589,
       "active": true,
       "references": [
         "drive/so.php",
@@ -5207,8 +5225,10 @@
         "drive/tests/federation_moderation_contract_smoke.php",
         "drive/tests/upload_catalog_registration_regression.php",
         "drive/tests/upload_task_center_contract.php",
+        "drive/zoneup.php",
         "drive/js/estilo.js",
-        "drive/js/so-node.js"
+        "drive/js/so-node.js",
+        "drive/js/zoneup.js"
       ]
     },
     {
@@ -5425,6 +5445,17 @@
       "references": [
         "drive/src/Application/ZipLambdaExplorerService.php",
         "drive/js/so.js"
+      ]
+    },
+    {
+      "path": "drive/zoneup.php",
+      "size": 81,
+      "active": true,
+      "references": [
+        "drive/so.php",
+        "drive/src/Upload/AdminMultipartUploadService.php",
+        "drive/up.php",
+        "drive/js/zoneup.js"
       ]
     }
   ]

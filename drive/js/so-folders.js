@@ -19,7 +19,7 @@ class ArcadeCloudOsFolderActions {
     this.bindBlankAreaContext();
     this.bindContextMenu();
     this.bindMutationEvents();
-    this.bindDismiss();
+    this.bindContextClick();
     return this;
   }
 
@@ -242,14 +242,8 @@ class ArcadeCloudOsFolderActions {
       event.preventDefault();
       event.stopPropagation();
 
-      this.window.ArcadeCloudOsShell?.clearFileSelection?.();
-
-      this.showContext(
-        this.currentFolderFromDom(body.closest('.os-explorer-window') || root),
-        event.clientX,
-        event.clientY,
-        true
-      );
+      const folder = this.currentFolderFromDom(body.closest('.os-explorer-window') || root);
+      this.showCurrentFolderContext(folder, event.clientX, event.clientY);
     };
 
     body.addEventListener('contextmenu', showCurrentFolderMenu);
@@ -295,6 +289,11 @@ class ArcadeCloudOsFolderActions {
       event.stopPropagation();
     }, true);
 
+  }
+
+  showCurrentFolderContext(folder, x, y) {
+    this.window.ArcadeCloudOsShell?.clearFileSelection?.();
+    this.showContext(folder, x, y, true);
   }
 
   bindCurrentFolderToolbar(root = this.document) {
@@ -441,8 +440,16 @@ class ArcadeCloudOsFolderActions {
     this.activeFolder = null;
   }
 
-  bindDismiss() {
+  bindContextClick() {
     this.document.addEventListener('click', (event) => {
+      const trigger = event.target.closest('[data-current-folder-menu]');
+      if (trigger) {
+        const folder = this.currentFolderFromDom(trigger.closest('.os-explorer-window') || this.document);
+        const rect = trigger.getBoundingClientRect();
+        this.showCurrentFolderContext(folder, rect.left, rect.top);
+        return;
+      }
+
       if (
         !event.target.closest('#folderContextMenu') &&
         !event.target.closest('.os-folder-entry-menu')

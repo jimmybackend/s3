@@ -332,6 +332,10 @@ a{text-decoration:none;color:inherit}
   border-top:1px solid var(--os-border);background:color-mix(in srgb,var(--os-surface-2) calc(var(--os-chrome-opacity) * 100%),transparent);font-size:.72rem;color:var(--os-soft)
 }
 .os-statusbar a{color:var(--os-accent-2)}
+.os-explorer-statusbar{flex:none;gap:8px}
+.os-current-folder-menu{
+  flex:0 0 44px;width:44px;height:44px;margin-inline-start:auto;color:var(--os-accent-2);cursor:pointer
+}
 .os-node-heading{display:flex;gap:16px;align-items:flex-start;margin-bottom:18px}
 .os-node-heading h2{margin:0 0 5px;font-size:1.25rem}
 .os-node-heading p{margin:0;color:var(--os-soft);font-size:.84rem;line-height:1.45}

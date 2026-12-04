@@ -601,11 +601,15 @@ if ($isDrive3dNativeActions) ob_start();
         </div>
       </div>
 
-      <div class="os-statusbar">
+      <div class="os-statusbar os-explorer-statusbar">
         <span><?= count($folders) ?> carpetas · <?= $fileTotal ?> archivos · Página <?= $page ?> de <?= $pages ?></span>
         <?php if ($isSuperAdmin): ?>
         <a href="s3.php"><i class="fas fa-arrow-up-right-from-square"></i> Abrir Drive clásico</a>
         <?php endif; ?>
+        <button type="button" class="os-tool-button os-current-folder-menu" data-current-folder-menu
+                aria-controls="folderContextMenu" aria-label="Acciones de esta carpeta" title="Acciones de esta carpeta">
+          <i class="fas fa-ellipsis-vertical" aria-hidden="true"></i>
+        </button>
       </div>
       </div>
     </section>

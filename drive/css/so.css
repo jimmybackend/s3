@@ -36,7 +36,11 @@ body.arcade-os{
   --os-theme-titlebar-color:#122a42;
   --os-titlebar-color:var(--os-custom-titlebar-color,var(--os-theme-titlebar-color));
   --os-titlebar-text:var(--os-custom-titlebar-text,var(--os-text));
+  --os-titlebar-background:color-mix(in srgb,var(--os-titlebar-color) calc(var(--os-chrome-opacity) * 100%),transparent);
+  --os-titlebar-edge:color-mix(in srgb,var(--os-titlebar-color) 65%,var(--os-titlebar-text));
+  --os-titlebar-shadow:0 1px 3px var(--os-custom-titlebar-shadow,var(--os-theme-titlebar-color));
   --os-window-close-color:#a61f37;
+  --os-window-close-hover-color:#c12541;
   min-height:100vh;min-height:100dvh;overflow:hidden;
   color:var(--os-text);
   background:var(--os-bg);
@@ -110,10 +114,10 @@ a{text-decoration:none;color:inherit}
 .os-window.is-maximized{left:6px!important;top:6px!important;width:calc(100vw - 12px)!important;height:calc(100vh - 58px)!important;resize:none}
 .os-window-titlebar{
   height:42px;display:flex;align-items:center;justify-content:space-between;padding-left:13px;
-  background:color-mix(in srgb,var(--os-titlebar-color) calc(var(--os-chrome-opacity) * 100%),transparent);
+  background:var(--os-titlebar-background);
   color:var(--os-titlebar-text);
-  text-shadow:0 1px 3px var(--os-custom-titlebar-shadow,var(--os-theme-titlebar-color));
-  border-bottom:1px solid color-mix(in srgb,var(--os-titlebar-color) 65%,var(--os-titlebar-text));
+  text-shadow:var(--os-titlebar-shadow);
+  border-bottom:1px solid var(--os-titlebar-edge);
   backdrop-filter:blur(var(--os-chrome-blur));cursor:move;user-select:none;touch-action:none
 }
 .os-window.is-dragging{transition:none;user-select:none}
@@ -143,7 +147,7 @@ a{text-decoration:none;color:inherit}
 .os-window-controls [data-window-close]{
   background:var(--os-window-close-color);color:#fff;border-left:1px solid rgba(255,255,255,.65)
 }
-.os-window-controls [data-window-close]:hover,.os-window-controls [data-window-close]:focus-visible{background:#c12541}
+.os-window-controls [data-window-close]:hover,.os-window-controls [data-window-close]:focus-visible{background:var(--os-window-close-hover-color)}
 .os-window-controls button:focus-visible,.arcade-os button:focus-visible,.arcade-os a:focus-visible,.arcade-os input:focus-visible,.arcade-os select:focus-visible,.arcade-os summary:focus-visible{outline:2px solid var(--os-accent);outline-offset:2px;box-shadow:var(--os-focus)}
 .os-window-body{flex:1;min-height:0;overflow:auto;padding:16px}
 .os-explorer-pathrow{
@@ -572,7 +576,7 @@ body.os-theme-light .os-appearance-preview{background-image:linear-gradient(145d
 .os-appearance-preview i,.os-appearance-preview b{position:absolute;top:17px;width:56px;height:48px;border:1px solid var(--os-border);border-radius:5px;overflow:hidden;background:var(--os-panel)}
 .os-appearance-preview i{left:18px}.os-appearance-preview b{left:84px;top:31px}
 .os-appearance-preview i::before,.os-appearance-preview b::before{
-  content:"";display:block;height:12px;background:color-mix(in srgb,var(--os-titlebar-color) calc(var(--os-chrome-opacity) * 100%),transparent)
+  content:"";display:block;height:12px;background:var(--os-titlebar-background)
 }
 .os-appearance-preview i::after,.os-appearance-preview b::after{
   content:"";position:absolute;top:0;right:0;width:12px;height:12px;background:var(--os-window-close-color)

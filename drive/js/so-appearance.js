@@ -7,7 +7,7 @@ class ArcadeCloudOsAppearance {
     this.nativeApp = /ArcadeCloudAndroidApp\/1\b/.test(win.navigator?.userAgent || '');
     this.mobileDevice = /Android/i.test(win.navigator?.userAgent || '');
     this.storageKey = 'arcadecloud-os-appearance-v2:' + this.nodeKey + (this.mobileDevice ? ':android-device' : '');
-    this.defaults = { theme: 'dark', wallpaper: '', wallpaperName: '', wallpaperEnabled: true, windowOpacity: 94, menuOpacity: 98, chromeOpacity: 96 };
+    this.defaults = { theme: 'dark', wallpaper: '', wallpaperName: '', wallpaperEnabled: true, windowOpacity: 94, menuOpacity: 98, chromeOpacity: 96, windowTitlebarColor: '' };
     this.state = this.load();
   }
 
@@ -16,6 +16,16 @@ class ArcadeCloudOsAppearance {
     this.bindRange('osWindowOpacity', 'osWindowOpacityValue', 'windowOpacity');
     this.bindRange('osMenuOpacity', 'osMenuOpacityValue', 'menuOpacity');
     this.bindRange('osChromeOpacity', 'osChromeOpacityValue', 'chromeOpacity');
+    const titlebarColor = this.document.getElementById('osWindowTitlebarColor');
+    titlebarColor?.addEventListener('input', () => {
+      this.state.windowTitlebarColor = titlebarColor.value;
+      this.apply();
+      this.save();
+    });
+    this.document.querySelector('[data-os-reset-titlebar-color]')?.addEventListener('click', () => {
+      this.state.windowTitlebarColor = '';
+      this.commit('Se restauró el color de la barra de título.');
+    });
     this.document.querySelectorAll('[data-os-theme]').forEach((button) => {
       button.addEventListener('click', () => {
         this.state.theme = button.dataset.osTheme === 'light' ? 'light' : 'dark';
@@ -97,8 +107,37 @@ class ArcadeCloudOsAppearance {
     this.document.documentElement.style.setProperty('--os-chrome-blur', Math.round(this.state.chromeOpacity * .12) + 'px');
     this.document.body.classList.toggle('os-theme-light', this.state.theme === 'light');
     this.document.body.classList.toggle('os-theme-dark', this.state.theme === 'dark');
+    this.applyTitlebarColor();
     this.applyWallpaper();
     this.syncControls();
+  }
+
+  applyTitlebarColor() {
+    const saved = this.state.windowTitlebarColor;
+    const color = typeof saved === 'string' && saved.length === 7 && /^#[0-9a-f]{6}$/i.test(saved)
+      ? saved.toLowerCase()
+      : '';
+    this.state.windowTitlebarColor = color;
+    const input = this.document.getElementById('osWindowTitlebarColor');
+    if (input) input.value = color || (this.state.theme === 'light' ? '#dcedf7' : '#122a42');
+
+    const style = this.document.documentElement.style;
+    if (!color) {
+      style.removeProperty('--os-custom-titlebar-color');
+      style.removeProperty('--os-custom-titlebar-text');
+      style.removeProperty('--os-custom-titlebar-shadow');
+      return;
+    }
+
+    const [red, green, blue] = [1, 3, 5].map((offset) => {
+      const channel = parseInt(color.slice(offset, offset + 2), 16) / 255;
+      return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    const darkText = luminance > 0.179;
+    style.setProperty('--os-custom-titlebar-color', color);
+    style.setProperty('--os-custom-titlebar-text', darkText ? '#000' : '#fff');
+    style.setProperty('--os-custom-titlebar-shadow', darkText ? '#fff' : '#000');
   }
 
   applyWallpaper() {

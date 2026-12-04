@@ -84,6 +84,10 @@ try {
         'menuOpacity' => max(0, min(100, (int)($payload['menuOpacity'] ?? 98))),
         'chromeOpacity' => max(0, min(100, (int)($payload['chromeOpacity'] ?? 96))),
         ];
+        $titlebarColor = $payload['windowTitlebarColor'] ?? null;
+        if (is_string($titlebarColor) && ($titlebarColor === '' || preg_match('/\A#[0-9a-f]{6}\z/i', $titlebarColor) === 1)) {
+            $patch['windowTitlebarColor'] = strtolower($titlebarColor);
+        }
     }
     $repository = new UserOsPreferencesRepository($app->db());
     $nodeKey = OsPreferenceNodeResolver::resolve();

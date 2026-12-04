@@ -2,7 +2,7 @@
   "summary": {
     "php_total": 637,
     "php_class_modules": 346,
-    "php_needs_migration": 0,
+    "php_needs_migration": 1,
     "php_tests": 114,
     "js_total": 101,
     "js_class_modules": 93,
@@ -2036,8 +2036,8 @@
     },
     {
       "path": "drive/os-preferences.php",
-      "lines": 97,
-      "kind": "thin endpoint",
+      "lines": 101,
+      "kind": "endpoint with logic",
       "classes": 0,
       "functions": [],
       "session": false,
@@ -2358,7 +2358,7 @@
     },
     {
       "path": "drive/so.php",
-      "lines": 2375,
+      "lines": 2387,
       "kind": "view/entrypoint",
       "classes": 0,
       "functions": [],
@@ -4863,7 +4863,7 @@
     },
     {
       "path": "drive/src/Http/Controller/BackgroundTaskController.php",
-      "lines": 1116,
+      "lines": 1124,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -6901,7 +6901,7 @@
     },
     {
       "path": "drive/src/Upload/AdminMultipartUploadService.php",
-      "lines": 445,
+      "lines": 503,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -6946,7 +6946,7 @@
     },
     {
       "path": "drive/src/Upload/PublicMultipartUploadService.php",
-      "lines": 266,
+      "lines": 317,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -7066,7 +7066,7 @@
     },
     {
       "path": "drive/src/Upload/UploadTaskStore.php",
-      "lines": 212,
+      "lines": 228,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -10066,7 +10066,7 @@
     },
     {
       "path": "drive/js/background-tasks.js",
-      "lines": 1481,
+      "lines": 1496,
       "kind": "class/module",
       "classes": [
         "BackgroundTaskCenter"
@@ -11294,7 +11294,7 @@
     },
     {
       "path": "drive/js/so-appearance.js",
-      "lines": 168,
+      "lines": 207,
       "kind": "class/module",
       "classes": [
         "ArcadeCloudOsAppearance"
@@ -11405,7 +11405,7 @@
     },
     {
       "path": "drive/js/so-folders.js",
-      "lines": 705,
+      "lines": 712,
       "kind": "class/module",
       "classes": [
         "ArcadeCloudOsFolderActions"
@@ -11908,7 +11908,7 @@
     },
     {
       "path": "drive/tests/background_tasks_refresh_functional.js",
-      "lines": 79,
+      "lines": 91,
       "kind": "procedural script",
       "classes": [],
       "functions": [],
@@ -12410,7 +12410,7 @@
     },
     {
       "path": "drive/docs/runtime_endpoints.json",
-      "bytes": 151770,
+      "bytes": 151777,
       "valid": true,
       "root_type": "object",
       "keys": [

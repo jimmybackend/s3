@@ -942,6 +942,14 @@ Escribe help o usa uno de los botones disponibles.</pre>
           </div>
         </fieldset>
         <fieldset class="os-settings-group">
+          <legend>Barra de título</legend>
+          <div class="os-titlebar-color-setting">
+            <label for="osWindowTitlebarColor">Color de la barra</label>
+            <input type="color" id="osWindowTitlebarColor" value="#122a42">
+            <button type="button" class="os-settings-reset" data-os-reset-titlebar-color>Usar color del tema</button>
+          </div>
+        </fieldset>
+        <fieldset class="os-settings-group">
           <legend>Fondo del escritorio</legend>
           <div class="os-wallpaper-grid">
             <button type="button" class="os-wallpaper-choice is-original" data-os-wallpaper-choice="original"><span></span><strong>Fondo original</strong></button>

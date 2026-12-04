@@ -123,15 +123,16 @@ class BackgroundTaskCenter {
         .bg-task-head {
           display:flex; align-items:flex-start; justify-content:space-between; gap:.75rem;
           padding:.9rem 1rem;
-          background:linear-gradient(180deg, var(--panel-bg, transparent), var(--panel-bg2, transparent)) !important;
-          border-bottom:1px solid var(--border, rgba(0,0,0,.12));
+          background:var(--os-titlebar-background, linear-gradient(180deg, var(--panel-bg, transparent), var(--panel-bg2, transparent))) !important;
+          border-bottom:1px solid var(--os-titlebar-edge, var(--border, rgba(0,0,0,.12)));
+          text-shadow:var(--os-titlebar-shadow, none);
         }
         .bg-task-head strong {
-          display:block; color:var(--text-strong, #111) !important;
+          display:block; color:var(--os-titlebar-text, var(--text-strong, #111)) !important;
           font-size:1.05rem; line-height:1.25;
         }
         .bg-task-head small {
-          display:block; color:var(--text-soft, #666) !important;
+          display:block; color:var(--os-titlebar-text, var(--text-soft, #666)) !important;
           margin-top:.18rem; line-height:1.35;
         }
         .bg-task-close {
@@ -140,6 +141,15 @@ class BackgroundTaskCenter {
           background:var(--panel-bg2, transparent) !important;
           color:var(--text, #222) !important;
           border:1px solid var(--border, rgba(0,0,0,.15)) !important;
+        }
+        .arcade-os .bg-task-close {
+          min-width:44px; min-height:44px;
+          background:var(--os-window-close-color) !important; color:#fff !important;
+          border-color:rgba(255,255,255,.65) !important;
+          font-size:1.4rem; line-height:1; cursor:pointer;
+        }
+        .arcade-os .bg-task-close:is(:hover, :focus-visible) {
+          background:var(--os-window-close-hover-color) !important;
         }
         .bg-task-toolbar {
           display:flex; gap:.45rem; align-items:center; padding:.62rem .75rem;
@@ -341,6 +351,7 @@ class BackgroundTaskCenter {
         @media (max-height:500px) {
           #backgroundTaskPanel.bg-task-open { overflow-y:auto; overscroll-behavior:contain; }
           .bg-task-scroll { flex-shrink:0; overflow:visible; }
+          .arcade-os #backgroundTaskPanel .bg-task-head { position:sticky; top:0; z-index:3; }
         }
       `;
       this.document.head.appendChild(style);
@@ -387,7 +398,7 @@ class BackgroundTaskCenter {
             <strong>Tareas en segundo plano</strong>
             <small>Las tareas del servidor continúan aunque navegues; las subidas del navegador requieren mantener abierta la pestaña.</small>
           </div>
-          <button class="bg-task-close" type="button" data-bg-task-close aria-label="Cerrar">×</button>
+          <button class="bg-task-close" type="button" data-bg-task-close aria-label="Cerrar tareas en segundo plano" title="Cerrar">×</button>
         </div>
         <div class="bg-task-toolbar">
           <select class="bg-task-filter" aria-label="Filtrar tareas">
@@ -424,6 +435,7 @@ class BackgroundTaskCenter {
       panel.querySelector('[data-bg-task-close]').addEventListener('click', () => {
         this.open = false;
         this.render();
+        button?.focus({ preventScroll: true });
       });
       panel.querySelector('[data-bg-task-refresh]').addEventListener('click', () => this.refresh());
       panel.querySelector('.bg-task-filter').addEventListener('change', (event) => {

@@ -89,6 +89,40 @@ final class ZipWorkDirectory
         } finally { fclose($gate); }
     }
 
+    /** Count only leases demonstrably locked in this UID and temporary namespace. */
+    public static function activeSnapshot(string $base, string $kind = 'zip'): array
+    {
+        $out = ['active' => null, 'partial' => true];
+        $root = self::root($base, false, $kind);
+        if ($root === null) return $out;
+        $gate = self::lock($root . '/.gate', false);
+        if (!is_resource($gate)) return $out;
+        try {
+            if (!flock($gate, LOCK_SH | LOCK_NB)) return $out;
+            $dir = @opendir($root);
+            if (!is_resource($dir)) return $out;
+            $active = 0; $partial = false; $visited = 0; $deadline = microtime(true) + 0.05;
+            try {
+                while (($name = readdir($dir)) !== false) {
+                    if (++$visited > 1024 || microtime(true) > $deadline) { $partial = true; break; }
+                    if (!preg_match('/^[a-f0-9]{32}$/D', $name)) continue;
+                    $path = $root . '/' . $name;
+                    if (!self::privateDirectory($path)) { $partial = true; continue; }
+                    $lease = self::lock($path . '/.lease', false);
+                    if (!is_resource($lease)) { $partial = true; continue; }
+                    try {
+                        $blocked = 0;
+                        if (!flock($lease, LOCK_SH | LOCK_NB, $blocked)) {
+                            if ($blocked === 1) ++$active;
+                            else $partial = true;
+                        }
+                    } finally { fclose($lease); }
+                }
+            } finally { closedir($dir); }
+            return ['active' => $active, 'partial' => $partial];
+        } finally { fclose($gate); }
+    }
+
     private static function root(string $base, bool $create, string $kind): ?string
     {
         // This service is deliberately not a root cleanup helper.

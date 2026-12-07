@@ -17,9 +17,11 @@ try {
     $file = $active->path . '/drive_s3_' . str_repeat('a', 32);
     file_put_contents($file, 'active');
     ageZipWork($active->path);
+    verifyZipWork(ZipWorkDirectory::activeSnapshot($base)['active'] === 1, 'active ZIP counted once');
     $r = ZipWorkDirectory::reap($base);
     verifyZipWork($r['available'] && $r['removed_files'] === 0 && is_file($file), 'old but active workspace preserved');
     $active->cleanup();
+    verifyZipWork(ZipWorkDirectory::activeSnapshot($base)['active'] === 0, 'released ZIP excluded');
     verifyZipWork(!is_dir($active->path), 'normal cleanup removes workspace');
     $active->cleanup();
     $legacy = $base . '/drive_s3_' . str_repeat('b', 32);
@@ -56,6 +58,7 @@ try {
     $old = time() - 90000;
     foreach ([$part, $assembled, $fed->path . '/.lease', $fed->path] as $p) touch($p, $old);
     verifyZipWork(ZipWorkDirectory::reap($base, 'federation')['removed_files'] === 0, 'active Federation workspace protected');
+    verifyZipWork(ZipWorkDirectory::activeSnapshot($base, 'federation')['active'] === 1, 'multiple segments count one operation');
     $fed->cleanup();
     verifyZipWork(!is_dir($fed->path), 'Federation normal cleanup');
     $code = 'require ' . var_export(__DIR__ . '/../src/System/ZipWorkDirectory.php', true)

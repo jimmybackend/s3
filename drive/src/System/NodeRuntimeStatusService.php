@@ -80,6 +80,7 @@ final class NodeRuntimeStatusService
                 ? (new NodeStorageBreakdownService())->snapshot($diskPath) : null,
             'disk_admission' => $this->app->session()->isSuperAdmin() ? $admission : null,
             'concurrency' => $concurrency,
+            'operation_counts' => $superadmin ? NodeOperationCounts::snapshot($this->app->db(), (string)($capability['instance_id'] ?? '')) : null,
             'operational_pressure' => $superadmin
                 ? NodeOperationalPressure::summarize($capability, $database, $concurrency, $admission, $activity) : null,
             'federation' => $this->federation(),

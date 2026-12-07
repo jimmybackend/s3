@@ -27,6 +27,18 @@ try {
     require_once __DIR__ . '/../src/Http/ZipCapacityNotice.php';
     $html = \ArcadeCloud\Drive\Http\ZipCapacityNotice::html();
     if (!str_contains($html, 'href="https://fastdrive.esforzados.com/"') || str_contains($html, '<script')) throw new RuntimeException('Unsafe capacity notice');
+    unlink($root . '/.arcadecloud-zip-admission.lock');
+    putenv('ARCADECLOUD_DISK_ADMISSION_LOCK_DIR=' . $root);
+    mkdir($root . '/work', 0700);
+    $first = LocalDiskAdmission::acquire($root, 1);
+    $second = LocalDiskAdmission::acquire($root . '/work', 2);
+    $snapshot = LocalDiskAdmission::snapshot($root);
+    if (!$snapshot['available'] || $snapshot['active'] !== 2 || $snapshot['committed_bytes'] !== 3) throw new RuntimeException('Concurrent reservation accounting failed');
+    $first->release(); $second->release();
+    if (LocalDiskAdmission::snapshot($root)['active'] !== 0) throw new RuntimeException('Released reservations remain active');
+    putenv('ARCADECLOUD_DISK_ADMISSION_LOCK_DIR');
+    foreach (glob($root . '/.disk-*') ?: [] as $path) unlink($path);
+    rmdir($root . '/work');
     echo "ZIP admission OK\n";
 } finally {
     @unlink($root . '/.arcadecloud-zip-admission.lock'); rmdir($root);

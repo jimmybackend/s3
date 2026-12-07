@@ -174,6 +174,7 @@ final class FederationShareDriveService
             throw new FederationException('No se pudo agregar el Share a Mi Drive.', 500);
         } finally {
             @unlink($tmp);
+            $download['lease']->release();
         }
     }
 

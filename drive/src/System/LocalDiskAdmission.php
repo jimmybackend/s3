@@ -69,7 +69,7 @@ final class LocalDiskAdmission
                 ($lockStat['mode'] & 0077) !== 0) {
                 throw new RuntimeException(self::MESSAGE, 507);
             }
-            $lockName = '.arcadecloud-disk-' . (string)$volume['dev'] . '.lock';
+            return self::acquireReservation($directory, $lockDirectory, (string)$volume['dev'], $required);
         }
         $path = $lockDirectory . '/' . $lockName;
         // Never unlink this inode while other processes might hold it.
@@ -106,6 +106,100 @@ final class LocalDiskAdmission
             fclose($handle);
             throw $error;
         }
+    }
+
+    private static function acquireReservation(string $directory, string $root, string $device, int $required): self
+    {
+        $mutex = self::openPrivate($root . '/.disk-' . $device . '.mutex');
+        try {
+            if (!flock($mutex, LOCK_EX | LOCK_NB)) throw new RuntimeException(self::MESSAGE, 507);
+            $committed = self::readReservations($root, $device, true);
+            $free = @disk_free_space($directory);
+            $total = @disk_total_space($directory);
+            if ($free === false || $total === false || $committed['bytes'] > $free ||
+                !self::permits($required, (int)$free - $committed['bytes'], (int)$total)) {
+                throw new RuntimeException(self::MESSAGE, 507);
+            }
+            $path = $root . '/.disk-' . $device . '-' . bin2hex(random_bytes(16)) . '.lease';
+            $lease = self::openPrivate($path);
+            try {
+                if (!flock($lease, LOCK_EX | LOCK_NB)) throw new RuntimeException(self::MESSAGE, 507);
+                $record = (string)$required;
+                if (fwrite($lease, $record) !== strlen($record) || !fflush($lease)) throw new RuntimeException(self::MESSAGE, 507);
+                return new self($lease);
+            } catch (\Throwable $error) {
+                @unlink($path);
+                fclose($lease);
+                throw $error;
+            }
+        } finally { fclose($mutex); }
+    }
+
+    private static function openPrivate(string $path): mixed
+    {
+        $handle = @fopen($path, 'x+b');
+        if (is_resource($handle)) @chmod($path, 0600);
+        else {
+            $s = @lstat($path);
+            if (!is_array($s) || ($s['mode'] & 0170000) !== 0100000 || $s['uid'] !== posix_geteuid() || ($s['mode'] & 0077) !== 0) throw new RuntimeException(self::MESSAGE, 507);
+            $handle = @fopen($path, 'r+b');
+        }
+        if (!is_resource($handle)) throw new RuntimeException(self::MESSAGE, 507);
+        clearstatcache(true, $path);
+        $s = @lstat($path); $h = fstat($handle);
+        if (!is_array($s) || !is_array($h) || ($s['mode'] & 0170000) !== 0100000 ||
+            $h['uid'] !== posix_geteuid() || ($h['mode'] & 0077) !== 0 ||
+            $s['ino'] !== $h['ino'] || $s['dev'] !== $h['dev']) {
+            fclose($handle); throw new RuntimeException(self::MESSAGE, 507);
+        }
+        return $handle;
+    }
+
+    /** Caller holds the device mutex. Locked files are active, never expire by time. */
+    private static function readReservations(string $root, string $device, bool $cleanup): array
+    {
+        $files = glob($root . '/.disk-' . $device . '-*.lease', GLOB_NOSORT);
+        if ($files === false || count($files) > 256) throw new RuntimeException(self::MESSAGE, 507);
+        $sum = 0; $active = 0;
+        foreach ($files as $path) {
+            $h = self::openPrivate($path);
+            try {
+                if (flock($h, LOCK_EX | LOCK_NB)) {
+                    if ($cleanup) @unlink($path);
+                    continue;
+                }
+                rewind($h);
+                $value = filter_var(stream_get_contents($h, 32), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+                if ($value === false || $value > PHP_INT_MAX - $sum) throw new RuntimeException(self::MESSAGE, 507);
+                $sum += $value; ++$active;
+            } finally { fclose($h); }
+        }
+        return ['bytes' => $sum, 'active' => $active];
+    }
+
+    /** Aggregate only: no paths, process IDs, or user identities. */
+    public static function snapshot(string $directory): array
+    {
+        $configured = trim((string)(getenv('ARCADECLOUD_DISK_ADMISSION_LOCK_DIR') ?: ''));
+        if ($configured === '' || !function_exists('posix_geteuid')) return ['available' => false];
+        $root = realpath($configured);
+        $volume = @stat($directory);
+        $s = $root !== false ? @stat($root) : false;
+        if ($root === false || !is_array($s) || !is_array($volume) || !is_dir($root) ||
+            $s['uid'] !== posix_geteuid() || ($s['mode'] & 0077) !== 0) return ['available' => false];
+        try {
+            $mutex = self::openPrivate($root . '/.disk-' . $volume['dev'] . '.mutex');
+            try {
+                if (!flock($mutex, LOCK_EX | LOCK_NB)) return ['available' => false];
+                $r = self::readReservations($root, (string)$volume['dev'], false);
+                $free = @disk_free_space($directory); $total = @disk_total_space($directory);
+                if ($free === false || $total === false || $total <= 0 || $free < 0 || $free > $total) return ['available' => false];
+                $reserve = max(self::MIN_RESERVE, intdiv((int)$total, 10));
+                return ['available' => true, 'committed_bytes' => $r['bytes'], 'active' => $r['active'],
+                    'free_bytes' => (int)$free, 'reserve_bytes' => $reserve,
+                    'admissible_bytes' => max(0, (int)$free - $reserve - $r['bytes'])];
+            } finally { fclose($mutex); }
+        } catch (\Throwable) { return ['available' => false]; }
     }
 
     public function release(): void

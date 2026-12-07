@@ -69,7 +69,7 @@ final class ArcadeCloudDriveAdminHelper
         if ($action === 'status') {
             fwrite(STDOUT, json_encode([
                 'ok' => true,
-                'version' => 21,
+                'version' => 22,
                 'capabilities' => [
                     'env_set_many' => true,
                     'db_aws_settings' => true,
@@ -83,6 +83,7 @@ final class ArcadeCloudDriveAdminHelper
                     'server_console' => true,
                     'memory_drop_caches' => true,
                     'disk_cleanup' => true,
+                    'disk_cleanup_preserves_work_files' => true,
                     'workstation_control' => true,
                     'workstation_document_open' => true,
                     'workstation_document_access_repair' => true,
@@ -681,35 +682,11 @@ final class ArcadeCloudDriveAdminHelper
         $deletedFiles = 0;
         $deletedBytes = 0;
 
-        // Temporales que ArcadeCloud crea directamente en /tmp. Nunca se
-        // recorre /tmp completo ni se eliminan colas, uploads o sesiones.
-        $tempCutoff = $now - 86400;
-        $tmp = rtrim(sys_get_temp_dir(), '/');
-        $prefixes = [
-            'arcadecloud-share-',
-            'arcadecloud-replica-',
-            'arcadecloud-drop-ingress-',
-            'arcadecloud-multisource-',
-            'arcadecloud-range-',
-            'arcade-doc-',
-            'drive_zip_',
-            'drive_s3_',
-        ];
-        foreach ($prefixes as $prefix) {
-            foreach (glob($tmp . '/' . $prefix . '*', GLOB_NOSORT) ?: [] as $path) {
-                $this->deleteOldRegularFile($path, $tempCutoff, $deletedFiles, $deletedBytes);
-            }
-        }
-
-        // Caché de costos: es completamente regenerable. Sólo se retiran
-        // entradas antiguas, nunca la carpeta ni enlaces simbólicos.
-        $this->cleanupOldFilesInDirectory(
-            $tmp . '/arcadecloud-drive-cost-explorer-cache',
-            $tempCutoff,
-            $deletedFiles,
-            $deletedBytes
-        );
-        $temporaryBytes = $deletedBytes;
+        // Root cannot establish ownership of the application worker leases.
+        // Do not traverse application-writable temporary or cache directories.
+        // Keep ZIP, Federation, Office and all other work files intact until
+        // a separate unprivileged, coordinated reaper can prove abandonment.
+        $temporaryBytes = 0;
 
         // Logs rotados: conserva siempre los logs activos. Sólo se consideran
         // archivos rotados/archivados con al menos 14 días.
@@ -737,21 +714,29 @@ final class ArcadeCloudDriveAdminHelper
         $this->runFixedCommand(['/usr/bin/sync']);
         clearstatcache(true, '/');
         $afterFree = @disk_free_space('/');
-        $measuredFreed = is_float($beforeFree) && is_float($afterFree)
-            ? max(0, (int)round($afterFree - $beforeFree))
-            : 0;
-        $otherSafeBytes = max(0, $measuredFreed - $deletedBytes);
+        $measuredFreed = self::measuredRootFreeDelta($beforeFree, $afterFree);
+        $measuredLabel = $measuredFreed === null ? 'No disponible'
+            : ($measuredFreed < 0 ? '-' : '') . $this->humanBytes(abs($measuredFreed));
 
-        return "Limpieza completada\n"
-            . "Liberado: " . $this->humanBytes(max($measuredFreed, $deletedBytes)) . ".\n\n"
+        return "Limpieza de logs archivados completada\n"
+            . "Variación neta de espacio libre en /: " . $measuredLabel . ".\n\n"
             . "Temporales: " . $this->humanBytes($temporaryBytes) . ".\n"
             . "Logs: " . $this->humanBytes($logBytes) . ".\n"
-            . "Otros seguros: " . $this->humanBytes($otherSafeBytes) . ".\n"
+            . "Otros seguros: no atribuible a una categoría mediante la variación del volumen.\n"
             . "Archivos retirados: {$deletedFiles}.\n"
             . "Tamaño conocido retirado: " . $this->humanBytes($deletedBytes) . ".\n"
-            . "Espacio libre recuperado medido: " . $this->humanBytes($measuredFreed) . ".\n"
-            . "No se tocaron archivos de usuario, S3, base de datos, uploads activos, colas ni logs actuales."
+            . "Espacio libre recuperado medido: " . $measuredLabel . ".\n"
+            . "La variación incluye otras escrituras del sistema; no equivale al tamaño lógico retirado.\n"
+            . "Temporales y cachés de aplicación conservados: no se puede demostrar su inactividad desde el helper root.\n"
+            . "No se solicitó borrar archivos de usuario, S3, base de datos, uploads, colas ni logs actuales."
             . ($journalMessages !== [] ? "\nJournal archivado revisado de forma segura." : '');
+    }
+
+    private static function measuredRootFreeDelta(float|false $before, float|false $after): ?int
+    {
+        if ($before === false || $after === false || !is_finite($before) || !is_finite($after)
+            || $before < 0 || $after < 0 || abs($after - $before) >= PHP_INT_MAX) return null;
+        return (int)round($after - $before);
     }
 
     private function deleteOldRegularFile(

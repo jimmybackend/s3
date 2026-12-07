@@ -82,8 +82,9 @@ final class PrivilegedServerHelper
         try {
             $status = $this->status();
             return ($status['ok'] ?? false) === true
-                && (int)($status['version'] ?? 0) >= 12
-                && (bool)($status['capabilities']['disk_cleanup'] ?? false);
+                && (int)($status['version'] ?? 0) >= 22
+                && (bool)($status['capabilities']['disk_cleanup'] ?? false)
+                && ($status['capabilities']['disk_cleanup_preserves_work_files'] ?? false) === true;
         } catch (RuntimeException) {
             return false;
         }
@@ -285,6 +286,9 @@ final class PrivilegedServerHelper
             throw new RuntimeException('Comando administrativo no permitido.');
         }
 
+        if ($commandId === 'disk-clean' && !$this->supportsDiskCleanup()) {
+            throw new RuntimeException('Actualiza el helper administrativo a la versión segura antes de limpiar el disco.');
+        }
         $result = $this->run(['server-console', $commandId]);
         $decoded = json_decode((string)$result['stdout'], true);
         if (!is_array($decoded) || ($decoded['ok'] ?? null) !== true) {

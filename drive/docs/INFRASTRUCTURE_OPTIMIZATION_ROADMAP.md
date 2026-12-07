@@ -169,3 +169,6 @@ No cambiar IAM, SG, instancias, EBS, Nginx en producción ni recursos S3 sin aut
 
 ### Fase 10 — inventario multidominio inicial
 - #650 fusionado 01990f1e2a11 (7/7 CI); timer no instalado. NodeDomainInventory lee únicamente configuración fija del pool Drive, sin ejecutar comandos ni aceptar rutas del navegador; muestra modo y máximo configurado, no capacidad efectiva. Chat/Campus desconocidos; no hay comprobación de routing. Exclusivo superadmin, sin nuevas consultas AWS/DB. Documento MULTIDOMAIN_ISOLATION.md con evidencia del instalador, inventario previo, diseño y rollback. Sin cambios en otros repositorios ni EC2. CI pendiente; falta inventario efectivo y aprobación de cambios de configuración.
+
+### Fase 11 — dimensionamiento inicial
+- #651 fusionado 8c6f55f83a05 (7/7 CI). Referencias de tarifas AWS us-east-1 y escenario micro/small + gp3, presupuesto RAM hipotético y criterios de aceptación documentados en NODE_SIZING.md. No se midieron EC2 ni se modificaron recursos. No afirmar región, tamaño EBS o costo efectivo sin evidencia; ampliación requiere aprobación explícita. Fase 12 pendiente.

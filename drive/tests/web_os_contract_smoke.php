@@ -21,7 +21,7 @@ $paths = [
     'desktop_shell_js' => $root . '/js/desktop-shell.js',
     'page_task_manager_js' => $root . '/js/page-task-manager.js',
     'appearance_js' => $root . '/js/so-appearance.js',
-    'preferences_endpoint' => $root . '/os-preferences.php',
+    'preferences_endpoint' => $root . '/src/Http/Controller/OsPreferencesController.php',
     'preferences_repository' => $root . '/src/Security/UserOsPreferencesRepository.php',
     'preferences_node_resolver' => $root . '/src/Security/OsPreferenceNodeResolver.php',
     'preferences_schema' => $root . '/src/Security/UserOsPreferencesSchemaService.php',
@@ -552,10 +552,10 @@ webOsContract(str_contains($paths['shell'], 'js/compute-node-idle.js'), 'Web OS 
 webOsContract(str_contains($paths['compute_idle_js'], "this.pollMs = 5000"), 'estado de inactividad se consulta periódicamente');
 webOsContract(str_contains($paths['compute_idle_js'], "node_activity: '1'"), 'actividad real reinicia contador del nodo');
 webOsContract(str_contains($paths['compute_idle_js'], "node_shutdown_now: '1'"), 'aviso permite solicitar apagado seguro');
-webOsContract(str_contains($paths['compute_idle_js'], 'Han pasado 20 minutos sin actividad'), 'aviso explica umbral de veinte minutos');
+webOsContract(str_contains($paths['compute_idle_js'], 'Han pasado 30 minutos sin actividad'), 'aviso explica umbral de treinta minutos');
 webOsContract(str_contains($paths['compute_idle_js'], 'data-compute-idle-count'), 'aviso muestra cuenta regresiva');
 webOsContract(str_contains($paths['media_node'], 'IDLE_WARNING_SECONDS = 30'), 'backend reserva treinta segundos para advertencia');
-webOsContract(str_contains($paths['media_node'], "?: 1200"), 'backend usa veinte minutos de inactividad por defecto');
+webOsContract(str_contains($paths['media_node'], "?: 1800"), 'backend usa treinta minutos de inactividad por defecto');
 webOsContract(str_contains($paths['media_node'], 'touchInteractiveActivity'), 'actividad de s3/so se registra en la sesión EC2');
 webOsContract(str_contains($paths['media_node'], 'requestIdleStop'), 'apagado interactivo pasa por servicio del nodo');
 webOsContract(str_contains($paths['media_node'], "(\$idle['warning'] ?? false) !== true"), 'StopInstances interactivo sólo se permite durante aviso de inactividad');
@@ -617,7 +617,7 @@ $launcherMarkup = ($launcherStart !== false && $launcherEnd !== false)
     : '';
 webOsContract($launcherMarkup !== '', 'lanzador inferior se puede inspeccionar');
 webOsContract(!str_contains($launcherMarkup, 'id="osWindowOpacity"') && !str_contains($launcherMarkup, 'id="osMenuOpacity"'), 'lanzador ya no contiene sliders de apariencia');
-webOsContract(str_contains($launcherMarkup, 'data-window-open="settingsWindow"'), 'lanzador abre Configuración');
+webOsContract(str_contains($paths['desktop_shell_js'], 'data-shell-action="settings"') && str_contains($paths['desktop_shell_js'], "this.launchTarget('settingsWindow')"), 'menú contextual del escritorio abre Configuración');
 webOsContract(str_contains($launcherMarkup, 'data-window-open="linksWindow"'), 'lanzador abre Enlaces');
 webOsContract(!str_contains($launcherMarkup, 'terminalWindow'), 'Terminal ya no aparece en el menú inferior izquierdo');
 webOsContract(str_contains($paths['shell'], '<strong>Consola Servidor</strong>'), 'Consola servidor aparece dentro de Aplicaciones');

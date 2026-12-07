@@ -293,6 +293,7 @@ class ArcadeCloudOsNodeMonitor {
       this.usersCard(node.users || {}),
       this.concurrencyCard(node),
       this.operationalPressureCard(node.operational_pressure || {}),
+      this.operationCountsCard(node.operation_counts || {}),
       this.federationCard(node.federation || {}),
       this.activityCard(node.activity || {}),
       this.programsCard(node.programs || []),
@@ -521,6 +522,30 @@ class ArcadeCloudOsNodeMonitor {
       link.href = 'https://fastdrive.esforzados.com/';
       card.append(link);
     }
+    return card;
+  }
+
+  operationCountsCard(c) {
+    const val = v => v == null ? 'No disponible' : String(v);
+    const lease = v => v?.active == null ? 'No disponible' : (v.partial ? 'Al menos ' : '') + v.active;
+    const upload = v => c.uploads?.available ? (c.uploads.partial ? 'Al menos ' : '') + val(v) : 'No disponible';
+    const card = this.card('Operaciones y registros por subsistema', [
+      ['ZIP · espacios con lease activo (local)', lease(c.zip)],
+      ['Federation · espacios con lease activo (local)', lease(c.federation)],
+      ['Subidas · registros pendientes (local)', upload(c.uploads?.queued)],
+      ['Subidas · registros en ejecución recientes (local)', upload(c.uploads?.running_recent)],
+      ['Subidas · registros sin actividad confirmada (local)', upload(c.uploads?.running_unconfirmed)],
+      ['Multimedia · cola compartida', val(c.media?.queued)],
+      ['Multimedia · registros running (todos los nodos)', val(c.media?.running)],
+      ['Multimedia · cancelación solicitada (todos los nodos)', val(c.media?.cancel_requested)],
+      ['Office · preparando / sincronizando (instancia local)', c.office ? c.office.preparing + ' / ' + c.office.syncing : 'No disponible'],
+      ['Office · documentos listos / conflicto (instancia local)', c.office ? c.office.ready + ' / ' + c.office.conflict : 'No disponible'],
+      ['IA de libros · control ocupado (local)', c.book_ai == null ? 'No disponible' : c.book_ai ? 'Sí' : 'No'],
+      ['IA externa · tareas simultáneas verificadas', val(c.external_ai)],
+      ['Muestra UTC', val(c.sample_at)]
+    ]);
+    card.classList.add('os-node-card-wide');
+    card.append(this.el('p', 'os-node-placeholder', 'No sumar estas cifras. Los leases son espacios de trabajo ocupados del UID/namespace visible; los registros pueden estar abandonados y las subidas directas no ocupan necesariamente PHP. Multimedia es una cola compartida; Office listo no implica actividad humana. El lock IA incluye lecturas de caché.'));
     return card;
   }
 

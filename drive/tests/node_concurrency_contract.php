@@ -63,3 +63,24 @@ $p = NodeOperationalPressure::summarize($cap,$db,$con,['available'=>true,'admiss
 check($p['state']==='critical','No admissible budget is critical');
 check(!str_contains($public, "'operational_pressure'"),'Pressure stays private');
 echo "OK: operational pressure classification.\n";
+
+require_once __DIR__ . '/../src/System/NodeOperationCounts.php';
+$dir = sys_get_temp_dir() . '/operation-count-test-' . bin2hex(random_bytes(8));
+mkdir($dir, 0700);
+try {
+    foreach (['a'=>['queued',time()],'b'=>['running',time()],'c'=>['running',time()-1000],'d'=>['completed',time()]] as $id=>$state) {
+        $path = $dir . '/' . hash('sha256',$id) . '.json';
+        file_put_contents($path,json_encode(['id'=>$id,'user_id'=>1,'status'=>$state[0],'updated_at'=>gmdate('c',$state[1])]));
+        chmod($path,0600);
+    }
+    $before = scandir($dir);
+    $counts = \ArcadeCloud\Drive\System\NodeOperationCounts::uploadRecords($dir);
+    check($counts['available'] && !$counts['partial'] && $counts['queued']===1 && $counts['running_recent']===1 && $counts['running_unconfirmed']===1,'Upload records not workers');
+    check($before===scandir($dir),'Read-only upload count');
+    $lock = fopen($dir.'/budget.lock','x+b'); chmod($dir.'/budget.lock',0600);
+    flock($lock,LOCK_EX);
+    check(\ArcadeCloud\Drive\System\NodeOperationCounts::lockBusy($dir.'/budget.lock')===true,'Busy lock observable');
+    fclose($lock);
+    check(\ArcadeCloud\Drive\System\NodeOperationCounts::lockBusy($dir.'/budget.lock')===false,'Idle lock observable');
+    check(!str_contains($public,"'operation_counts'"),'Counts stay private');
+} finally { foreach(glob($dir.'/*') ?: [] as $p) unlink($p); rmdir($dir); }

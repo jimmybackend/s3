@@ -423,6 +423,7 @@ class BackgroundTaskCenter {
           <button type="button" class="bg-task-bulk-action danger" data-bg-task-clean-terminal>
             Limpiar tareas finalizadas
           </button>
+          <button type="button" class="bg-task-bulk-action danger" data-bg-task-clean-blocked disabled>Eliminar tareas bloqueadas</button>
         </div>
         <div class="bg-task-summary"></div>
         <div class="bg-task-scroll" tabindex="0" role="region" aria-label="Lista de tareas">
@@ -443,6 +444,10 @@ class BackgroundTaskCenter {
         this.render();
       });
       panel.addEventListener('click', (event) => {
+        if (event.target.closest('[data-bg-task-clean-blocked]')) {
+          this.cleanupBlockedTasks();
+          return;
+        }
         const clean = event.target.closest('[data-bg-task-clean-terminal]');
         if (clean) {
           this.cleanupTerminalTasks();
@@ -829,6 +834,8 @@ class BackgroundTaskCenter {
       cleanButton.textContent = this.bulkBusy ? 'Limpiando…' : 'Limpiar tareas finalizadas';
     }
 
+    const blockedButton = panel.querySelector('[data-bg-task-clean-blocked]');
+    if (blockedButton) blockedButton.disabled = this.bulkBusy || !this.tasks.some(task => this.isBlockedUpload(task));
     const visible = this.visibleRemovableTasks();
     const selectVisible = panel.querySelector('[data-bg-task-select-visible]');
     if (selectVisible) {
@@ -844,6 +851,37 @@ class BackgroundTaskCenter {
     if (!tasks.length || this.bulkBusy) return;
     if (!await this.confirmInOs(`¿Eliminar ${tasks.length} tarea(s) seleccionada(s) de la lista?`)) return;
     await this.bulkRemoveTasks(tasks);
+  }
+
+  isBlockedUpload(task) {
+    return String(task?.control_id || '').startsWith('upload-task:')
+      && (task.actions || []).some(action => action.id === 'remove_blocked');
+  }
+
+  async cleanupBlockedTasks() {
+    if (this.bulkBusy) return;
+    const tasks = this.tasks.filter(task => this.isBlockedUpload(task));
+    if (!tasks.length) return;
+    if (!await this.confirmInOs(`¿Eliminar ${tasks.length} registro(s) de subida bloqueada del servidor? Se conservarán los archivos almacenados.`)) return;
+    if (this.bulkBusy) return;
+    this.bulkBusy = true;
+    this.renderBulkControls();
+    let removed = 0;
+    let failed = 0;
+    try {
+      for (const task of tasks) {
+        try {
+          await this.requestTaskAction(task.control_id, 'remove_blocked');
+          this.dismissClientUpload(task);
+          removed++;
+        } catch (_) { failed++; }
+      }
+      this.notify(`Registros eliminados: ${removed}. No eliminados: ${failed}.`, failed ? 'danger' : 'success');
+      await this.refresh();
+    } finally {
+      this.bulkBusy = false;
+      this.render();
+    }
   }
 
   async cleanupTerminalTasks() {

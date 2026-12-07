@@ -59,7 +59,24 @@ class ArcadeCloudOsNodeMonitor {
   }
 
   renderLegacy(node) {
-    const values = { instance_type: node.instance_type || 'no identificada', vcpu: String(node.vcpu ?? 0), memory_total: node.memory_total || '0 B', memory_available: node.memory_available || '0 B', disk_total: node.disk_total || '0 B', disk_used: (node.disk_used || '0 B') + ' · ' + String(node.disk_used_percent ?? 0) + '%', disk_free: node.disk_free || '0 B', swap: node.swap_total || '0 B', load: Array.isArray(node.load_average) ? node.load_average.join(' · ') : '0 · 0 · 0', role: node.role || 'web', instance_id: node.instance_id || '—' };
+    const resources = node.resources || {};
+    const memory = resources.memory || {}, disk = resources.disk || {}, swap = resources.swap || {};
+    const load = resources.load_average ?? node.load_average;
+    const used = disk.used ?? node.disk_used;
+    const usedPercent = disk.used_percent ?? node.disk_used_percent;
+    const values = {
+      instance_type: node.identity?.instance_type || node.instance_type || '—',
+      vcpu: resources.vcpu ?? node.vcpu ?? '—',
+      memory_total: memory.total ?? node.memory_total ?? '—',
+      memory_available: memory.available ?? node.memory_available ?? '—',
+      disk_total: disk.total ?? node.disk_total ?? '—',
+      disk_used: used == null ? '—' : String(used) + (usedPercent == null ? '' : ' · ' + usedPercent + '%'),
+      disk_free: disk.available ?? node.disk_free ?? '—',
+      swap: swap.total ?? node.swap_total ?? '—',
+      load: Array.isArray(load) && load.length ? load.join(' · ') : '—',
+      role: node.identity?.role || node.role || 'web',
+      instance_id: node.instance_id || '—'
+    };
     Object.entries(values).forEach(([key, value]) => this.document.querySelectorAll('[data-node-field="' + key + '"]').forEach((el) => { el.textContent = String(value); }));
     this.renderCapability('ffmpeg', node.ffmpeg_available, 'Disponible', 'No disponible'); this.renderCapability('ffprobe', node.ffprobe_available, 'Disponible', 'No disponible'); this.renderCapability('docker', node.docker_installed, 'Instalado', 'No instalado'); this.renderCapability('gpu', node.gpu_present, 'Detectada', 'No detectada');
     const updated = this.document.querySelector('[data-node-updated]'); if (updated) updated.textContent = 'Actualizado ' + new Date(node.generated_at || Date.now()).toLocaleTimeString('es-MX');
@@ -304,7 +321,7 @@ class ArcadeCloudOsNodeMonitor {
     const identity = node.identity || {};
     card.append(this.el('h3', '', 'NODO LOCAL · ' + String(identity.display_name || identity.node_name || node.hostname || 'ArcadeCloud')));
     const line = this.el('div', 'os-node-health'); line.append(this.el('span', 'os-node-dot'), this.el('span', '', health.label || 'No disponible')); card.append(line);
-    card.append(this.el('div', 'os-node-list-row', '', [this.el('span', '', 'Servidor'), this.el('span', '', node.hostname || identity.hostname || '—')]));
+    card.append(this.el('div', 'os-node-list-row', '', [this.el('span', '', 'Servidor'), this.el('span', '', node.hostname || identity.hostname || identity.display_name || '—')]));
     if (Array.isArray(health.reasons) && health.reasons.length) { const ul = this.el('ul', 'os-node-reasons'); health.reasons.forEach((reason) => ul.append(this.el('li', '', String(reason)))); card.append(ul); } return card;
   }
 

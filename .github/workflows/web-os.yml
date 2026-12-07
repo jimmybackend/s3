@@ -317,7 +317,7 @@ jobs:
           node drive/tests/web_os_folder_rename_functional.js
 
   embedded-panels-browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2

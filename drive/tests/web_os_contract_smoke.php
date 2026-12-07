@@ -333,6 +333,7 @@ webOsContract(str_contains($paths['shell'], 'data-os-wallpaper-choice="none"'), 
 webOsContract(str_contains($paths['shell'], 'id="osAppearancePreview"'), 'apariencia incluye vista previa');
 webOsContract(str_contains($paths['shell'], 'id="linksWindow"'), 'Enlaces abre una ventana del Web OS');
 webOsContract(str_contains($paths['shell'], '<?php if ($canViewPersonalTools): ?>'), 'herramientas AWS se ocultan sin autorización de propietario');
+webOsContract(str_contains($paths['shell'], 'Reservado a la cuenta propietaria. Cambia de cuenta para acceder.') && str_contains($paths['shell'], 'aria-disabled="true"'), 'Aplicaciones informa al superadmin no propietario sin habilitar TOTP');
 webOsContract(str_contains($paths['shell'], '<?php if ($isSuperAdmin): ?>'), 'consola del servidor se limita visualmente a superadmin');
 webOsContract(str_contains($paths['shell'], 'ARCADECLOUD_OS_APPEARANCE'), 'preferencias guardadas se entregan al Web OS');
 webOsContract(str_contains($paths['appearance_js'], 'saveRemote()'), 'apariencia persiste cambios en el usuario');

@@ -103,6 +103,9 @@ on:
       - 'drive/tests/node_concurrency_contract.php'
       - 'drive/tests/node_storage_breakdown_contract.php'
       - 'drive/tests/web_os_contract_smoke.php'
+      - 'drive/src/Media/ThumbnailCacheBudget.php'
+      - 'drive/src/Media/ThumbnailService.php'
+      - 'drive/tests/thumbnail_cache_budget_test.php'
       - 'drive/tests/web_os_search_location_functional.js'
       - 'drive/tests/web_os_clipboard_contract_smoke.php'
       - '.github/workflows/web-os.yml'
@@ -208,6 +211,9 @@ on:
       - 'drive/tests/node_concurrency_contract.php'
       - 'drive/tests/node_storage_breakdown_contract.php'
       - 'drive/tests/web_os_contract_smoke.php'
+      - 'drive/src/Media/ThumbnailCacheBudget.php'
+      - 'drive/src/Media/ThumbnailService.php'
+      - 'drive/tests/thumbnail_cache_budget_test.php'
       - 'drive/tests/web_os_search_location_functional.js'
       - 'drive/tests/web_os_clipboard_contract_smoke.php'
       - '.github/workflows/web-os.yml'
@@ -311,6 +317,9 @@ jobs:
       - name: Web OS contract
         run: |
           php drive/tests/web_os_contract_smoke.php
+          php -l drive/src/Media/ThumbnailCacheBudget.php
+          php -l drive/src/Media/ThumbnailService.php
+          php drive/tests/thumbnail_cache_budget_test.php
           php drive/tests/notebook_contract_smoke.php
           php drive/tests/web_os_pending_fixes_smoke.php
           php drive/tests/web_os_multiwindow_smoke.php

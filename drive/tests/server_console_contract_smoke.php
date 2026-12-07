@@ -66,7 +66,7 @@ $contracts = [
     [$files['service'], "'client_action' => 'clear'", 'clear local'],
     [$files['helper_client'], "version'] ?? 0) >= 11", 'helper v11'],
     [$files['helper_client'], "run(['server-console', \$commandId])", 'ID interno helper'],
-    [$files['helper'], "'version' => 21", 'helper versión 20'],
+    [$files['helper'], "'version' => 22", 'helper versión 22'],
     [$files['helper'], "'repo-pwd'", 'pwd local'],
     [$files['helper'], "'repo-status'", 'git status local'],
     [$files['helper'], "'arcadecloud-services'", 'servicios locales'],
@@ -79,9 +79,9 @@ $contracts = [
     [$files['helper'], "'disk-clean'", 'limpieza de disco allowlisted'],
     [$files['helper'], "'disk_cleanup' => true", 'capacidad de limpieza de disco'],
     [$files['helper'], 'cleanupDiskSafely()', 'limpieza de disco encapsulada'],
-    [$files['helper'], "'arcadecloud-share-'", 'temporales FederationShare allowlisted'],
-    [$files['helper'], "'drive_zip_'", 'ZIP temporales allowlisted'],
-    [$files['helper'], "'drive_s3_'", 'descargas S3 temporales allowlisted'],
+    [$files['helper'], "'disk_cleanup_preserves_work_files' => true", 'helper conserva temporales de aplicación'],
+    [$files['helper_client'], "version'] ?? 0) >= 22", 'rechaza helper anterior para disk-clean'],
+    [$files['helper'], 'measuredRootFreeDelta', 'separa variación física de tamaño lógico'],
     [$files['helper'], "'/var/log/nginx'", 'sólo directorio nginx conocido'],
     [$files['helper'], "'/var/log/php-fpm-drive'", 'sólo directorio php-fpm conocido'],
     [$files['helper'], "'--vacuum-time=14d'", 'journal sólo archivado antiguo'],
@@ -141,5 +141,17 @@ if (preg_match($shellPattern, 'curl_exec($curl);') !== 0
     || preg_match($shellPattern, '\exec ("id");') !== 1
     || preg_match($shellPattern, 'shell_exec("id");') !== 1) {
     throw new RuntimeException('La detección de llamadas shell no cumple su contrato.');
+}
+// Exercise only pure measurement logic; never execute root commands or cleanup.
+require_once $root . '/bin/arcadecloud-drive-admin-helper.php';
+$measure = new ReflectionMethod(ArcadeCloudDriveAdminHelper::class, 'measuredRootFreeDelta');
+foreach ([[100.0, 200.0, 100], [200.0, 100.0, -100], [100.0, 100.0, 0], [false, 100.0, null]] as [$before, $after, $expected]) {
+    if ($measure->invoke(null, $before, $after) !== $expected) throw new RuntimeException('Medición incorrecta');
+}
+$start = strpos($files['helper'], 'private function cleanupDiskSafely()');
+$end = strpos($files['helper'], 'private static function measuredRootFreeDelta', $start);
+$cleanup = substr($files['helper'], $start, $end - $start);
+foreach (['glob(', 'sys_get_temp_dir()', 'cleanupOldFilesInDirectory('] as $unsafe) {
+    if (str_contains($cleanup, $unsafe)) throw new RuntimeException('Helper root recorre temporales de aplicación');
 }
 echo "SERVER_CONSOLE_CONTRACT_OK\n";

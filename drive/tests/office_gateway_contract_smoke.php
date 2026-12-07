@@ -306,7 +306,7 @@ officeGatewayContract(
 );
 
 officeGatewayContract(
-    str_contains($helper, "'version' => 21")
+    (preg_match("/'version'\\s*=>\\s*(\\d+)/", $helper, $helperVersion) === 1 && (int)$helperVersion[1] >= 21)
     && str_contains($helper, "'workstation_control' => true")
     && str_contains($helper, "'workstation_document_open' => true")
     && str_contains($helper, "if (\$action === 'workstation-open-document')")

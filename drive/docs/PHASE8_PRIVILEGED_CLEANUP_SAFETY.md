@@ -6,3 +6,5 @@ Base: main 8102ff6cf595. Complementa INFRASTRUCTURE_OPTIMIZATION_ROADMAP.md; inc
 - Mantiene rotación archivada existente y journal; separa tamaño lógico retirado de variación neta del volumen raíz, incluyendo delta negativo y lectura desconocida. No atribuye delta a otras categorías.
 - El cliente exige v22 y capacidad explícita tanto para cola como para consola disk-clean. El helper instalado previamente requiere actualización; no ejecutar limpieza hasta verificarlo. No se ejecutó ningún comando root, ni se modificó AWS.
 - Pruebas estáticas y de medición pura en server_console_contract_smoke.php. CI pendiente. Siguiente: reaper no privilegiado con coordinación verificable, cuotas de caché sin borrar presupuesto IA, validar instalación y política de logs. No se da por concluida la fase 8.
+
+CI inicial: 9/10 workflows aprobados; Office Gateway exigía literalmente v21. Se cambia exclusivamente a versión mínima 21, manteniendo todas las verificaciones de acciones permitidas y prohibidas. Nueva CI pendiente.

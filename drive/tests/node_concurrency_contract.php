@@ -84,3 +84,23 @@ try {
     check(\ArcadeCloud\Drive\System\NodeOperationCounts::lockBusy($dir.'/budget.lock')===false,'Idle lock observable');
     check(!str_contains($public,"'operation_counts'"),'Counts stay private');
 } finally { foreach(glob($dir.'/*') ?: [] as $p) unlink($p); rmdir($dir); }
+
+require_once __DIR__ . '/../src/System/NodePressureHistory.php';
+$dir = sys_get_temp_dir() . '/pressure-history-test-' . bin2hex(random_bytes(8));
+mkdir($dir,0700);
+try {
+    $id='i-1234567890abcdef0'; $now=time();
+    $p=['metrics'=>['memory'=>['percent'=>70]],'state'=>'warning','partial'=>true,'active_reservations'=>2];
+    $h=\ArcadeCloud\Drive\System\NodePressureHistory::record($dir,$id,$p,$now);
+    check($h['available'] && $h['sample_count']===1 && $h['summary']['memory']['mean']===70.0,'History records aggregate sample');
+    $h=\ArcadeCloud\Drive\System\NodePressureHistory::record($dir,$id,$p,$now+60);
+    check($h['sample_count']===1,'Repeated polls do not increase history');
+    $p['metrics']['memory']['percent']=90;
+    $h=\ArcadeCloud\Drive\System\NodePressureHistory::record($dir,$id,$p,$now+300);
+    check($h['sample_count']===2 && $h['summary']['memory']['mean']===80.0 && $h['summary']['mysql']['observed']===0,'Unknown samples excluded from means');
+    $other=\ArcadeCloud\Drive\System\NodePressureHistory::record($dir,'i-abcdef12345678901',$p,$now+300);
+    check($other['sample_count']===1,'Instance histories isolated');
+    $h=\ArcadeCloud\Drive\System\NodePressureHistory::record($dir,$id,$p,$now+604801);
+    check($h['sample_count']===2,'Expired samples pruned without filling gaps');
+    check(!str_contains($public,"'pressure_history'"),'History stays private');
+} finally { foreach(glob($dir.'/*') ?: [] as $p) unlink($p); rmdir($dir); }

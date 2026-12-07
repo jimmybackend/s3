@@ -6,6 +6,7 @@ namespace ArcadeCloud\Drive\Admin;
 use ArcadeCloud\Drive\Application\BackgroundWorkerLauncher;
 use ArcadeCloud\Drive\Core\DriveApplication;
 use RuntimeException;
+use ArcadeCloud\Drive\System\LocalDiskAdmission;
 
 final class ServerMaintenanceService
 {
@@ -59,13 +60,31 @@ final class ServerMaintenanceService
 
         $probe = new ServerTaskActivityProbe($this->app);
         $deadline = time() + 21600;
+        $action = (string)($job['action'] ?? 'memory-clear');
+        $isDisk = $action === 'disk-clean';
+        $maintenanceLease = null;
 
         while (time() < $deadline) {
             $current = $this->store->get($jobId);
             if ((string)($current['status'] ?? '') === 'cancelled') return $current;
 
             $blocking = $probe->summary();
-            if ((int)($blocking['active'] ?? 0) === 0) break;
+            if ((int)($blocking['active'] ?? 0) === 0) {
+                if (!$isDisk) break;
+                try {
+                    $maintenanceLease = LocalDiskAdmission::acquireMaintenance(sys_get_temp_dir());
+                    // Recheck legacy sources after acquiring the admission gate.
+                    $blocking = $probe->summary();
+                    if ((int)($blocking['active'] ?? 0) === 0) break;
+                    $maintenanceLease->release();
+                    $maintenanceLease = null;
+                } catch (\Throwable $error) {
+                    $maintenanceLease?->release();
+                    $maintenanceLease = null;
+                    $blocking['sources']['disk_admission'] = true;
+                    $blocking['active'] = max(1, (int)($blocking['active'] ?? 0));
+                }
+            }
 
             $names = array_keys(array_filter((array)($blocking['sources'] ?? [])));
             $this->store->update($jobId, [
@@ -77,6 +96,7 @@ final class ServerMaintenanceService
         }
 
         if (time() >= $deadline) {
+            $maintenanceLease?->release();
             return $this->store->update($jobId, [
                 'status' => 'failed',
                 'message' => 'La limpieza no pudo ejecutarse: la cola permaneció ocupada demasiado tiempo.',
@@ -85,10 +105,10 @@ final class ServerMaintenanceService
             ]);
         }
 
-        $action = (string)($job['action'] ?? 'memory-clear');
-        $isDisk = $action === 'disk-clean';
-
         try {
+            if ($isDisk && $maintenanceLease === null) throw new RuntimeException('No se pudo proteger la limpieza del disco.');
+            $current = $this->store->get($jobId);
+            if ((string)($current['status'] ?? '') === 'cancelled') return $current;
             $this->store->update($jobId, [
                 'status' => 'running',
                 'message' => $isDisk
@@ -113,6 +133,8 @@ final class ServerMaintenanceService
                 'error' => $error->getMessage(),
                 'completed_at' => gmdate('c'),
             ]);
+        } finally {
+            $maintenanceLease?->release();
         }
     }
 }

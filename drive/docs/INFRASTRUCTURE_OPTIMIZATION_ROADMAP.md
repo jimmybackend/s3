@@ -130,3 +130,9 @@ No cambiar IAM, SG, instancias, EBS, Nginx en producción ni recursos S3 sin aut
 - DOM simulado: getElementById devuelve null cuando no existe ventana, sin cambiar lógica de producción.
 - Federation Shares: cliente MariaDB usa --skip-ssl sólo para los contenedores aislados del runner en loopback, puertos 3306/3307. No cambia configuración de producción ni MySQL 8.
 - Nuevas validaciones pendientes; no fusionar sin revisar resultados.
+
+### Fusión y Fase 8 — exclusión de mantenimiento inicial
+- PR #638 fusionado en main cafe3f0a647b con 18/18 workflows aprobados. PR #637 cerrado como redundante, nueve archivos verificados (seis idénticos, tres ampliados). No se ha verificado despliegue EC2.
+- LocalDiskAdmission::acquireMaintenance toma lock exclusivo sin exigir espacio libre; modo compartido por dispositivo comprueba reservas activas bajo mutex y conserva mutex hasta finalizar; fallback usa inode histórico. ServerMaintenanceService adquiere gate para disk-clean, vuelve a comprobar fuentes existentes, espera si no puede adquirirlo, libera en finally y conserva cancelación previa. Corrige límite de 256 reservas y falla cerrado si no puede retirar un lease desbloqueado.
+- Alcance limitado a productores coordinados por el mismo UID/configuración/namespace y volumen temporal. No garantiza exclusión de productores sin lease, otros usuarios, PrivateTmp distintos ni invocaciones directas del helper root. No ampliar prefijos de borrado todavía; falta reconciliar despliegue del helper y coordinación interusuarios, limpieza segura de JSON y métricas físicas. No se ejecutó limpieza ni se modificó AWS.
+- Pruebas de exclusión bidireccional fallback y configurado añadidas al contrato de admisión. CI pendiente.

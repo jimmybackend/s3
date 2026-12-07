@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'drive/src/System/LocalDiskAdmission.php'
+      - 'drive/src/Admin/ServerMaintenanceService.php'
       - 'drive/src/System/NodeRuntimeStatusService.php'
       - 'drive/js/so-node.js'
       - 'drive/src/Federation/FederationShareDownloader.php'
@@ -31,6 +32,7 @@ jobs:
       - name: Syntax and isolated admission test
         run: |
           php -l drive/src/System/LocalDiskAdmission.php
+          php -l drive/src/Admin/ServerMaintenanceService.php
           php -l drive/src/Application/ZipDownloadService.php
           php -l drive/src/Application/TemporaryZip.php
           php -l drive/src/Http/Controller/FileAccessController.php

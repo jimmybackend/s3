@@ -17,7 +17,13 @@ try {
     $one = LocalDiskAdmission::acquire($root, LocalDiskAdmission::federationBytes(0));
     try { LocalDiskAdmission::acquire($root, 1); throw new LogicException('Concurrent lease accepted'); }
     catch (RuntimeException $e) { if ($e->getCode() !== 507) throw $e; }
+    try { LocalDiskAdmission::acquireMaintenance($root); throw new LogicException('Maintenance accepted during active legacy lease'); }
+    catch (RuntimeException $e) { if ($e->getCode() !== 507) throw $e; }
     $one->release();
+    $maintenance = LocalDiskAdmission::acquireMaintenance($root);
+    try { LocalDiskAdmission::acquire($root, 1); throw new LogicException('Legacy admission accepted during maintenance'); }
+    catch (RuntimeException $e) { if ($e->getCode() !== 507) throw $e; }
+    $maintenance->release();
     $two = LocalDiskAdmission::acquire($root, 1);
     $two->release();
     unlink($root . '/.arcadecloud-zip-admission.lock');
@@ -37,11 +43,17 @@ try {
     $budget = $snapshot['admissible_bytes'];
     try { LocalDiskAdmission::acquire($root, $budget + 1); throw new LogicException('Overcommit accepted'); }
     catch (RuntimeException $ex) { if ($ex->getCode() !== 507) throw $ex; }
+    try { LocalDiskAdmission::acquireMaintenance($root); throw new LogicException('Maintenance accepted during concurrent leases'); }
+    catch (RuntimeException $e) { if ($e->getCode() !== 507) throw $e; }
     $first->release();
     $after = LocalDiskAdmission::snapshot($root);
     if ($after['active'] !== 1 || $after['committed_bytes'] !== 2) throw new RuntimeException('Partial release accounting failed');
     $second->release();
     if (LocalDiskAdmission::snapshot($root)['active'] !== 0) throw new RuntimeException('Released reservations remain active');
+    $maintenance = LocalDiskAdmission::acquireMaintenance($root);
+    try { LocalDiskAdmission::acquire($root . '/work', 1); throw new LogicException('Admission accepted during maintenance'); }
+    catch (RuntimeException $e) { if ($e->getCode() !== 507) throw $e; }
+    $maintenance->release();
     // Separate PHP process holds a lease while the parent observes and then terminates it.
     $childCode = 'require ' . var_export(__DIR__ . '/../src/System/LocalDiskAdmission.php', true) . '; $lease = \ArcadeCloud\Drive\System\LocalDiskAdmission::acquire(' . var_export($root, true) . ', 123); echo "READY\n"; fflush(STDOUT); sleep(30);';
     $process = proc_open([PHP_BINARY, '-r', $childCode], [0 => ['pipe','r'], 1 => ['pipe','w'], 2 => ['pipe','w']], $pipes);

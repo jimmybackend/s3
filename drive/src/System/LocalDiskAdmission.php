@@ -108,6 +108,49 @@ final class LocalDiskAdmission
         }
     }
 
+    /**
+     * Exclude admissions for the temporary directory's device until maintenance ends.
+     * This protects only producers sharing the same UID, namespace and configuration.
+     * No free-space requirement: maintenance must remain possible on a full disk.
+     */
+    public static function acquireMaintenance(string $directory): self
+    {
+        $directory = realpath($directory);
+        if ($directory === false || !is_dir($directory) || !function_exists('posix_geteuid')) {
+            throw new RuntimeException(self::MESSAGE, 507);
+        }
+        $configured = trim((string)(getenv('ARCADECLOUD_DISK_ADMISSION_LOCK_DIR') ?: ''));
+        if ($configured === '') {
+            $mutex = self::openPrivate($directory . '/.arcadecloud-zip-admission.lock');
+            try {
+                if (!flock($mutex, LOCK_EX | LOCK_NB)) throw new RuntimeException(self::MESSAGE, 507);
+                return new self($mutex);
+            } catch (\Throwable $error) {
+                fclose($mutex);
+                throw $error;
+            }
+        }
+        $root = realpath($configured);
+        $volume = @stat($directory);
+        $s = $root !== false ? @stat($root) : false;
+        if ($root === false || !is_array($s) || !is_array($volume) || !is_dir($root) ||
+            $s['uid'] !== posix_geteuid() || ($s['mode'] & 0077) !== 0) {
+            throw new RuntimeException(self::MESSAGE, 507);
+        }
+        $device = (string)$volume['dev'];
+        $mutex = self::openPrivate($root . '/.disk-' . $device . '.mutex');
+        try {
+            if (!flock($mutex, LOCK_EX | LOCK_NB)) throw new RuntimeException(self::MESSAGE, 507);
+            if (self::readReservations($root, $device, true)['active'] !== 0) {
+                throw new RuntimeException(self::MESSAGE, 507);
+            }
+            return new self($mutex);
+        } catch (\Throwable $error) {
+            fclose($mutex);
+            throw $error;
+        }
+    }
+
     private static function acquireReservation(string $directory, string $root, string $device, int $required): self
     {
         $mutex = self::openPrivate($root . '/.disk-' . $device . '.mutex');
@@ -116,7 +159,7 @@ final class LocalDiskAdmission
             $committed = self::readReservations($root, $device, true);
             $free = @disk_free_space($directory);
             $total = @disk_total_space($directory);
-            if ($free === false || $total === false || $committed['bytes'] > $free ||
+            if ($committed['active'] >= 256 || $free === false || $total === false || $committed['bytes'] > $free ||
                 !self::permits($required, (int)$free - $committed['bytes'], (int)$total)) {
                 throw new RuntimeException(self::MESSAGE, 507);
             }
@@ -165,7 +208,7 @@ final class LocalDiskAdmission
             $h = self::openPrivate($path, false);
             try {
                 if (flock($h, LOCK_EX | LOCK_NB)) {
-                    if ($cleanup) @unlink($path);
+                    if ($cleanup && !@unlink($path)) throw new RuntimeException(self::MESSAGE, 507);
                     continue;
                 }
                 rewind($h);

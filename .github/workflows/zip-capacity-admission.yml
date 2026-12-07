@@ -1,0 +1,24 @@
+name: ZIP capacity admission
+on:
+  pull_request:
+    paths:
+      - 'drive/src/System/LocalDiskAdmission.php'
+      - 'drive/src/Application/ZipDownloadService.php'
+      - 'drive/src/Application/TemporaryZip.php'
+      - 'drive/src/Http/Controller/FileAccessController.php'
+      - 'drive/tests/local_disk_admission_test.php'
+      - '.github/workflows/zip-capacity-admission.yml'
+permissions:
+  contents: read
+jobs:
+  admission:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntax and isolated admission test
+        run: |
+          php -l drive/src/System/LocalDiskAdmission.php
+          php -l drive/src/Application/ZipDownloadService.php
+          php -l drive/src/Application/TemporaryZip.php
+          php -l drive/src/Http/Controller/FileAccessController.php
+          php drive/tests/local_disk_admission_test.php

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace ArcadeCloud\Drive\Activity;
 
 use ArcadeCloud\Drive\Aws\CostExplorerGateway;
+use ArcadeCloud\Drive\Aws\CostCacheBudget;
 use DateTimeImmutable;
 use DateTimeZone;
 
@@ -114,19 +115,17 @@ final class ActivityCostService
         $startDate = $start->format('Y-m-d');
         $endDate = $end->format('Y-m-d');
         $cacheKey = hash('sha256', $startDate . '|' . $endDate);
-        $path = rtrim($this->cacheDirectory, '/\\') . '/' . $cacheKey . '.json';
-
-        if (is_file($path) && (time() - (int)filemtime($path)) < 3600) {
-            $cached = json_decode((string)file_get_contents($path), true);
-            if (is_array($cached) && isset($cached['amount'], $cached['currency'])) {
-                return [
-                    'available' => true,
-                    'amount' => (float)$cached['amount'],
-                    'currency' => (string)$cached['currency'],
-                    'source' => 'AWS Cost Explorer / UnblendedCost',
-                    'cached' => true,
-                ];
-            }
+        $cache = new CostCacheBudget($this->cacheDirectory);
+        $name = $cacheKey . '.json';
+        $cached = $cache->read($name);
+        if (is_array($cached) && isset($cached['amount'], $cached['currency'])) {
+            return [
+                'available' => true,
+                'amount' => (float)$cached['amount'],
+                'currency' => (string)$cached['currency'],
+                'source' => 'AWS Cost Explorer / UnblendedCost',
+                'cached' => true,
+            ];
         }
 
         $result = $this->costExplorer->unblendedCost($startDate, $endDate);
@@ -135,7 +134,7 @@ final class ActivityCostService
             'currency' => (string)($result['currency'] ?? 'USD'),
             'fetched_at' => gmdate(DATE_ATOM),
         ];
-        $this->writeCache($path, $payload);
+        try { $cache->write($name, $payload); } catch (\Throwable) { /* Optional local cache. */ }
 
         return [
             'available' => true,
@@ -144,20 +143,6 @@ final class ActivityCostService
             'source' => 'AWS Cost Explorer / UnblendedCost',
             'cached' => false,
         ];
-    }
-
-    private function writeCache(string $path, array $payload): void
-    {
-        $dir = dirname($path);
-        if (!is_dir($dir) && !@mkdir($dir, 0770, true) && !is_dir($dir)) return;
-        $tmp = $path . '.tmp-' . bin2hex(random_bytes(4));
-        $json = json_encode($payload, JSON_UNESCAPED_SLASHES);
-        if (!is_string($json) || @file_put_contents($tmp, $json, LOCK_EX) === false) {
-            @unlink($tmp);
-            return;
-        }
-        @chmod($tmp, 0660);
-        if (!@rename($tmp, $path)) @unlink($tmp);
     }
 
     private function period(string $period): array

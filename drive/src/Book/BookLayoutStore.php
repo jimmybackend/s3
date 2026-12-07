@@ -6,7 +6,10 @@ use RuntimeException;
 /** Node-local cache and atomic ceilings shared by every public token on this node. */
 final class BookLayoutStore
 {
-    public function __construct(private ?string $directory = null)
+    private const RESULT_ENTRY_LIMIT = 2097152;
+    private const RESULT_CACHE_LIMIT = 134217728;
+
+    public function __construct(private ?string $directory = null, private int $resultCacheLimit = self::RESULT_CACHE_LIMIT)
     {
         $this->directory ??= rtrim(sys_get_temp_dir(), '/') . '/arcadecloud-book-layout-v1';
     }
@@ -22,6 +25,7 @@ final class BookLayoutStore
             $path = $this->directory . '/' . hash('sha256', $hash) . '.json';
             $cache = $this->read($path);
             if (isset($cache['styles'], $cache['usage'], $cache['correlation'])) return $cache + ['cached' => true];
+            $this->assertResultCapacity();
             $statePath = $this->directory . '/budget.json';
             $state = $this->read($statePath);
             $day = gmdate('Y-m-d'); $hour = gmdate('Y-m-d-H');
@@ -33,9 +37,35 @@ final class BookLayoutStore
             $state['count']++; $state['tokens'][$tk] = ($state['tokens'][$tk] ?? 0) + 1; $state['ips'][$ik] = ($state['ips'][$ik] ?? 0) + 1;
             $this->write($statePath, $state); // Reserve before any paid call, including failures.
             $result = $generate();
+            if (strlen(json_encode($result, JSON_THROW_ON_ERROR)) > self::RESULT_ENTRY_LIMIT) throw new RuntimeException('Resultado IA demasiado grande; se conserva la vista original.');
             $this->write($path, $result); // Usage journal survives a subsequent accounting failure.
             return $result + ['cached' => false];
         } finally { flock($lock, LOCK_UN); fclose($lock); }
+    }
+
+    /** Called under budget.lock; preserve existing results and spending journal. */
+    private function assertResultCapacity(): void
+    {
+        $dir = @opendir($this->directory);
+        if (!is_resource($dir)) throw new RuntimeException('Caché IA no disponible.');
+        $total = 0; $visited = 0;
+        $deadline = microtime(true) + 0.1;
+        try {
+            while (($name = readdir($dir)) !== false) {
+                if (++$visited > 20000 || microtime(true) > $deadline) throw new RuntimeException('Inventario IA no disponible; se conserva la vista original.');
+                if (!preg_match('/^[a-f0-9]{64}\.json$/D', $name)) continue;
+                $stat = @lstat($this->directory . '/' . $name);
+                if (!is_array($stat) || ($stat['mode'] & 0170000) !== 0100000) throw new RuntimeException('Caché IA no válida.');
+                $total += $stat['size'];
+            }
+        } finally { closedir($dir); }
+        $free = @disk_free_space($this->directory);
+        $capacity = @disk_total_space($this->directory);
+        if ($this->resultCacheLimit < self::RESULT_ENTRY_LIMIT || $total > $this->resultCacheLimit - self::RESULT_ENTRY_LIMIT
+            || $free === false || $capacity === false || $capacity <= 0
+            || $free - max(536870912, $capacity / 10) < self::RESULT_ENTRY_LIMIT + 1048576) {
+            throw new RuntimeException('Capacidad de caché IA insuficiente; se conserva la vista original.');
+        }
     }
 
     private function read(string $path): array

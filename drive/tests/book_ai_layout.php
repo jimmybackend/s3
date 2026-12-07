@@ -30,6 +30,12 @@ try {
  try { $store->remember('failed', 'token', 'ip', static function (): array { throw new RuntimeException('provider'); }); } catch (RuntimeException) { $failed = true; }
  $budget = json_decode(file_get_contents($directory . '/budget.json'), true);
  aiCheck($failed && $budget['count'] === 2, 'Failed attempts also consume ceiling');
+ $full = new BookLayoutStore($directory, 0);
+ $denied = false;
+ try { $full->remember('new-full', 'token', 'ip', $generate); } catch (RuntimeException) { $denied = true; }
+ aiCheck($denied && $calls === 1, 'Full cache prevents paid calls before budget reservation');
+ aiCheck($full->remember('hash', 'token', 'ip', $generate)['cached'], 'Existing results remain accessible at capacity');
+ aiCheck(json_decode(file_get_contents($directory . '/budget.json'), true) === $budget, 'Storage limit does not reset spending journal');
 } finally {
  putenv('ARCADECLOUD_BOOK_AI_DAILY_LIMIT');
  foreach (glob($directory . '/*') as $file) unlink($file);

@@ -84,31 +84,15 @@ final class AwsCostService
         return $summary;
     }
 
-    private function cachePath(): string
-    {
-        return rtrim($this->cacheDirectory, '/\\') . '/summary.json';
-    }
-
     private function readCache(): ?array
     {
-        $path = $this->cachePath();
-        if (!is_file($path) || (time() - (int)@filemtime($path)) >= 3600) return null;
-        $decoded = json_decode((string)@file_get_contents($path), true);
+        $decoded = (new CostCacheBudget($this->cacheDirectory))->read('summary.json');
         return is_array($decoded) && ($decoded['ok'] ?? false) === true ? $decoded : null;
     }
 
     private function writeCache(array $summary): void
     {
-        $path = $this->cachePath();
-        $dir = dirname($path);
-        if (!is_dir($dir) && !@mkdir($dir, 0770, true) && !is_dir($dir)) return;
-        $tmp = $path . '.tmp-' . bin2hex(random_bytes(4));
-        $json = json_encode($summary, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        if (!is_string($json) || @file_put_contents($tmp, $json, LOCK_EX) === false) {
-            @unlink($tmp);
-            return;
-        }
-        @chmod($tmp, 0660);
-        if (!@rename($tmp, $path)) @unlink($tmp);
+        try { (new CostCacheBudget($this->cacheDirectory))->write('summary.json', $summary); }
+        catch (\Throwable) { /* Optional local cache. */ }
     }
 }

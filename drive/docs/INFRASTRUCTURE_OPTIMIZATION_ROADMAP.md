@@ -172,3 +172,6 @@ No cambiar IAM, SG, instancias, EBS, Nginx en producción ni recursos S3 sin aut
 
 ### Fase 11 — dimensionamiento inicial
 - #651 fusionado 8c6f55f83a05 (7/7 CI). Referencias de tarifas AWS us-east-1 y escenario micro/small + gp3, presupuesto RAM hipotético y criterios de aceptación documentados en NODE_SIZING.md. No se midieron EC2 ni se modificaron recursos. No afirmar región, tamaño EBS o costo efectivo sin evidencia; ampliación requiere aprobación explícita. Fase 12 pendiente.
+
+### Fase 12 — preparación de pruebas controladas
+- #652 fusionado 516978445c4a (3/3 CI). Protocolo de carga y aceptación en LOAD_VALIDATION.md; herramienta Python estándar acotada a fixture loopback, sin destinos arbitrarios, sin AWS ni credenciales; CI prueba 5/10 VUs sintéticos y rechazo de fixture no marcado. Escalones disponibles 5/10/25/50/100. No equivale a carga de aplicación. Pruebas reales pendientes de autorización y entorno aislado, métricas de cobertura, verificación de despliegue y criterios de aceptación. No declarar capacidad máxima ni cierre operativo. Se han abordado las 12 fases a nivel de diseño/código, no todas están completadas ni verificadas.

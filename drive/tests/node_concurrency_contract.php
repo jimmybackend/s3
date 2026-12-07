@@ -1,0 +1,45 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/../src/System/NodePresenceStore.php';
+require_once __DIR__ . '/../src/System/NodeConcurrencyService.php';
+
+use ArcadeCloud\Drive\System\NodePresenceStore;
+use ArcadeCloud\Drive\System\NodeConcurrencyService;
+
+function check(bool $condition, string $message): void {
+    if (!$condition) throw new RuntimeException($message);
+}
+
+$dir = sys_get_temp_dir() . '/node-presence-test-' . bin2hex(random_bytes(8));
+try {
+    $presence = new NodePresenceStore($dir);
+    $presence->touch(1, 'session-a');
+    $presence->touch(1, 'session-b');
+    $presence->touch(2, 'session-c');
+    $presence->touch(0, 'invalid');
+    $snapshot = $presence->snapshot();
+    check($snapshot['online_users'] === 2 && $snapshot['sessions'] === 3 && $snapshot['active_5m'] === 2, 'Unique users and sessions must be counted separately');
+    $file = $dir . '/' . hash('sha256', 'session-c') . '.json';
+    file_put_contents($file, json_encode(['user' => 2, 'seen' => time()-180], JSON_THROW_ON_ERROR));
+    $snapshot = $presence->snapshot();
+    check($snapshot['online_users'] === 1 && $snapshot['active_5m'] === 2, 'Presence windows must differ');
+    $presence->forget('session-a');
+    check($presence->snapshot()['sessions'] === 1, 'Logout must remove only the current session');
+    file_put_contents($file, json_encode(['user' => 2, 'seen' => time()-400], JSON_THROW_ON_ERROR));
+    check($presence->snapshot()['active_5m'] === 1, 'Old activity must expire');
+    check(!is_file($dir . '/session-b.json'), 'Raw session identifiers must not be filenames');
+} finally {
+    foreach (glob($dir . '/*') ?: [] as $file) @unlink($file);
+    @rmdir($dir);
+}
+$nginx = NodeConcurrencyService::parseNginx("Active connections: 9\nserver accepts handled requests\n 10 10 30\nReading: 1 Writing: 2 Waiting: 6\n");
+check($nginx !== null && $nginx['active'] === 9 && $nginx['requests'] === 30, 'Nginx parser');
+check(NodeConcurrencyService::parseNginx('error') === null, 'Missing metrics must not become zeros');
+$fpm = ['active processes'=>2,'idle processes'=>4,'total processes'=>6,'listen queue'=>0,'max listen queue'=>3,'max active processes'=>6,'max children reached'=>1,'accepted conn'=>10,'slow requests'=>0];
+check(NodeConcurrencyService::parseFpm(json_encode($fpm))['active_processes'] === 2, 'FPM parser');
+check(NodeConcurrencyService::parseFpm('{}') === null, 'Incomplete FPM response must not become zeros');
+$controller = file_get_contents(__DIR__ . '/../src/Http/Controller/NodeStatusController.php');
+$public = substr($controller, strpos($controller, 'private function publicSnapshot'));
+check(!str_contains($public, "'concurrency'") && !str_contains($public, "'users'"), 'Private metrics must not be exposed by public snapshot');
+echo "OK: presence windows, session isolation, status parsers and public allowlist.\n";

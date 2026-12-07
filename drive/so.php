@@ -663,18 +663,29 @@ if ($isDrive3dNativeActions) ob_start();
           <p class="os-node-placeholder">Abre Mi nodo o pulsa Actualizar para consultar el diagnóstico.</p>
         </div>
         <div class="os-capability-list">
-          <?php if ($isSuperAdmin): ?>
           <div><span>FFmpeg</span><strong data-node-capability="ffmpeg" class="<?= $nodeSnapshot['ffmpeg_available'] ? 'is-ready' : 'is-missing' ?>"><?= $nodeSnapshot['ffmpeg_available'] ? 'Disponible' : 'No disponible' ?></strong></div>
           <div><span>FFprobe</span><strong data-node-capability="ffprobe" class="<?= $nodeSnapshot['ffprobe_available'] ? 'is-ready' : 'is-missing' ?>"><?= $nodeSnapshot['ffprobe_available'] ? 'Disponible' : 'No disponible' ?></strong></div>
           <div><span>Docker</span><strong data-node-capability="docker" class="<?= $nodeSnapshot['docker_installed'] ? 'is-ready' : 'is-missing' ?>"><?= $nodeSnapshot['docker_installed'] ? 'Instalado' : 'No instalado' ?></strong></div>
           <div><span>GPU</span><strong data-node-capability="gpu" class="<?= $nodeSnapshot['gpu_present'] ? 'is-ready' : 'is-neutral' ?>"><?= $nodeSnapshot['gpu_present'] ? 'Detectada' : 'No detectada' ?></strong></div>
-          <?php endif; ?>
           <div><span>Raíz de almacenamiento</span><strong><?= $e($visibleRoute) ?></strong></div>
           <div><span>Espacio del usuario en S3</span><strong><?= $e((string)($storageUsage['formatted'] ?? '0 B')) ?></strong></div>
           <?php if ($isSuperAdmin && (string)$nodeSnapshot['instance_id'] !== ''): ?>
             <div><span>EC2 Instance ID</span><strong data-node-field="instance_id"><?= $e((string)$nodeSnapshot['instance_id']) ?></strong></div>
           <?php endif; ?>
         </div>
+        <section class="os-node-card os-node-card-wide" aria-label="ArcadeCloud Storage" style="margin-top:1rem">
+          <h3><i class="fas fa-cloud" aria-hidden="true"></i> ArcadeCloud Storage</h3>
+          <p>Almacenamiento en la nube · Amazon S3</p>
+          <div class="os-capability-list">
+            <div><span>Capacidad inicial de referencia</span><strong>1 TB</strong></div>
+            <div><span>Capacidad de expansión</span><strong>Sin límite fijo · bajo solicitud</strong></div>
+            <div><span>Espacio personal utilizado</span><strong><?= $e((string)($storageUsage['formatted'] ?? '0 B')) ?></strong></div>
+          </div>
+          <p>Nuestra infraestructura está diseñada para crecer contigo. Si necesitas más espacio, solicita una ampliación a la administración de Esforzados.</p>
+          <p><strong>Tu trabajo no tiene por qué detenerse por falta de espacio.</strong></p>
+          <small>Capacidad de referencia informativa, no una cuota técnica. La ampliación está sujeta a autorización. El almacenamiento en S3 es independiente del disco local del servidor.</small>
+          <p><a href="mailto:soporte@esforzados.com">soporte@esforzados.com</a></p>
+        </section>
         <section class="os-device-location" data-device-location style="margin-top:1.25rem;padding:1rem;border:1px solid var(--os-border,rgba(127,147,160,.3));border-radius:12px">
           <h3 style="font-size:1rem;margin:0 0 .5rem"><i class="fas fa-mobile-screen-button" aria-hidden="true"></i> Tu dispositivo y ubicación</h3>
           <p data-device-platform style="margin:0 0 .5rem"></p>

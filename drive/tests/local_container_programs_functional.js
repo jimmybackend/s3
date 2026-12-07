@@ -7,7 +7,7 @@ class Element {
   append(...children) { this.children.push(...children); }
   set innerHTML(value) { throw new Error('Program inventory must use text nodes'); }
 }
-const document = { addEventListener() {}, createElement: tag => new Element(tag) };
+const document = { addEventListener() {}, getElementById() { return null; }, createElement: tag => new Element(tag) };
 const window = {};
 vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname, '../js/so-node.js'), 'utf8'), { window, document, Element, console });
 const monitor = window.ArcadeCloudOsNodeMonitor;

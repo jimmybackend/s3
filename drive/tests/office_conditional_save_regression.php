@@ -46,7 +46,7 @@ Config::$client = new S3Client([
     'handler' => static function (CommandInterface $command) use (&$calls, &$mode, &$originalKey) {
         $name = $command->getName();
         $calls[] = [$name, $command->toArray()];
-        if ($name === 'HeadObject') return new FulfilledPromise(new Result(['ETag' => $mode === 'head_conflict' ? '"other"' : '"expected"', 'ContentType' => 'application/test', 'Metadata' => ['fixture' => 'preserved']]));
+        if ($name === 'HeadObject') return new FulfilledPromise(new Result(['ETag' => $mode === 'head_conflict' ? '"other"' : '"expected"', 'ContentLength' => 3, 'ContentType' => 'application/test', 'Metadata' => ['fixture' => 'preserved']]));
         if ($name === 'GetObject') {
             officeCheck($command['IfMatch'] === '"expected"', 'prepare pins GET to the ETag observed by HEAD');
             return new RejectedPromise(new AwsException('fixture', $command, ['code' => 'PreconditionFailed', 'response' => new Response(412)]));
@@ -142,6 +142,8 @@ try {
         }
     }
     foreach (glob($workspace . '/sessions/*') ?: [] as $dir) rmdir($dir);
+    $fixtureLock = $workspace . '/sessions/.arcadecloud-zip-admission.lock';
+    if (is_file($fixtureLock)) unlink($fixtureLock);
     rmdir($workspace . '/sessions'); rmdir($workspace);
     $db->query("DROP DATABASE `$testDatabase`");
 }

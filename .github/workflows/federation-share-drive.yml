@@ -122,15 +122,15 @@ jobs:
           grep -q 'FederationShares' /tmp/arcadecloud-federation-schema.sql
 
           for port in 3306 3307; do
-            mysql -h127.0.0.1 -P"$port" -uroot -parcade-test-root arcade_test < /tmp/arcadecloud-federation-schema.sql
-            mysql -h127.0.0.1 -P"$port" -uroot -parcade-test-root arcade_test < /tmp/arcadecloud-federation-schema.sql
-            mysql -h127.0.0.1 -P"$port" -uroot -parcade-test-root arcade_test -Nse "SHOW TABLES LIKE 'FederationShareImportJobs'" | grep -q FederationShareImportJobs
-            mysql -h127.0.0.1 -P"$port" -uroot -parcade-test-root arcade_test -Nse "SHOW TABLES LIKE 'FederationPublicImportJobs'" | grep -q FederationPublicImportJobs
-            mysql -h127.0.0.1 -P"$port" -uroot -parcade-test-root arcade_test -Nse "SHOW TABLES LIKE 'FederationDropIngressObjects'" | grep -q FederationDropIngressObjects
-            mysql -h127.0.0.1 -P"$port" -uroot -parcade-test-root arcade_test -Nse "SHOW TABLES LIKE 'FederationDropAccounts'" | grep -q FederationDropAccounts
-            mysql -h127.0.0.1 -P"$port" -uroot -parcade-test-root arcade_test -Nse "SHOW TABLES LIKE 'FederationDropIdentities'" | grep -q FederationDropIdentities
-            mysql -h127.0.0.1 -P"$port" -uroot -parcade-test-root arcade_test -Nse "SHOW COLUMNS FROM FederationShares LIKE 'LocalFileId'" | grep -q LocalFileId
-            mysql -h127.0.0.1 -P"$port" -uroot -parcade-test-root arcade_test -Nse "SHOW COLUMNS FROM FederationShares LIKE 'ImportedContentId'" | grep -q ImportedContentId
+            mysql --skip-ssl -h127.0.0.1 -P"$port" -uroot -parcade-test-root arcade_test < /tmp/arcadecloud-federation-schema.sql
+            mysql --skip-ssl -h127.0.0.1 -P"$port" -uroot -parcade-test-root arcade_test < /tmp/arcadecloud-federation-schema.sql
+            mysql --skip-ssl -h127.0.0.1 -P"$port" -uroot -parcade-test-root arcade_test -Nse "SHOW TABLES LIKE 'FederationShareImportJobs'" | grep -q FederationShareImportJobs
+            mysql --skip-ssl -h127.0.0.1 -P"$port" -uroot -parcade-test-root arcade_test -Nse "SHOW TABLES LIKE 'FederationPublicImportJobs'" | grep -q FederationPublicImportJobs
+            mysql --skip-ssl -h127.0.0.1 -P"$port" -uroot -parcade-test-root arcade_test -Nse "SHOW TABLES LIKE 'FederationDropIngressObjects'" | grep -q FederationDropIngressObjects
+            mysql --skip-ssl -h127.0.0.1 -P"$port" -uroot -parcade-test-root arcade_test -Nse "SHOW TABLES LIKE 'FederationDropAccounts'" | grep -q FederationDropAccounts
+            mysql --skip-ssl -h127.0.0.1 -P"$port" -uroot -parcade-test-root arcade_test -Nse "SHOW TABLES LIKE 'FederationDropIdentities'" | grep -q FederationDropIdentities
+            mysql --skip-ssl -h127.0.0.1 -P"$port" -uroot -parcade-test-root arcade_test -Nse "SHOW COLUMNS FROM FederationShares LIKE 'LocalFileId'" | grep -q LocalFileId
+            mysql --skip-ssl -h127.0.0.1 -P"$port" -uroot -parcade-test-root arcade_test -Nse "SHOW COLUMNS FROM FederationShares LIKE 'ImportedContentId'" | grep -q ImportedContentId
           done
 
       - name: Validate full clean and repeatable canonical schema on MySQL 8

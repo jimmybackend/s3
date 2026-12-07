@@ -124,3 +124,9 @@ No cambiar IAM, SG, instancias, EBS, Nginx en producción ni recursos S3 sin aut
 
 ### Consolidación
 - Se integra el contenido del PR #637 en la rama #638 para validar ambas funcionalidades juntas, conservando polling de 60 s, distribución de disco y reservas. No implica merge en main. CI pendiente.
+
+### Correcciones de CI de la rama consolidada
+- Office: el mock HeadObject ahora proporciona ContentLength=3, consistente con el tamaño original del catálogo de prueba; limpia el lock exclusivo del workspace aislado. Se mantiene la prueba de IfMatch y el rechazo 412.
+- DOM simulado: getElementById devuelve null cuando no existe ventana, sin cambiar lógica de producción.
+- Federation Shares: cliente MariaDB usa --skip-ssl sólo para los contenedores aislados del runner en loopback, puertos 3306/3307. No cambia configuración de producción ni MySQL 8.
+- Nuevas validaciones pendientes; no fusionar sin revisar resultados.

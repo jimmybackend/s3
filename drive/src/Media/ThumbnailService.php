@@ -74,7 +74,7 @@ final class ThumbnailService
 
         $this->ensureDirectory(dirname($localPath));
         $lockHandle = @fopen($localPath . '.lock', 'c');
-        if ($lockHandle !== false) @flock($lockHandle, LOCK_EX);
+        if (is_resource($lockHandle) && !@flock($lockHandle, LOCK_EX)) { fclose($lockHandle); $lockHandle = false; }
 
         try {
             $cached = $this->readLocal($localPath);
@@ -94,7 +94,7 @@ final class ThumbnailService
                 ]);
                 $bytes = (string)$object['Body'];
                 if ($bytes !== '') {
-                    $this->writeLocal($localPath, $bytes);
+                    if (is_resource($lockHandle)) $this->writeLocal($localPath, $bytes);
                     return [
                         'bytes' => $bytes,
                         'content_type' => 'image/jpeg',
@@ -143,7 +143,7 @@ final class ThumbnailService
                     'arcadecloud-scale' => (string)$scalePercent,
                 ],
             ]);
-            $this->writeLocal($localPath, $previewBytes);
+            if (is_resource($lockHandle)) $this->writeLocal($localPath, $previewBytes);
 
             return [
                 'bytes' => $previewBytes,
@@ -201,9 +201,7 @@ final class ThumbnailService
 
         $this->ensureDirectory(dirname($localPath));
         $lockHandle = @fopen($localPath . '.lock', 'c');
-        if ($lockHandle !== false) {
-            @flock($lockHandle, LOCK_EX);
-        }
+        if (is_resource($lockHandle) && !@flock($lockHandle, LOCK_EX)) { fclose($lockHandle); $lockHandle = false; }
 
         try {
             // Otro proceso pudo crearla mientras esperábamos el lock.
@@ -226,7 +224,7 @@ final class ThumbnailService
                 ]);
                 $bytes = (string)$object['Body'];
                 if ($bytes !== '') {
-                    $this->writeLocal($localPath, $bytes);
+                    if (is_resource($lockHandle)) $this->writeLocal($localPath, $bytes);
                     return [
                         'bytes' => $bytes,
                         'content_type' => 'image/jpeg',
@@ -271,7 +269,7 @@ final class ThumbnailService
                 'ContentType' => 'image/jpeg',
                 'ACL' => 'private',
             ]);
-            $this->writeLocal($localPath, $thumbnailBytes);
+            if (is_resource($lockHandle)) $this->writeLocal($localPath, $thumbnailBytes);
 
             return [
                 'bytes' => $thumbnailBytes,
@@ -303,7 +301,7 @@ final class ThumbnailService
         if ($cached !== null) return ['bytes'=>$cached,'content_type'=>'image/jpeg','status'=>'LOCAL_HIT','thumb_key'=>$thumbKey];
         $this->ensureDirectory(dirname($localPath));
         $lock = @fopen($localPath . '.lock', 'c');
-        if ($lock !== false) @flock($lock, LOCK_EX);
+        if (is_resource($lock) && !@flock($lock, LOCK_EX)) { fclose($lock); $lock = false; }
         try {
             $cached = $this->readLocal($localPath);
             if ($cached !== null) return ['bytes'=>$cached,'content_type'=>'image/jpeg','status'=>'LOCAL_HIT_AFTER_LOCK','thumb_key'=>$thumbKey];
@@ -311,7 +309,7 @@ final class ThumbnailService
                 $object = $this->s3->getObject(['Bucket'=>$this->bucket,'Key'=>$thumbKey]);
                 $bytes = (string)$object['Body'];
                 if ($bytes !== '') {
-                    $this->writeLocal($localPath,$bytes);
+                    if (is_resource($lock)) $this->writeLocal($localPath,$bytes);
                     return ['bytes'=>$bytes,'content_type'=>'image/jpeg','status'=>'S3_THUMB_HIT','thumb_key'=>$thumbKey];
                 }
             } catch (AwsException $e) { if (!$this->isNotFound($e)) throw $e; }
@@ -345,7 +343,7 @@ final class ThumbnailService
             }
             $this->s3->putObject(['Bucket'=>$this->bucket,'Key'=>$thumbKey,'Body'=>$bytes,
                 'ContentType'=>'image/jpeg','ACL'=>'private']);
-            $this->writeLocal($localPath,$bytes);
+            if (is_resource($lock)) $this->writeLocal($localPath,$bytes);
             return ['bytes'=>$bytes,'content_type'=>'image/jpeg','status'=>'GENERATED_ONCE','thumb_key'=>$thumbKey];
         } finally {
             if ($lock !== false) { @flock($lock,LOCK_UN); @fclose($lock); }
@@ -523,24 +521,22 @@ final class ThumbnailService
 
     private function readLocal(string $path): ?string
     {
-        if (!is_file($path) || filesize($path) <= 0) {
-            return null;
-        }
-        $bytes = @file_get_contents($path);
-        return is_string($bytes) && $bytes !== '' ? $bytes : null;
+        if (ThumbnailCacheBudget::configuredLimit() === 0 || is_link($path)) return null;
+        $mtime = @filemtime($path);
+        $size = @filesize($path);
+        if ($mtime === false || $mtime <= time() - ThumbnailCacheBudget::MAX_AGE
+            || $size === false || $size <= 0 || $size > 16777216) return null;
+        $bytes = @file_get_contents($path, false, null, 0, 16777217);
+        return is_string($bytes) && $bytes !== '' && strlen($bytes) <= 16777216 ? $bytes : null;
     }
 
     private function writeLocal(string $path, string $bytes): void
     {
-        $this->ensureDirectory(dirname($path));
-        $tmp = $path . '.tmp-' . bin2hex(random_bytes(5));
-        if (@file_put_contents($tmp, $bytes, LOCK_EX) === false) {
-            @unlink($tmp);
-            return; // La caché local es una optimización, no debe romper la miniatura.
-        }
-        @chmod($tmp, 0660);
-        if (!@rename($tmp, $path)) {
-            @unlink($tmp);
+        // Local cache is optional; S3 already contains the derivative.
+        try {
+            (new ThumbnailCacheBudget($this->localCacheDir, ThumbnailCacheBudget::configuredLimit()))->write($path, $bytes);
+        } catch (\Throwable) {
+            // A full disk, contention or cache error must not break the preview.
         }
     }
 

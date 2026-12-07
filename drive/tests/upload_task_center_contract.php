@@ -79,6 +79,19 @@ foreach (['running','failed','cancelled'] as $state) {
 $blocked = false;
 try { $store->put(11, 'retention:completed', ['status' => 'running']); } catch (RuntimeException) { $blocked = true; }
 taskCenterUploadCheck($blocked, 'late heartbeat cannot recreate purged JSON');
+// Ordinary public multipart failures must be cancelled before deletion.
+$publicId = 'upload-public:' . str_repeat('a', 32);
+$store->put(11, $publicId, ['status' => 'failed', 'source' => 'UP.php', 'upload_mode' => 'public_multipart']);
+$rejected = false;
+try { $store->deleteForUser(11, $publicId); } catch (RuntimeException) { $rejected = true; }
+taskCenterUploadCheck($rejected && $store->findForUser(11, $publicId) !== null, 'failed multipart record survives until cancellation');
+$store->put(11, $publicId, ['status' => 'cancelled'], true);
+$store->deleteForUser(11, $publicId);
+taskCenterUploadCheck(!is_file($tmp . '/' . hash('sha256', $publicId) . '.json'), 'cancelled multipart JSON physically removed');
+taskCenterUploadCheck(UploadTaskStore::isPossiblyAbandoned(['status' => 'running', 'updated_at' => gmdate('c', time() - 1000)]), 'inactivity warning for old active task');
+taskCenterUploadCheck(!UploadTaskStore::isPossiblyAbandoned(['status' => 'running', 'updated_at' => gmdate('c')]), 'fresh task is not flagged');
+taskCenterUploadCheck(!UploadTaskStore::isPossiblyAbandoned(['status' => 'completed', 'updated_at' => $old]), 'completed task is not flagged');
+taskCenterUploadCheck(!UploadTaskStore::isOrdinaryPublicUpload(['id' => 'upload-public:' . str_repeat('a', 16) . ':' . str_repeat('b', 32), 'source' => 'UP.php', 'upload_mode' => 'public_multipart']), 'expediente scope excluded');
 foreach (glob($tmp . '/*') ?: [] as $file) @unlink($file);
 @rmdir($tmp);
 

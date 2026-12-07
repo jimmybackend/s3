@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace ArcadeCloud\Drive\System;
 
-/** Node-local, best-effort presence; never records raw session IDs or personal data. */
+/** Node-local, best-effort presence; never records raw session IDs, email addresses or IPs. */
 final class NodePresenceStore
 {
     public function __construct(private ?string $directory = null) {}
@@ -12,7 +12,8 @@ final class NodePresenceStore
     {
         $dir = $this->directory ?? sys_get_temp_dir() . '/arcadecloud-node-presence';
         if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) throw new \RuntimeException('Presence unavailable');
-        if (is_link($dir) || !is_writable($dir)) throw new \RuntimeException('Presence unavailable');
+        if (is_link($dir) || !is_writable($dir) || (fileperms($dir) & 0077) !== 0
+            || (function_exists('posix_geteuid') && fileowner($dir) !== posix_geteuid())) throw new \RuntimeException('Presence unavailable');
         return $dir;
     }
 

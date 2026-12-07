@@ -278,6 +278,7 @@ class ArcadeCloudOsNodeMonitor {
       this.healthCard(node),
       this.identityCard(node),
       this.resourceCard(node.resources || {}),
+      this.storageBreakdownCard(node.storage_breakdown || {}),
       this.servicesCard(node.services || []),
       this.processesCard(node.processes || []),
       this.phpNginxCard(node.php || {}, node.nginx || {}),
@@ -291,6 +292,19 @@ class ArcadeCloudOsNodeMonitor {
     );
     if (node.autoshutdown?.available) root.append(this.autoShutdownCard(node.autoshutdown));
     root.append(this.databaseBackupCard());
+  }
+
+  storageBreakdownCard(data) {
+    const format = (value) => value == null ? 'No disponible' : Number(value) === 0 ? '0 B' : this.bytes(value);
+    const rows = (Array.isArray(data.categories) ? data.categories : []).map((item) => [
+      item.label, item.state === 'partial' ? '≥ ' + format(item.measured_bytes) + ' (parcial)' : format(item.bytes)
+    ]);
+    rows.push(['No clasificado / diferencias', format(data.unclassified_bytes)], ['Espacio libre', format(data.free_bytes)], ['Capacidad total', format(data.total_bytes)]);
+    const card = this.card('Distribución del almacenamiento local', rows);
+    card.classList.add('os-node-card-wide');
+    card.append(this.el('p', '', String(data.message || 'Medición no disponible.')));
+    if (data.sample_at) card.append(this.el('p', '', 'Muestra: ' + new Date(data.sample_at).toLocaleString('es-MX') + ' · caché ' + String(data.ttl_seconds) + ' s'));
+    return card;
   }
 
   updateText(selector, value) { const el = this.document.querySelector(selector); if (el && el.textContent !== String(value)) el.textContent = String(value); }

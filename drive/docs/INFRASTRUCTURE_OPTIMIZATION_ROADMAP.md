@@ -13,7 +13,7 @@ Alcance: Drive (EC2 pequeño), procesamiento/Office (EC2 grande), S3 y convivenc
 | Fase | Trabajo | Estado | Evidencia y siguiente aceptación |
 | --- | --- | --- | --- |
 | 1 | Auditoría del almacenamiento local | En análisis | Hallazgos iniciales abajo; falta barrido exhaustivo de escrituras, retención y rutas activas |
-| 2 | Distribución del almacenamiento local en Mi nodo | Pendiente | Diseño y métricas reales con exclusión de solapamientos y caché; vista exclusiva superusuario |
+| 2 | Distribución del almacenamiento local en Mi nodo | Implementado (parcial, CI pendiente) | Diseño y métricas reales con exclusión de solapamientos y caché; vista exclusiva superusuario |
 | 3 | Protección contra saturación | Pendiente | Límites + reservas con pruebas de concurrencia |
 | 4 | Generación ZIP sin disco pequeño | Pendiente | Sustituir camino local por streaming/Lambda/nodo grande con control de accesos y cancelación |
 | 5 | FederationCloud | Pendiente | Integridad SHA-256, multipart/streaming, limpieza y compatibilidad |
@@ -90,3 +90,8 @@ No cambiar IAM, SG, instancias, EBS, Nginx en producción ni recursos S3 sin aut
 - CI del commit 7441da9eb037: Security hardening (OTPHP), OOP y Activity/cost aprobados; Web OS browser aprobado, contrato falló por expectativa antigua de Configuración en lanzador. Código actual abre Configuración desde menú contextual del escritorio mediante data-shell-action=settings y launchTarget(settingsWindow). Se actualiza esa expectativa sin modificar la interfaz. Nuevas pruebas pendientes. Fase 1 parcial; monitor y alertas adicionales aún no implementados.
 
 - CI del commit 0d5b96ef2611: Security, OOP, Activity y navegador aprobados; contrato Web OS principal aprobado. El contrato web_os_pending_fixes_smoke.php exige intervalo obsoleto de 30 s; so-node.js usa 15 s con ventana abierta. Se ajusta solo la expectativa; nuevo monitor deberá usar caché independiente del polling. Nuevas validaciones pendientes.
+
+### Fase 2 — primera implementación
+- PR #636 fusionado en main 65712a8f5612 con cuatro workflows aprobados.
+- Servicio NodeStorageBreakdownService: solo superusuario, APCu TTL 300 s y bloqueo, 20.000 entradas/0,8 s/profundidad 32, bloques asignados, mismo dispositivo, sin seguir symlinks, deduplicación hardlinks, exclusión de raíces anidadas. Sin APCu no se explora. Raíces obtenidas del código y convenciones Linux; rutas reales de DB/logs/apps deben verificarse por nodo. Datos no medidos nulos, parciales como límite inferior, resto sin clasificar (no equivale a otros archivos exactos). No se escanea / ni se usa sudo.
+- Vista en Mi nodo y prueba de filesystem aislado integrada al workflow Web OS. CI y producción pendientes; Fase 1 sigue parcial y protección de admisión aún pendiente. No se modificó AWS.

@@ -173,8 +173,8 @@ webOsContract(str_contains($paths['shell'], 'id="modalPollyTTS"'), 'Polly conser
 webOsContract(str_contains($paths['shell'], 'js/background-tasks.js'), 'OS carga Centro unificado de Tareas');
 webOsContract(str_contains($paths['shell'], 'js/media-processing.js'), 'OS reutiliza procesamiento multimedia validado');
 webOsContract(str_contains($paths['shell'], 'js/aws-comprehend.js'), 'OS reutiliza módulo Comprehend');
-webOsContract(str_contains($paths['shell'], 'Disco usado'), 'Mi nodo muestra espacio de disco usado');
-webOsContract(str_contains($paths['shell'], 'Disco total'), 'Mi nodo muestra tamaño total de disco');
+webOsContract(str_contains($paths['shell'], 'Disco del SO usado'), 'Mi nodo muestra espacio de disco usado');
+webOsContract(str_contains($paths['shell'], 'Disco del SO total'), 'Mi nodo muestra tamaño total de disco');
 webOsContract(str_contains($paths['node_js'], "card.classList.add('os-node-card-wide')"), 'Identidad local ocupa el mismo ancho y separación visual que los paneles principales');
 
 webOsContract(str_contains($paths['js'], 'createViewerWindow('), 'archivos se abren en ventanas del Web OS');

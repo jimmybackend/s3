@@ -166,3 +166,6 @@ No cambiar IAM, SG, instancias, EBS, Nginx en producción ni recursos S3 sin aut
 
 ### Fase 9 — recolector autónomo opcional
 - #649 fusionado 466e2cae6401 (7/7 CI). CLI no-root, sin bootstrap web ni SDK, reutiliza diagnóstico local y deshabilita CloudWatch explícitamente; IMDSv2 local identifica EC2. MariaDB queda desconocida en muestras timer por no abrir conexión (web conserva medición). Plantillas systemd oneshot/calendario 5min, timeout20s, PHP64MiB, prioridad baja, activación manual. Directorio persistente privado /var/lib/arcadecloud-node-history si provisionado; historial anterior no migrado. Verificar UID, entorno, namespace y volumen antes de activar. No se ejecutó en EC2. Véase NODE_PRESSURE_COLLECTOR.md. CI pendiente.
+
+### Fase 10 — inventario multidominio inicial
+- #650 fusionado 01990f1e2a11 (7/7 CI); timer no instalado. NodeDomainInventory lee únicamente configuración fija del pool Drive, sin ejecutar comandos ni aceptar rutas del navegador; muestra modo y máximo configurado, no capacidad efectiva. Chat/Campus desconocidos; no hay comprobación de routing. Exclusivo superadmin, sin nuevas consultas AWS/DB. Documento MULTIDOMAIN_ISOLATION.md con evidencia del instalador, inventario previo, diseño y rollback. Sin cambios en otros repositorios ni EC2. CI pendiente; falta inventario efectivo y aprobación de cambios de configuración.

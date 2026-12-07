@@ -106,3 +106,10 @@ try {
     $h=\ArcadeCloud\Drive\System\NodePressureHistory::record($dir,$id,$p,$now+605101,'timer');
     check($h['timer_samples']===1,'Timer origin recorded');
 } finally { foreach(glob($dir.'/*') ?: [] as $p) unlink($p); rmdir($dir); }
+
+require_once __DIR__ . '/../src/System/NodeDomainInventory.php';
+$pool=\ArcadeCloud\Drive\System\NodeDomainInventory::parsePool("[drive]\npm = ondemand\npm.max_children = 12\npm.max_requests = 500\n");
+check($pool!==null && $pool['max_children']===12 && $pool['configured_only'],'Configured pool not live capacity');
+check(\ArcadeCloud\Drive\System\NodeDomainInventory::parsePool("[drive]\npm=ondemand\npm.max_children=12\npm.max_children=20\n")===null,'Ambiguous pool rejected');
+check(\ArcadeCloud\Drive\System\NodeDomainInventory::parsePool("[drive]\npm=ondemand\npm.max_children=12\ninclude=/other.conf\n")===null,'Includes not inferred');
+check(!str_contains($public,"'domain_inventory'"),'Domain inventory stays private');

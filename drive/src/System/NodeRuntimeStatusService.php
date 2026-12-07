@@ -86,6 +86,7 @@ final class NodeRuntimeStatusService
             'operation_counts' => $superadmin ? NodeOperationCounts::snapshot($this->app->db(), (string)($capability['instance_id'] ?? '')) : null,
             'operational_pressure' => $pressure,
             'pressure_history' => $history,
+            'domain_inventory' => $superadmin ? NodeDomainInventory::snapshot() : null,
             'federation' => $this->federation(),
             'activity' => $activity,
             'autoshutdown' => $autoshutdown,

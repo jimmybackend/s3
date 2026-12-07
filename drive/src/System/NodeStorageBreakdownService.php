@@ -37,6 +37,8 @@ final class NodeStorageBreakdownService
                 '/var/log' => 'system_logs', '/var/log/nginx' => 'nginx_logs',
                 '/var/log/php-fpm' => 'php_logs', '/var/log/php-fpm-drive' => 'php_logs',
                 $temp => 'temp',
+                ZipWorkDirectory::storageRoot($temp) => 'zip',
+                ZipWorkDirectory::storageRoot($temp, 'federation') => 'federation',
                 $temp . '/arcadecloud-drive-thumbnails' => 'thumbnails',
                 $temp . '/arcadecloud-book-layout-v1' => 'ai',
                 $temp . '/arcadecloud-sync-jobs' => 'tasks',

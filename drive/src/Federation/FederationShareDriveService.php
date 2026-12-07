@@ -173,7 +173,7 @@ final class FederationShareDriveService
             error_log('[FederationCloud Share import] ' . $e->getMessage());
             throw new FederationException('No se pudo agregar el Share a Mi Drive.', 500);
         } finally {
-            @unlink($tmp);
+            ($download['workspace'] ?? null)?->cleanup();
             $download['lease']->release();
         }
     }

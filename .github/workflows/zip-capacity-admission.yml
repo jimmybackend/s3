@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'drive/src/System/LocalDiskAdmission.php'
+      - 'drive/src/System/ZipWorkDirectory.php'
+      - 'drive/tests/zip_work_directory_test.php'
+      - 'drive/src/System/NodeStorageBreakdownService.php'
       - 'drive/src/Admin/ServerMaintenanceService.php'
       - 'drive/src/System/NodeRuntimeStatusService.php'
       - 'drive/js/so-node.js'
@@ -50,3 +53,6 @@ jobs:
           php -l drive/src/System/NodeRuntimeStatusService.php
           node --check drive/js/so-node.js
           php drive/tests/local_disk_admission_test.php
+          php -l drive/src/System/ZipWorkDirectory.php
+          php -l drive/src/System/NodeStorageBreakdownService.php
+          php drive/tests/zip_work_directory_test.php

@@ -6,6 +6,7 @@ namespace ArcadeCloud\Drive\Application;
 use ArcadeCloud\Drive\Aws\FileRecordLocator;
 use Aws\S3\S3Client;
 use ArcadeCloud\Drive\System\LocalDiskAdmission;
+use ArcadeCloud\Drive\System\ZipWorkDirectory;
 use RuntimeException;
 use ZipArchive;
 
@@ -40,10 +41,13 @@ final class ZipDownloadService
         if (!$files) throw new RuntimeException('No hay archivos disponibles.', 400);
         $directory = sys_get_temp_dir();
         $lease = LocalDiskAdmission::acquire($directory, LocalDiskAdmission::requiredBytes($sourceBytes, count($files)));
-        $zipPath = $directory . DIRECTORY_SEPARATOR . 'drive_zip_' . bin2hex(random_bytes(16)) . '.zip';
-        $zip = new ZipArchive();
+        $workspace = null; $zip = null;
         $temps = []; $seen = []; $opened = false;
         try {
+            $workspace = ZipWorkDirectory::create($directory);
+            $directory = $workspace->path;
+            $zipPath = $directory . DIRECTORY_SEPARATOR . 'drive_zip_' . bin2hex(random_bytes(16)) . '.zip';
+            $zip = new ZipArchive();
             if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::EXCL) !== true) {
                 throw new RuntimeException('No se pudo crear el ZIP.');
             }
@@ -58,11 +62,10 @@ final class ZipDownloadService
             }
             $closed = $zip->close(); $opened = false;
             if (!$closed) throw new RuntimeException('No se pudo finalizar el ZIP.');
-            return new TemporaryZip($zipPath, 'archivos_'.date('Ymd_His').'.zip', $temps, $lease);
+            return new TemporaryZip($zipPath, 'archivos_'.date('Ymd_His').'.zip', $temps, $lease, $workspace);
         } catch (\Throwable $error) {
             if ($opened) { try { $zip->close(); } catch (\Throwable) {} }
-            foreach ($temps as $tmp) @unlink($tmp);
-            @unlink($zipPath);
+            $workspace?->cleanup();
             $lease->release();
             throw $error;
         }

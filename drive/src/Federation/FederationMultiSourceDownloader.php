@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace ArcadeCloud\Drive\Federation;
 
+use ArcadeCloud\Drive\System\ZipWorkDirectory;
+
 final class FederationMultiSourceDownloader
 {
     public const MAX_SOURCES = 4;
@@ -46,9 +48,10 @@ final class FederationMultiSourceDownloader
 
         $sourceCount = min(count($urls), $expectedSize);
         $segments = $this->segments($expectedSize, $sourceCount);
-        $parts = $this->downloadConcurrent($urls, $segments);
+        $workspace = ZipWorkDirectory::create(sys_get_temp_dir(), 'federation');
+        $parts = $this->downloadConcurrent($urls, $segments, $workspace);
 
-        $tmp = tempnam(sys_get_temp_dir(), 'arcadecloud-multisource-');
+        $tmp = $workspace->federationFile('multisource');
         if (!is_string($tmp) || $tmp === '') {
             foreach ($parts as $part) @unlink((string)$part['path']);
             throw new FederationException('No se pudo crear archivo temporal multisource.', 500);
@@ -110,6 +113,7 @@ final class FederationMultiSourceDownloader
             'sources_used' => count($nodesUsed),
             'source_urls' => array_keys($nodesUsed),
             'parallel' => count($nodesUsed) > 1,
+            'workspace' => $workspace,
         ];
     }
 
@@ -133,7 +137,7 @@ final class FederationMultiSourceDownloader
      * @param array<int,array{start:int,end:int}> $segments
      * @return array<int,array{path:string,bytes:int,url:string}>
      */
-    private function downloadConcurrent(array $urls, array $segments): array
+    private function downloadConcurrent(array $urls, array $segments, ZipWorkDirectory $workspace): array
     {
         $multi = curl_multi_init();
         if ($multi === false) throw new FederationException('No se pudo iniciar transporte multisource.', 500);
@@ -146,7 +150,8 @@ final class FederationMultiSourceDownloader
                     $multi,
                     $url,
                     (int)$segment['start'],
-                    (int)$segment['end']
+                    (int)$segment['end'],
+                    $workspace
                 );
             }
 
@@ -196,7 +201,8 @@ final class FederationMultiSourceDownloader
                     $urls,
                     ($index + 1) % count($urls),
                     (int)$segment['start'],
-                    (int)$segment['end']
+                    (int)$segment['end'],
+                    $workspace
                 );
             }
             return $parts;
@@ -217,11 +223,11 @@ final class FederationMultiSourceDownloader
     }
 
     /** @return object */
-    private function createRangeHandle($multi, string $url, int $start, int $end): object
+    private function createRangeHandle($multi, string $url, int $start, int $end, ZipWorkDirectory $workspace): object
     {
         [$host, $ip] = $this->single->safeS3Target($url);
         $expected = $end - $start + 1;
-        $tmp = tempnam(sys_get_temp_dir(), 'arcadecloud-range-');
+        $tmp = $workspace->federationFile('range');
         if (!is_string($tmp) || $tmp === '') throw new FederationException('No se pudo crear segmento temporal.', 500);
         $fh = fopen($tmp, 'wb');
         if (!is_resource($fh)) {
@@ -276,7 +282,7 @@ final class FederationMultiSourceDownloader
         return $state;
     }
 
-    private function downloadRangeWithFallback(array $urls, int $preferred, int $start, int $end): array
+    private function downloadRangeWithFallback(array $urls, int $preferred, int $start, int $end, ZipWorkDirectory $workspace): array
     {
         $ordered = [];
         $count = count($urls);
@@ -286,7 +292,7 @@ final class FederationMultiSourceDownloader
 
         foreach ($ordered as $url) {
             try {
-                return $this->downloadRange($url, $start, $end);
+                return $this->downloadRange($url, $start, $end, $workspace);
             } catch (FederationException) {
                 // prueba la siguiente copia
             }
@@ -297,12 +303,12 @@ final class FederationMultiSourceDownloader
         );
     }
 
-    private function downloadRange(string $url, int $start, int $end): array
+    private function downloadRange(string $url, int $start, int $end, ZipWorkDirectory $workspace): array
     {
         if (!extension_loaded('curl')) throw new FederationException('cURL es necesario para transporte multisource.', 503);
         [$host, $ip] = $this->single->safeS3Target($url);
         $expected = $end - $start + 1;
-        $tmp = tempnam(sys_get_temp_dir(), 'arcadecloud-range-');
+        $tmp = $workspace->federationFile('range');
         if (!is_string($tmp) || $tmp === '') throw new FederationException('No se pudo crear segmento temporal.', 500);
         $fh = fopen($tmp, 'wb');
         if (!is_resource($fh)) {

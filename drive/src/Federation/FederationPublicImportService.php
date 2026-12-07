@@ -90,7 +90,7 @@ final class FederationPublicImportService
             sys_get_temp_dir(),
             \ArcadeCloud\Drive\System\LocalDiskAdmission::federationBytes((int)$resource['SizeBytes'])
         );
-        $tmp = '';
+        $tmp = ''; $download = null;
         $createdFileId = 0;
         try {
         $download = (new FederationMultiSourceDownloader())->download(
@@ -133,7 +133,7 @@ final class FederationPublicImportService
             if ($e instanceof FederationException) throw $e;
             throw new FederationException('No se pudo agregar el recurso público a Mi Drive.', 500);
         } finally {
-            if ($tmp !== '') @unlink($tmp);
+            ($download['workspace'] ?? null)?->cleanup();
             $lease->release();
         }
     }

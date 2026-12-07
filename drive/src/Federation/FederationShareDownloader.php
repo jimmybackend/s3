@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace ArcadeCloud\Drive\Federation;
 
+use ArcadeCloud\Drive\System\ZipWorkDirectory;
+
 final class FederationShareDownloader
 {
     private const MAX_BYTES = 5368709120; // 5 GiB
@@ -18,7 +20,8 @@ final class FederationShareDownloader
         $location = $this->resolveSingleRedirect($directUrl);
         $this->assertS3Url($location);
 
-        $tmp = tempnam(sys_get_temp_dir(), 'arcadecloud-share-');
+        $workspace = ZipWorkDirectory::create(sys_get_temp_dir(), 'federation');
+        $tmp = $workspace->federationFile('share');
         if (!is_string($tmp) || $tmp === '') throw new FederationException('No se pudo crear archivo temporal para la copia.', 500);
         $fp = fopen($tmp, 'wb');
         if (!is_resource($fp)) {
@@ -105,6 +108,7 @@ final class FederationShareDownloader
         return [
             'path' => $tmp,
             'lease' => $lease,
+            'workspace' => $workspace,
             'size_bytes' => $written,
             'sha256' => hash_file('sha256', $tmp) ?: null,
             'content_type' => $contentType !== '' ? preg_replace('/;.*$/', '', $contentType) : 'application/octet-stream',

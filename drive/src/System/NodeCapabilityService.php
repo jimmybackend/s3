@@ -25,6 +25,8 @@ final class NodeCapabilityService
             'private_ip' => (string)($imds['private_ip'] ?? ''),
             'public_ip' => (string)($imds['public_ip'] ?? ''),
             'vcpu' => $this->cpuCount(),
+            'memory_measurement_available' => isset($memory['MemTotal'], $memory['MemAvailable']) && $memory['MemTotal'] > 0 && $memory['MemAvailable'] <= $memory['MemTotal'],
+            'disk_measurement_available' => $diskTotal !== false && $diskFree !== false && $diskTotal > 0 && $diskFree >= 0 && $diskFree <= $diskTotal,
             'memory_total_bytes' => (int)($memory['MemTotal'] ?? 0),
             'memory_available_bytes' => (int)($memory['MemAvailable'] ?? 0),
             'swap_total_bytes' => (int)($memory['SwapTotal'] ?? 0),

@@ -6,6 +6,8 @@ require_once __DIR__ . '/../src/System/NodeConcurrencyService.php';
 
 use ArcadeCloud\Drive\System\NodePresenceStore;
 use ArcadeCloud\Drive\System\NodeConcurrencyService;
+require_once __DIR__ . '/../src/System/NodeOperationalPressure.php';
+use ArcadeCloud\Drive\System\NodeOperationalPressure;
 
 function check(bool $condition, string $message): void {
     if (!$condition) throw new RuntimeException($message);
@@ -43,3 +45,21 @@ $controller = file_get_contents(__DIR__ . '/../src/Http/Controller/NodeStatusCon
 $public = substr($controller, strpos($controller, 'private function publicSnapshot'));
 check(!str_contains($public, "'concurrency'") && !str_contains($public, "'users'"), 'Private metrics must not be exposed by public snapshot');
 echo "OK: presence windows, session isolation, status parsers and public allowlist.\n";
+
+$cap = ['memory_measurement_available'=>true,'disk_measurement_available'=>true,'memory_total_bytes'=>100,'memory_available_bytes'=>50,'disk_total_bytes'=>100,'disk_free_bytes'=>50];
+$db = ['advanced_available'=>true,'threads_connected'=>2,'max_connections'=>10];
+$con = ['fpm'=>['active_processes'=>2,'listen_queue'=>0],'fpm_configured_children'=>10];
+$ad = ['available'=>true,'admissible_bytes'=>123,'active'=>3];
+$p = NodeOperationalPressure::summarize($cap,$db,$con,$ad,['active'=>2]);
+check($p['state']==='normal' && $p['validated_users']===null && $p['active_categories']===2.0 && $p['active_reservations']===3.0,'Independent indicators');
+$p = NodeOperationalPressure::summarize([],[],[],null,[]);
+check($p['state']==='unknown' && $p['partial'] && $p['metrics']['memory']['percent']===null,'Unknown is not zero');
+$p = NodeOperationalPressure::summarize(array_replace($cap,['memory_available_bytes'=>5]),[],[],null,[]);
+check($p['state']==='critical' && $p['partial'] && $p['heavy_work_advice']==='check_fastdrive','Critical survives incomplete coverage');
+$con['fpm']['listen_queue']=1;
+$p = NodeOperationalPressure::summarize($cap,$db,$con,$ad,[]);
+check($p['state']==='warning','FPM queue warns independently of configured maximum');
+$p = NodeOperationalPressure::summarize($cap,$db,$con,['available'=>true,'admissible_bytes'=>0],[]);
+check($p['state']==='critical','No admissible budget is critical');
+check(!str_contains($public, "'operational_pressure'"),'Pressure stays private');
+echo "OK: operational pressure classification.\n";

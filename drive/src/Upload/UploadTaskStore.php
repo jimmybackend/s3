@@ -29,6 +29,64 @@ final class UploadTaskStore
 
     public function put(int $userId, string $id, array $changes, bool $existingOnly = false): array
     {
+        $id = $this->normalizeId($id);
+        return $this->withTaskLease($id, function () use ($userId, $id, $changes, $existingOnly): array {
+            if (is_file($this->path($id) . '.removed')) {
+                throw new RuntimeException('La tarea fue eliminada; inicia una nueva subida.');
+            }
+            return $this->writeTask($userId, $id, $changes, $existingOnly);
+        });
+    }
+
+    private function withTaskLease(string $id, callable $callback): mixed
+    {
+        // Fixed number of locks; never unlink a lock while another request can use it.
+        $lock = @fopen($this->directory . '/lease-' . substr(hash('sha256', $id), 0, 2) . '.lock', 'c+');
+        if (!$lock) throw new RuntimeException('No se pudo abrir el bloqueo de tareas.');
+        try {
+            if (!flock($lock, LOCK_EX)) throw new RuntimeException('No se pudo bloquear la tarea.');
+            return $callback();
+        } finally {
+            fclose($lock);
+        }
+    }
+
+    public static function isBlockedPreparation(array $job): bool
+    {
+        $updated = strtotime((string)($job['updated_at'] ?? ''));
+        return ($job['upload_mode'] ?? '') === 'local_put'
+            && in_array($job['status'] ?? '', ['queued', 'pending', 'running'], true)
+            && array_key_exists('progress', $job) && $job['progress'] !== null
+            && (int)$job['progress'] <= 1
+            && (int)($job['bytes_uploaded'] ?? 0) === 0
+            && trim((string)($job['object_key'] ?? '')) === ''
+            && $updated !== false && $updated <= time() - 900;
+    }
+
+    public function removeBlockedPreparation(int $userId, string $id): void
+    {
+        $id = $this->normalizeId($id);
+        $this->withTaskLease($id, function () use ($userId, $id): void {
+            $job = $this->findForUser($userId, $id);
+            if (!$job || !self::isBlockedPreparation($job)) {
+                throw new RuntimeException('La tarea no pertenece al usuario o no es una preparación bloqueada segura.');
+            }
+            $path = $this->path($id);
+            // A minimal persistent marker prevents delayed browser signals recreating the JSON.
+            $marker = $path . '.removed';
+            if (file_put_contents($marker, '', LOCK_EX) === false) {
+                throw new RuntimeException('No se pudo proteger la eliminación.');
+            }
+            @chmod($marker, 0600);
+            if (!@unlink($path)) {
+                @unlink($marker);
+                throw new RuntimeException('No se pudo eliminar el registro de subida.');
+            }
+        });
+    }
+
+    private function writeTask(int $userId, string $id, array $changes, bool $existingOnly): array
+    {
         if ($userId <= 0) throw new RuntimeException('Usuario de tarea de subida inválido.');
         $id = $this->normalizeId($id);
         $path = $this->path($id);

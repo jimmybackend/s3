@@ -6,6 +6,9 @@ on:
       - 'drive/src/Application/ZipDownloadService.php'
       - 'drive/src/Application/TemporaryZip.php'
       - 'drive/src/Http/Controller/FileAccessController.php'
+      - 'drive/src/Http/ZipCapacityNotice.php'
+      - 'drive/src/Http/BinaryResponse.php'
+      - 'drive/js/descarga-multiple.js'
       - 'drive/tests/local_disk_admission_test.php'
       - '.github/workflows/zip-capacity-admission.yml'
 permissions:
@@ -21,4 +24,7 @@ jobs:
           php -l drive/src/Application/ZipDownloadService.php
           php -l drive/src/Application/TemporaryZip.php
           php -l drive/src/Http/Controller/FileAccessController.php
+          php -l drive/src/Http/ZipCapacityNotice.php
+          php -l drive/src/Http/BinaryResponse.php
+          node --check drive/js/descarga-multiple.js
           php drive/tests/local_disk_admission_test.php

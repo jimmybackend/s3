@@ -20,6 +20,9 @@ try {
     symlink('/etc/passwd', $root . '/.arcadecloud-zip-admission.lock');
     try { LocalDiskAdmission::acquire($root, 1); throw new LogicException('Symlink accepted'); }
     catch (RuntimeException $e) { if ($e->getCode() !== 507) throw $e; }
+    require_once __DIR__ . '/../src/Http/ZipCapacityNotice.php';
+    $html = \ArcadeCloud\Drive\Http\ZipCapacityNotice::html();
+    if (!str_contains($html, 'href="https://fastdrive.esforzados.com/"') || str_contains($html, '<script')) throw new RuntimeException('Unsafe capacity notice');
     echo "ZIP admission OK\n";
 } finally {
     @unlink($root . '/.arcadecloud-zip-admission.lock'); rmdir($root);

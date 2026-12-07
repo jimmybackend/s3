@@ -64,6 +64,11 @@ class DescargaMultipleModule {
             body
           });
 
+          if (res.status === 507) {
+            const go = window.confirm('Capacidad insuficiente del nodo para generar el ZIP. ¿Abrir FastDrive para comprobar su disponibilidad? No se transferirá automáticamente la selección.');
+            if (go) window.location.assign('https://fastdrive.esforzados.com/');
+            return;
+          }
           if (!res.ok) throw new Error('HTTP ' + res.status);
 
           const blob = await res.blob();

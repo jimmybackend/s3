@@ -107,6 +107,9 @@ final class FileAccessController
             $this->response->zip($zip);
         } catch (\Throwable $e) {
             if ($userId > 0) $this->activity()->failure($userId, 'zip', 'S3', $started);
+            if ($this->status($e) === 507) {
+                $this->response->zipCapacityNotice($this->request->serverString('HTTP_X_REQUESTED_WITH') === 'XMLHttpRequest');
+            }
             $this->response->text($this->status($e), 'Error: '.$e->getMessage());
         }
     }

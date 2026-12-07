@@ -7,6 +7,7 @@ use ArcadeCloud\Drive\Application\BackgroundWorkerLauncher;
 use ArcadeCloud\Drive\Core\DriveApplication;
 use RuntimeException;
 use ArcadeCloud\Drive\System\LocalDiskAdmission;
+use ArcadeCloud\Drive\System\ZipWorkDirectory;
 
 final class ServerMaintenanceService
 {
@@ -116,6 +117,16 @@ final class ServerMaintenanceService
                     : 'Liberando cachés de memoria del servidor.',
             ]);
             $output = $this->helper->runServerConsole($isDisk ? 'disk-clean' : 'memory-clear');
+            if ($isDisk) {
+                // The root helper must first confirm its safe version and finish.
+                // The application worker still holds the maintenance lease.
+                $zipCleanup = ZipWorkDirectory::reap(sys_get_temp_dir());
+                $output .= "\n\nZIP coordinado (tamaño lógico, no espacio físico): "
+                    . ($zipCleanup['available']
+                        ? $zipCleanup['removed_files'] . ' archivos, ' . $zipCleanup['logical_bytes'] . ' bytes.'
+                            . ($zipCleanup['partial'] ? ' Exploración parcial.' : '')
+                        : 'No disponible; se conservaron los temporales.');
+            }
             return $this->store->update($jobId, [
                 'status' => 'completed',
                 'message' => $isDisk

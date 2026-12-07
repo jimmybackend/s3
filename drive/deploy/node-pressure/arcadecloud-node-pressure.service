@@ -1,0 +1,18 @@
+[Unit]
+Description=ArcadeCloud local pressure observation
+[Service]
+Type=oneshot
+User=ARCADECLOUD_RUN_USER
+WorkingDirectory=/var/www/arcadecloud-drive
+EnvironmentFile=-/etc/arcadecloud-drive/drive.env
+ExecStart=/usr/bin/php -d memory_limit=64M /var/www/arcadecloud-drive/drive/bin/node_pressure_collect.php
+TimeoutStartSec=20s
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/arcadecloud-node-history
+PrivateTmp=false

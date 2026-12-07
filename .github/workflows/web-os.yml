@@ -323,6 +323,7 @@ jobs:
           php -l drive/src/System/NodeOperationCounts.php
           php -l drive/bin/node_pressure_collect.php
           php -l drive/src/System/NodePressureHistory.php
+          php -l drive/src/System/NodeDomainInventory.php
           php -l drive/src/System/NodeOperationalPressure.php
           php -l drive/src/System/NodeRuntimeStatusService.php
           php drive/tests/node_concurrency_contract.php

@@ -294,6 +294,7 @@ class ArcadeCloudOsNodeMonitor {
       this.concurrencyCard(node),
       this.operationalPressureCard(node.operational_pressure || {}),
       this.pressureHistoryCard(node.pressure_history || {}),
+      this.domainInventoryCard(node.domain_inventory || {}),
       this.operationCountsCard(node.operation_counts || {}),
       this.federationCard(node.federation || {}),
       this.activityCard(node.activity || {}),
@@ -523,6 +524,18 @@ class ArcadeCloudOsNodeMonitor {
       link.href = 'https://fastdrive.esforzados.com/';
       card.append(link);
     }
+    return card;
+  }
+
+  domainInventoryCard(d) {
+    const rows = [['Alcance','Configuración local, no rutas activas verificadas']];
+    for (const [key,name] of Object.entries({drive:'Drive',chat:'Chat',campus:'Campus Vida Plena'})) {
+      const p = d[key];
+      rows.push([name,p ? p.mode + ' · máximo configurado ' + p.max_children + ' procesos' : 'Pool no verificado']);
+    }
+    const card = this.card('Infraestructura multidominio',rows);
+    card.classList.add('os-node-card-wide');
+    card.append(this.el('p','os-node-placeholder','El máximo configurado no es capacidad validada ni confirma que el pool esté cargado. Nginx y MariaDB pueden ser compartidos. No sumar límites sin medir RAM y verificar rutas y pools reales.'));
     return card;
   }
 

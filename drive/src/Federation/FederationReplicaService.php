@@ -256,7 +256,7 @@ final class FederationReplicaService
                         sys_get_temp_dir(),
                         \ArcadeCloud\Drive\System\LocalDiskAdmission::federationBytes((int)$offer['size_bytes'])
                     );
-                    $tmp = '';
+                    $tmp = ''; $download = null;
                     try {
                     $download = (new FederationMultiSourceDownloader())->download(
                         $sourceUrls,
@@ -291,7 +291,7 @@ final class FederationReplicaService
                         $this->replicas->markStored($offerId, $s3Key);
                         $stored++;
                     } finally {
-                        if ($tmp !== '') @unlink($tmp);
+                        ($download['workspace'] ?? null)?->cleanup();
                         $lease->release();
                     }
                 }

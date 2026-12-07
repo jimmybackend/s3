@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace ArcadeCloud\Drive\Federation;
 
+use ArcadeCloud\Drive\System\ZipWorkDirectory;
+
 final class FederationReplicaDownloader
 {
     public const MAX_BYTES = 5368709120; // 5 GiB, límite de PutObject simple.
@@ -19,7 +21,8 @@ final class FederationReplicaDownloader
         }
 
         [$host, $ip] = $this->safeS3Target($url);
-        $tmp = tempnam(sys_get_temp_dir(), 'arcadecloud-replica-');
+        $workspace = ZipWorkDirectory::create(sys_get_temp_dir(), 'federation');
+        $tmp = $workspace->federationFile('replica');
         if (!is_string($tmp) || $tmp === '') throw new FederationException('No se pudo crear archivo temporal de réplica.', 500);
         $fh = fopen($tmp, 'wb');
         if (!is_resource($fh)) {
@@ -80,7 +83,7 @@ final class FederationReplicaDownloader
             @unlink($tmp);
             throw new FederationException('El SHA-256 de la réplica no coincide con Content ID.', 409);
         }
-        return ['path' => $tmp, 'bytes' => $bytes, 'content_id' => $actual];
+        return ['path' => $tmp, 'bytes' => $bytes, 'content_id' => $actual, 'workspace' => $workspace];
     }
 
     public function probe(string $url, int $expectedSize): void

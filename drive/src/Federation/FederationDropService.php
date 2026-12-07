@@ -495,7 +495,7 @@ final class FederationDropService
 
         foreach ($this->repository->paidPublicSourceCandidates($limit) as $row) {
             $processed++;
-            $tmp = '';
+            $tmp = ''; $download = null; $lease = null;
             try {
                 $resourceId = (string)($row['SourceResourceId'] ?? '');
                 $resource = $catalog->find($resourceId);
@@ -521,6 +521,10 @@ final class FederationDropService
                 }
                 $moderation = new FederationModerationService($this->app);
                 $moderation->assertAllowed((string)$row['SourceContentId']);
+                $lease = \ArcadeCloud\Drive\System\LocalDiskAdmission::acquire(
+                    sys_get_temp_dir(),
+                    \ArcadeCloud\Drive\System\LocalDiskAdmission::federationBytes((int)$row['ExpectedSizeBytes'])
+                );
                 $download = (new FederationMultiSourceDownloader())->download(
                     $urls,
                     (int)$row['ExpectedSizeBytes'],
@@ -558,7 +562,8 @@ final class FederationDropService
                 $errors++;
                 error_log('[FederationDrop public materialization] ' . $e->getMessage());
             } finally {
-                if ($tmp !== '') @unlink($tmp);
+                ($download['workspace'] ?? null)?->cleanup();
+                $lease?->release();
             }
         }
 
@@ -578,7 +583,7 @@ final class FederationDropService
             $ingressId = (string)$job['IngressId'];
             if (!$ingress->claimCentral($ingressId)) continue;
             $processed++;
-            $tmp = '';
+            $tmp = ''; $download = null;
             $lease = null;
             try {
                 $row = $this->repository->find((string)$job['DropId']);
@@ -648,7 +653,7 @@ final class FederationDropService
                 else $retry++;
                 error_log('[FederationDrop ingress migration] ' . $e->getMessage());
             } finally {
-                if ($tmp !== '') @unlink($tmp);
+                ($download['workspace'] ?? null)?->cleanup();
                 $lease?->release();
             }
         }

@@ -50,6 +50,33 @@ try {
     symlink($outside, $unknown->path . '/drive_s3_' . str_repeat('d',32));
     $unknown->cleanup();
     verifyZipWork(is_dir($unknown->path) && file_get_contents($outside) === 'preserve', 'symlink and external file preserved');
+    $fed = ZipWorkDirectory::create($base, 'federation');
+    $part = $fed->federationFile('range'); file_put_contents($part, 'part');
+    $assembled = $fed->federationFile('multisource'); file_put_contents($assembled, 'whole');
+    $old = time() - 90000;
+    foreach ([$part, $assembled, $fed->path . '/.lease', $fed->path] as $p) touch($p, $old);
+    verifyZipWork(ZipWorkDirectory::reap($base, 'federation')['removed_files'] === 0, 'active Federation workspace protected');
+    $fed->cleanup();
+    verifyZipWork(!is_dir($fed->path), 'Federation normal cleanup');
+    $code = 'require ' . var_export(__DIR__ . '/../src/System/ZipWorkDirectory.php', true)
+        . '; $w = \ArcadeCloud\Drive\System\ZipWorkDirectory::create(' . var_export($base, true)
+        . ', "federation"); file_put_contents($w->federationFile("range"), "part"); file_put_contents($w->federationFile("multisource"), "whole"); echo $w->path . "\n"; fflush(STDOUT); sleep(30);';
+    $proc = proc_open([PHP_BINARY, '-r', $code], [0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']], $pipes);
+    verifyZipWork(is_resource($proc), 'Federation child created');
+    try {
+        stream_set_timeout($pipes[1], 5);
+        $path = trim((string)fgets($pipes[1]));
+        verifyZipWork(str_starts_with($path, $base . '/') && is_dir($path), 'Federation child ready');
+        foreach (glob($path . '/arcadecloud-*') ?: [] as $p) touch($p, $old);
+        touch($path . '/.lease', $old); touch($path, $old);
+        verifyZipWork(ZipWorkDirectory::reap($base, 'federation')['removed_files'] === 0, 'active Federation child protected');
+    } finally {
+        proc_terminate($proc, 9);
+        foreach ($pipes as $pipe) fclose($pipe);
+        proc_close($proc);
+    }
+    $r = ZipWorkDirectory::reap($base, 'federation');
+    verifyZipWork($r['removed_files'] === 2 && $r['logical_bytes'] === 9 && !is_dir($path), 'Federation orphan parts and assembled removed');
     echo "ZIP_WORK_DIRECTORY_OK\n";
 } finally {
     $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($base, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);

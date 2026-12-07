@@ -9,12 +9,13 @@ use RuntimeException;
 final class ZipWorkDirectory
 {
     public const ROOT_NAME = 'arcadecloud-zip-work-v1';
+    public const FEDERATION_ROOT_NAME = 'arcadecloud-federation-work-v1';
     private const AGE = 86400;
-    private function __construct(public readonly string $path, private mixed $lease) {}
+    private function __construct(public readonly string $path, private mixed $lease, private string $kind) {}
 
-    public static function create(string $base): self
+    public static function create(string $base, string $kind = 'zip'): self
     {
-        $root = self::root($base, true);
+        $root = self::root($base, true, $kind);
         if ($root === null) throw new RuntimeException('Directorio ZIP privado no disponible.', 507);
         $gate = self::lock($root . '/.gate', true);
         if (!is_resource($gate)) throw new RuntimeException('Bloqueo ZIP no disponible.', 507);
@@ -29,7 +30,7 @@ final class ZipWorkDirectory
                 // if ownership of that inode could not be verified.
                 throw new RuntimeException('No se pudo proteger el espacio ZIP.', 507);
             }
-            return new self($path, $lease);
+            return new self($path, $lease, $kind);
         } finally { fclose($gate); }
     }
 
@@ -37,7 +38,7 @@ final class ZipWorkDirectory
     public function cleanup(): void
     {
         if (!is_resource($this->lease)) return;
-        try { self::removeContents($this->path, $this->lease, null); }
+        try { self::removeContents($this->path, $this->lease, null, $this->kind); }
         finally { fclose($this->lease); $this->lease = null; }
     }
 
@@ -47,10 +48,10 @@ final class ZipWorkDirectory
      * Unprivileged maintenance only. Exact protocol directories, never legacy
      * files in /tmp. A live flock wins over age, including very long downloads.
      */
-    public static function reap(string $base): array
+    public static function reap(string $base, string $kind = 'zip'): array
     {
         $result = ['available' => false, 'removed_files' => 0, 'logical_bytes' => 0, 'workspaces' => 0, 'partial' => false];
-        $root = self::root($base, false);
+        $root = self::root($base, false, $kind);
         if ($root === null) return $result;
         $gate = self::lock($root . '/.gate', false);
         if (!is_resource($gate)) return $result;
@@ -77,7 +78,7 @@ final class ZipWorkDirectory
                         $directoryStat = @lstat($path);
                         if (!is_array($stat) || !is_array($directoryStat) ||
                             max($stat['mtime'], $directoryStat['mtime']) > time() - self::AGE) continue;
-                        $removed = self::removeContents($path, $lease, time() - self::AGE);
+                        $removed = self::removeContents($path, $lease, time() - self::AGE, $kind);
                         $result['removed_files'] += $removed['files'];
                         $result['logical_bytes'] += $removed['bytes'];
                         $result['workspaces'] += (int)$removed['complete'];
@@ -88,20 +89,45 @@ final class ZipWorkDirectory
         } finally { fclose($gate); }
     }
 
-    private static function root(string $base, bool $create): ?string
+    private static function root(string $base, bool $create, string $kind): ?string
     {
         // This service is deliberately not a root cleanup helper.
         if (!function_exists('posix_geteuid') || posix_geteuid() === 0) return null;
         $base = realpath($base);
         if ($base === false || !is_dir($base)) return null;
-        $root = $base . '/' . self::ROOT_NAME . '-' . posix_geteuid();
+        $root = self::storageRoot($base, $kind);
         if ($create && !is_dir($root)) @mkdir($root, 0700);
         return self::privateDirectory($root) ? $root : null;
     }
 
-    public static function storageRoot(string $base): string
+    public static function storageRoot(string $base, string $kind = 'zip'): string
     {
-        return rtrim($base, '/') . '/' . self::ROOT_NAME . '-' . (function_exists('posix_geteuid') ? posix_geteuid() : 'unknown');
+        $name = match ($kind) { 'zip' => self::ROOT_NAME, 'federation' => self::FEDERATION_ROOT_NAME, default => throw new RuntimeException('Tipo de espacio temporal no permitido.') };
+        return rtrim($base, '/') . '/' . $name . '-' . (function_exists('posix_geteuid') ? posix_geteuid() : 'unknown');
+    }
+
+    private static function allowedName(string $name, string $kind): bool
+    {
+        return match ($kind) {
+            'zip' => preg_match('/^(?:drive_zip_[a-f0-9]{32}\.zip|drive_s3_[a-f0-9]{32})$/D', $name) === 1,
+            'federation' => preg_match('/^arcadecloud-(?:replica|range|multisource|share|drop-ingress)-[a-f0-9]{32}$/D', $name) === 1,
+            default => false,
+        };
+    }
+
+    /** Allocate a named private file without tempnam's fallback to global /tmp. */
+    public function federationFile(string $type): string
+    {
+        if ($this->kind !== 'federation' || !is_resource($this->lease) ||
+            !in_array($type, ['replica','range','multisource','share','drop-ingress'], true)) {
+            throw new RuntimeException('Temporal Federation no permitido.', 507);
+        }
+        $path = $this->path . '/arcadecloud-' . $type . '-' . bin2hex(random_bytes(16));
+        $h = @fopen($path, 'xb');
+        if (!is_resource($h)) throw new RuntimeException('No se pudo crear temporal Federation.', 507);
+        @chmod($path, 0600);
+        fclose($h);
+        return $path;
     }
 
     private static function privateDirectory(string $path): bool
@@ -138,7 +164,7 @@ final class ZipWorkDirectory
     }
 
     /** All entries validated before deletion; no recursive traversal. */
-    private static function removeContents(string $path, mixed $lease, ?int $cutoff): array
+    private static function removeContents(string $path, mixed $lease, ?int $cutoff, string $kind): array
     {
         $out = ['files' => 0, 'bytes' => 0, 'complete' => false];
         if (!self::privateDirectory($path)) return $out;
@@ -149,7 +175,7 @@ final class ZipWorkDirectory
             while (($name = readdir($dir)) !== false) {
                 if (++$visited > 1010) return $out;
                 if (in_array($name, ['.', '..', '.lease'], true)) continue;
-                if (!preg_match('/^(?:drive_zip_[a-f0-9]{32}\.zip|drive_s3_[a-f0-9]{32})$/D', $name)) return $out;
+                if (!self::allowedName($name, $kind)) return $out;
                 $file = $path . '/' . $name;
                 $s = @lstat($file);
                 // The containing directory is mode 0700; some SDK-created files

@@ -121,10 +121,16 @@ final class ServerMaintenanceService
                 // The root helper must first confirm its safe version and finish.
                 // The application worker still holds the maintenance lease.
                 $zipCleanup = ZipWorkDirectory::reap(sys_get_temp_dir());
+                $federationCleanup = ZipWorkDirectory::reap(sys_get_temp_dir(), 'federation');
                 $output .= "\n\nZIP coordinado (tamaño lógico, no espacio físico): "
                     . ($zipCleanup['available']
                         ? $zipCleanup['removed_files'] . ' archivos, ' . $zipCleanup['logical_bytes'] . ' bytes.'
                             . ($zipCleanup['partial'] ? ' Exploración parcial.' : '')
+                        : 'No disponible; se conservaron los temporales.');
+                $output .= "\nFederation coordinado (tamaño lógico): "
+                    . ($federationCleanup['available']
+                        ? $federationCleanup['removed_files'] . ' archivos, ' . $federationCleanup['logical_bytes'] . ' bytes.'
+                            . ($federationCleanup['partial'] ? ' Exploración parcial.' : '')
                         : 'No disponible; se conservaron los temporales.');
             }
             return $this->store->update($jobId, [

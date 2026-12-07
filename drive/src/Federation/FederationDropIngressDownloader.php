@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace ArcadeCloud\Drive\Federation;
 
+use ArcadeCloud\Drive\System\ZipWorkDirectory;
+
 final class FederationDropIngressDownloader
 {
     public function download(string $url, int $expectedSize): array
@@ -13,7 +15,8 @@ final class FederationDropIngressDownloader
         }
 
         [$host, $ip] = (new FederationReplicaDownloader())->safeS3Target($url);
-        $tmp = tempnam(sys_get_temp_dir(), 'arcadecloud-drop-ingress-');
+        $workspace = ZipWorkDirectory::create(sys_get_temp_dir(), 'federation');
+        $tmp = $workspace->federationFile('drop-ingress');
         if (!is_string($tmp) || $tmp === '') throw new FederationException('No se pudo crear temporal ingress.', 500);
         $fh = fopen($tmp, 'wb');
         if (!is_resource($fh)) {
@@ -74,6 +77,7 @@ final class FederationDropIngressDownloader
 
         return [
             'path' => $tmp,
+            'workspace' => $workspace,
             'bytes' => $bytes,
             'content_id' => 'sha256:' . hash_final($hash),
         ];

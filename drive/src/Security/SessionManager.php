@@ -75,7 +75,15 @@ final class SessionManager
             }
             $_SESSION['native_last_seen'] = $now;
         }
-        return isset($_SESSION['usuario']) && trim((string)$_SESSION['usuario']) !== '';
+        $authenticated = isset($_SESSION['usuario']) && trim((string)$_SESSION['usuario']) !== '';
+        if ($authenticated && PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_ACTIVE) {
+            try {
+                (new \ArcadeCloud\Drive\System\NodePresenceStore())->touch($this->userId(), session_id());
+            } catch (\Throwable) {
+                // Observability must never prevent login or ordinary requests.
+            }
+        }
+        return $authenticated;
     }
 
     public function requireAuthenticated(string $redirect = 'index.php'): void
@@ -169,6 +177,7 @@ final class SessionManager
     public function destroy(): void
     {
         $this->start();
+        try { (new \ArcadeCloud\Drive\System\NodePresenceStore())->forget(session_id()); } catch (\Throwable) {}
         $_SESSION = [];
 
         if (ini_get('session.use_cookies')) {

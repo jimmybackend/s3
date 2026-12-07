@@ -34,8 +34,34 @@ try {
     $second = LocalDiskAdmission::acquire($root . '/work', 2);
     $snapshot = LocalDiskAdmission::snapshot($root);
     if (!$snapshot['available'] || $snapshot['active'] !== 2 || $snapshot['committed_bytes'] !== 3) throw new RuntimeException('Concurrent reservation accounting failed');
-    $first->release(); $second->release();
+    $budget = $snapshot['admissible_bytes'];
+    try { LocalDiskAdmission::acquire($root, $budget + 1); throw new LogicException('Overcommit accepted'); }
+    catch (RuntimeException $ex) { if ($ex->getCode() !== 507) throw $ex; }
+    $first->release();
+    $after = LocalDiskAdmission::snapshot($root);
+    if ($after['active'] !== 1 || $after['committed_bytes'] !== 2) throw new RuntimeException('Partial release accounting failed');
+    $second->release();
     if (LocalDiskAdmission::snapshot($root)['active'] !== 0) throw new RuntimeException('Released reservations remain active');
+    // Separate PHP process holds a lease while the parent observes and then terminates it.
+    $childCode = 'require ' . var_export(__DIR__ . '/../src/System/LocalDiskAdmission.php', true) . '; $lease = \ArcadeCloud\Drive\System\LocalDiskAdmission::acquire(' . var_export($root, true) . ', 123); echo "READY\n"; fflush(STDOUT); sleep(30);';
+    $process = proc_open([PHP_BINARY, '-r', $childCode], [0 => ['pipe','r'], 1 => ['pipe','w'], 2 => ['pipe','w']], $pipes);
+    if (!is_resource($process)) throw new RuntimeException('Cannot start child');
+    try {
+        stream_set_timeout($pipes[1], 5);
+        if (trim((string)fgets($pipes[1])) !== 'READY') throw new RuntimeException('Child lease not ready');
+        $observed = LocalDiskAdmission::snapshot($root);
+        if ($observed['active'] !== 1 || $observed['committed_bytes'] !== 123) throw new RuntimeException('Cross-process reservation invisible');
+    } finally {
+        proc_terminate($process, 9);
+        foreach ($pipes as $pipe) fclose($pipe);
+        proc_close($process);
+    }
+    if (LocalDiskAdmission::snapshot($root)['active'] !== 0) throw new RuntimeException('Dead process lease remains active');
+    $again = LocalDiskAdmission::acquire($root, 1);
+    $again->release();
+    $runtime = file_get_contents(__DIR__ . '/../src/System/NodeRuntimeStatusService.php');
+    $controller = file_get_contents(__DIR__ . '/../src/Http/Controller/NodeStatusController.php');
+    if (!str_contains($runtime, "'disk_admission' => \$this->app->session()->isSuperAdmin()") || str_contains(substr($controller, strpos($controller, 'private function publicSnapshot')), 'disk_admission')) throw new RuntimeException('Reservation access contract failed');
     putenv('ARCADECLOUD_DISK_ADMISSION_LOCK_DIR');
     foreach (glob($root . '/.disk-*') ?: [] as $path) unlink($path);
     rmdir($root . '/work');

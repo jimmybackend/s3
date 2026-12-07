@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'drive/src/System/LocalDiskAdmission.php'
+      - 'drive/src/System/NodeRuntimeStatusService.php'
+      - 'drive/js/so-node.js'
       - 'drive/src/Federation/FederationShareDownloader.php'
       - 'drive/src/Federation/FederationShareDriveService.php'
       - 'drive/src/Console/MediaProcessingWorkerCommand.php'
@@ -43,4 +45,6 @@ jobs:
           php -l drive/src/Federation/FederationDropService.php
           php -l drive/src/Federation/FederationShareDownloader.php
           php -l drive/src/Federation/FederationShareDriveService.php
+          php -l drive/src/System/NodeRuntimeStatusService.php
+          node --check drive/js/so-node.js
           php drive/tests/local_disk_admission_test.php

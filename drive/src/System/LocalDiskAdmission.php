@@ -135,9 +135,9 @@ final class LocalDiskAdmission
         } finally { fclose($mutex); }
     }
 
-    private static function openPrivate(string $path): mixed
+    private static function openPrivate(string $path, bool $create = true): mixed
     {
-        $handle = @fopen($path, 'x+b');
+        $handle = $create ? @fopen($path, 'x+b') : false;
         if (is_resource($handle)) @chmod($path, 0600);
         else {
             $s = @lstat($path);
@@ -162,7 +162,7 @@ final class LocalDiskAdmission
         if ($files === false || count($files) > 256) throw new RuntimeException(self::MESSAGE, 507);
         $sum = 0; $active = 0;
         foreach ($files as $path) {
-            $h = self::openPrivate($path);
+            $h = self::openPrivate($path, false);
             try {
                 if (flock($h, LOCK_EX | LOCK_NB)) {
                     if ($cleanup) @unlink($path);
@@ -188,7 +188,7 @@ final class LocalDiskAdmission
         if ($root === false || !is_array($s) || !is_array($volume) || !is_dir($root) ||
             $s['uid'] !== posix_geteuid() || ($s['mode'] & 0077) !== 0) return ['available' => false];
         try {
-            $mutex = self::openPrivate($root . '/.disk-' . $volume['dev'] . '.mutex');
+            $mutex = self::openPrivate($root . '/.disk-' . $volume['dev'] . '.mutex', false);
             try {
                 if (!flock($mutex, LOCK_EX | LOCK_NB)) return ['available' => false];
                 $r = self::readReservations($root, (string)$volume['dev'], false);

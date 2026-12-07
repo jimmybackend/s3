@@ -278,6 +278,7 @@ class ArcadeCloudOsNodeMonitor {
       this.healthCard(node),
       this.identityCard(node),
       this.resourceCard(node.resources || {}),
+      this.diskAdmissionCard(node.disk_admission || {}),
       this.servicesCard(node.services || []),
       this.processesCard(node.processes || []),
       this.phpNginxCard(node.php || {}, node.nginx || {}),
@@ -291,6 +292,21 @@ class ArcadeCloudOsNodeMonitor {
     );
     if (node.autoshutdown?.available) root.append(this.autoShutdownCard(node.autoshutdown));
     root.append(this.databaseBackupCard());
+  }
+
+  diskAdmissionCard(data) {
+    const format = (n) => n == null || !Number.isFinite(Number(n)) ? 'No disponible' : Number(n) === 0 ? '0 B' : this.bytes(n);
+    const rows = data.available === true ? [
+      ['Espacio físico libre', format(data.free_bytes)],
+      ['Reserva de seguridad', format(data.reserve_bytes)],
+      ['Presupuesto comprometido', format(data.committed_bytes)],
+      ['Reservas activas', String(data.active ?? 'No disponible')],
+      ['Disponible para nuevas operaciones', format(data.admissible_bytes)]
+    ] : [['Estado', 'No disponible · coordinación no configurada o medición inaccesible']];
+    const card = this.card('Reservas de almacenamiento local', rows);
+    card.classList.add('os-node-card-wide');
+    card.append(this.el('p', '', 'Volumen de Drive y reservas visibles para este usuario del sistema. El presupuesto completo puede incluir bytes ya escritos; la disponibilidad es conservadora.'));
+    return card;
   }
 
   updateText(selector, value) { const el = this.document.querySelector(selector); if (el && el.textContent !== String(value)) el.textContent = String(value); }

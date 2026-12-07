@@ -61,6 +61,9 @@ final class NodeRuntimeStatusService
         $admission = $superadmin ? LocalDiskAdmission::snapshot($diskPath) : null;
         $concurrency = $superadmin ? (new NodeConcurrencyService())->snapshot($capability) : [];
 
+        $pressure = $superadmin ? NodeOperationalPressure::summarize($capability, $database, $concurrency, $admission, $activity) : null;
+        $history = $superadmin ? NodePressureHistory::observe($pressure, (string)($capability['instance_id'] ?? '')) : null;
+
         return array_merge($this->legacy($capability, $resources), [
             'kind' => 'local',
             'scope' => 'local',
@@ -81,8 +84,8 @@ final class NodeRuntimeStatusService
             'disk_admission' => $this->app->session()->isSuperAdmin() ? $admission : null,
             'concurrency' => $concurrency,
             'operation_counts' => $superadmin ? NodeOperationCounts::snapshot($this->app->db(), (string)($capability['instance_id'] ?? '')) : null,
-            'operational_pressure' => $superadmin
-                ? NodeOperationalPressure::summarize($capability, $database, $concurrency, $admission, $activity) : null,
+            'operational_pressure' => $pressure,
+            'pressure_history' => $history,
             'federation' => $this->federation(),
             'activity' => $activity,
             'autoshutdown' => $autoshutdown,

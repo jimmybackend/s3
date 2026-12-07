@@ -617,7 +617,7 @@ $launcherMarkup = ($launcherStart !== false && $launcherEnd !== false)
     : '';
 webOsContract($launcherMarkup !== '', 'lanzador inferior se puede inspeccionar');
 webOsContract(!str_contains($launcherMarkup, 'id="osWindowOpacity"') && !str_contains($launcherMarkup, 'id="osMenuOpacity"'), 'lanzador ya no contiene sliders de apariencia');
-webOsContract(str_contains($launcherMarkup, 'data-window-open="settingsWindow"'), 'lanzador abre Configuración');
+webOsContract(str_contains($paths['desktop_shell_js'], 'data-shell-action="settings"') && str_contains($paths['desktop_shell_js'], "this.launchTarget('settingsWindow')"), 'menú contextual del escritorio abre Configuración');
 webOsContract(str_contains($launcherMarkup, 'data-window-open="linksWindow"'), 'lanzador abre Enlaces');
 webOsContract(!str_contains($launcherMarkup, 'terminalWindow'), 'Terminal ya no aparece en el menú inferior izquierdo');
 webOsContract(str_contains($paths['shell'], '<strong>Consola Servidor</strong>'), 'Consola servidor aparece dentro de Aplicaciones');

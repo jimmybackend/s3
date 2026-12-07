@@ -64,7 +64,13 @@ final class OfficeDocumentStorageService
                 throw new RuntimeException('S3 no devolvió ETag para el documento.');
             }
 
+            $sourceBytes = filter_var($head['ContentLength'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+            if ($sourceBytes === false) throw new RuntimeException('No se pudo verificar el tamaño del documento Office.', 507);
             $tmp = $target . '.download-' . bin2hex(random_bytes(6));
+            $lease = \ArcadeCloud\Drive\System\LocalDiskAdmission::acquire(
+                $this->workspaceRoot . '/sessions',
+                \ArcadeCloud\Drive\System\LocalDiskAdmission::officeBytes($sourceBytes)
+            );
             try {
                 $this->app->s3()->getObject([
                     'Bucket' => $this->app->bucket(),
@@ -72,7 +78,7 @@ final class OfficeDocumentStorageService
                     'SaveAs' => $tmp,
                     'IfMatch' => '"' . $etag . '"',
                 ]);
-                if (!is_file($tmp)) {
+                if (!is_file($tmp) || filesize($tmp) !== $sourceBytes) {
                     throw new RuntimeException('S3 no entregó el archivo temporal de Office.');
                 }
                 @chmod($tmp, 0660);
@@ -82,6 +88,8 @@ final class OfficeDocumentStorageService
             } catch (Throwable $e) {
                 @unlink($tmp);
                 throw $e;
+            } finally {
+                $lease->release();
             }
 
             clearstatcache(true, $target);

@@ -6,6 +6,9 @@ $gib = 1073741824;
 if (!LocalDiskAdmission::permits($gib, 2*$gib, 8*$gib)) throw new RuntimeException('Expected safe capacity');
 if (LocalDiskAdmission::permits($gib, $gib, 8*$gib)) throw new RuntimeException('Reserve ignored');
 if (LocalDiskAdmission::permits(1, 0, 0)) throw new RuntimeException('Unknown capacity accepted');
+if (LocalDiskAdmission::mediaBytes(100) <= 200 || LocalDiskAdmission::officeBytes(100) <= 200) throw new RuntimeException('Workspace overhead missing');
+try { LocalDiskAdmission::mediaBytes(0); throw new LogicException('Unknown media size accepted'); }
+catch (RuntimeException $ex) { if ($ex->getCode() !== 507) throw $ex; }
 if (LocalDiskAdmission::federationBytes(100) <= 200) throw new RuntimeException('Federation overhead missing');
 if (LocalDiskAdmission::requiredBytes(100, 1) <= 200) throw new RuntimeException('Archive overhead missing');
 $root = sys_get_temp_dir() . '/arcade-lease-test-' . bin2hex(random_bytes(8));

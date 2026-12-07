@@ -579,6 +579,7 @@ final class FederationDropService
             if (!$ingress->claimCentral($ingressId)) continue;
             $processed++;
             $tmp = '';
+            $lease = null;
             try {
                 $row = $this->repository->find((string)$job['DropId']);
                 if ($row === null
@@ -594,6 +595,10 @@ final class FederationDropService
                     throw new FederationException('El nodo ingress no devolvió una fuente válida.', 502);
                 }
 
+                $lease = \ArcadeCloud\Drive\System\LocalDiskAdmission::acquire(
+                    sys_get_temp_dir(),
+                    \ArcadeCloud\Drive\System\LocalDiskAdmission::federationBytes((int)$row['ExpectedSizeBytes'])
+                );
                 $download = (new FederationDropIngressDownloader())->download(
                     $url,
                     (int)$row['ExpectedSizeBytes']
@@ -644,6 +649,7 @@ final class FederationDropService
                 error_log('[FederationDrop ingress migration] ' . $e->getMessage());
             } finally {
                 if ($tmp !== '') @unlink($tmp);
+                $lease?->release();
             }
         }
 

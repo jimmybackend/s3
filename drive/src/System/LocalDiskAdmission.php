@@ -32,6 +32,18 @@ final class LocalDiskAdmission
         return $sourceBytes * 3 + 16777216;
     }
 
+    public static function mediaBytes(int $sourceBytes): int
+    {
+        if ($sourceBytes <= 0 || $sourceBytes > 8589934592) throw new RuntimeException(self::MESSAGE, 507);
+        return $sourceBytes * 3 + 16777216;
+    }
+
+    public static function officeBytes(int $sourceBytes): int
+    {
+        if ($sourceBytes < 0 || $sourceBytes > intdiv(PHP_INT_MAX - 16777216, 3)) throw new RuntimeException(self::MESSAGE, 507);
+        return $sourceBytes * 3 + 16777216;
+    }
+
     public static function permits(int $required, int $free, int $total): bool
     {
         if ($required <= 0 || $total <= 0 || $free < 0 || $free > $total) return false;
@@ -45,7 +57,21 @@ final class LocalDiskAdmission
         if ($directory === false || !is_dir($directory) || !function_exists('posix_geteuid')) {
             throw new RuntimeException(self::MESSAGE, 507);
         }
-        $path = $directory . '/.arcadecloud-zip-admission.lock';
+        $lockDirectory = $directory;
+        $lockName = '.arcadecloud-zip-admission.lock';
+        $configured = trim((string)(getenv('ARCADECLOUD_DISK_ADMISSION_LOCK_DIR') ?: ''));
+        if ($configured !== '') {
+            $lockDirectory = realpath($configured);
+            $volume = @stat($directory);
+            $lockStat = $lockDirectory !== false ? @stat($lockDirectory) : false;
+            if ($lockDirectory === false || !is_array($volume) || !is_array($lockStat) ||
+                !is_dir($lockDirectory) || $lockStat['uid'] !== posix_geteuid() ||
+                ($lockStat['mode'] & 0077) !== 0) {
+                throw new RuntimeException(self::MESSAGE, 507);
+            }
+            $lockName = '.arcadecloud-disk-' . (string)$volume['dev'] . '.lock';
+        }
+        $path = $lockDirectory . '/' . $lockName;
         // Never unlink this inode while other processes might hold it.
         $handle = @fopen($path, 'x+b');
         if (is_resource($handle)) {

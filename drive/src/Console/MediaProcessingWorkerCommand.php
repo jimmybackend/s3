@@ -101,6 +101,7 @@ final class MediaProcessingWorkerCommand
         $sourceExt = $this->logicalSourceExtension($job, (string)$job['operation']);
         $sourcePath = $workDir . '/source.' . ($sourceExt !== '' ? $sourceExt : 'bin');
 
+        $lease = null;
         try {
             $this->assertTools();
             $this->assertWorkerCapacity();
@@ -109,21 +110,21 @@ final class MediaProcessingWorkerCommand
                 'Bucket' => $this->app->bucket(),
                 'Key' => $sourceKey,
             ]);
-            $actualBytes = max(0, (int)($head['ContentLength'] ?? 0));
+            $actualBytes = filter_var($head['ContentLength'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            $etag = (string)($head['ETag'] ?? '');
+            if ($actualBytes === false || $etag === '') throw new RuntimeException('[CAPACITY_INSUFFICIENT] No se pudo verificar el tamaño de la fuente.');
             if ($actualBytes > self::MAX_SOURCE_BYTES) {
                 throw new RuntimeException('[SOURCE_TOO_LARGE] El archivo supera el máximo de 8 GB para procesamiento multimedia.');
             }
-            $this->assertFreeSpace(
-                $tmpRoot,
-                $actualBytes > 0 ? $actualBytes : (int)$job['source_bytes']
-            );
+            $lease = $this->assertFreeSpace($tmpRoot, $actualBytes);
 
             $this->app->s3()->getObject([
                 'Bucket' => $this->app->bucket(),
                 'Key' => $sourceKey,
                 'SaveAs' => $sourcePath,
+                'IfMatch' => $etag,
             ]);
-            if (!is_file($sourcePath) || filesize($sourcePath) === 0) {
+            if (!is_file($sourcePath) || filesize($sourcePath) !== $actualBytes) {
                 throw new RuntimeException('El nodo no pudo descargar el archivo fuente desde S3.');
             }
 
@@ -139,7 +140,7 @@ final class MediaProcessingWorkerCommand
 
             return $outputs;
         } finally {
-            $this->removeTree($workDir);
+            try { $this->removeTree($workDir); } finally { $lease?->release(); }
         }
     }
 
@@ -998,13 +999,15 @@ final class MediaProcessingWorkerCommand
         return null;
     }
 
-    private function assertFreeSpace(string $path, int $sourceBytes): void
+    private function assertFreeSpace(string $path, int $sourceBytes): \ArcadeCloud\Drive\System\LocalDiskAdmission
     {
-        $free = @disk_free_space($path);
-        if ($free === false || $sourceBytes <= 0) return;
-        $required = (int)ceil($sourceBytes * 2.25);
-        if ($free < $required) {
-            throw new RuntimeException('El nodo no tiene espacio temporal suficiente para procesar este archivo.');
+        try {
+            return \ArcadeCloud\Drive\System\LocalDiskAdmission::acquire(
+                $path,
+                \ArcadeCloud\Drive\System\LocalDiskAdmission::mediaBytes($sourceBytes)
+            );
+        } catch (\RuntimeException $error) {
+            throw new RuntimeException('[CAPACITY_INSUFFICIENT] El nodo no tiene espacio temporal suficiente o está ocupado.', 507, $error);
         }
     }
 

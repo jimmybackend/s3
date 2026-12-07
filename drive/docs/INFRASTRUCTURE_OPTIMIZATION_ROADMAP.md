@@ -69,3 +69,11 @@ No cambiar IAM, SG, instancias, EBS, Nginx en producción ni recursos S3 sin aut
 - Fase 1: **parcial**, sin porcentaje verificable hasta fijar el inventario total.
 - Fases concluidas/12: **0/12 (0%)**. No se equipara «documentado» con «verificado en producción».
 - Siguiente paso: completar clasificación de Fase 1 y luego implementar Fase 2 en PR independiente; medir sin comprometer la disponibilidad del EC2 pequeño.
+
+## Seguimiento del PR #636 — 2026-12-07
+
+- Comparación contra main d77c40b6fef0: el PR original solo añade la hoja de ruta.
+- Activity and cost tracking validation: éxito. Security hardening: fallo en Composer audit por spomky-labs/otphp 11.5.1, GHSA-69fx-fc4h-wm83 (rango afectado >=11.5.1,<11.5.2); actualizar mediante Composer y verificar lock, no ignorar aviso.
+- OOP final audit: PHP lint y límites de endpoints correctos; heurística detecta un endpoint con lógica, drive/os-preferences.php (confirmado en inventario generado de PR #625). Se traslada el comportamiento existente a OsPreferencesController manteniendo URL, método, sesión, CSRF, validaciones y persistencia; las pruebas de contrato apuntan al nuevo propietario de la lógica. Validaciones nuevas pendientes.
+- Auditoría FederationCloud ampliada: FederationMultiSourceDownloader crea archivos arcadecloud-range-* y arcadecloud-multisource-* en temporal; durante ensamblado pueden coexistir partes y salida (cerca de 2 veces el tamaño del archivo, hasta 10 GiB nominales para 5 GiB). Revisa SHA-256 y elimina partes en finally. FederationShareDownloader escribe arcadecloud-share-* (máximo 5 GiB); FederationDropIngressDownloader escribe arcadecloud-drop-ingress-* (máximo 5 GiB). FederationReplicaService usa SourceFile para putObject y elimina temporal en finally; FederationPublicImportService usa descargador multisource y elimina temporal en finally. Falta verificar rutas de ejecución, concurrencia y recuperación ante terminación abrupta.
+- Sin cambios AWS ni producción; Fase 1 sigue parcial, Fase 2 pendiente. No se atribuyen a producción los hallazgos estáticos.

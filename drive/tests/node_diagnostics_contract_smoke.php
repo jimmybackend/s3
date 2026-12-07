@@ -28,7 +28,7 @@ nodeContract(!str_contains($files['service'], 'OfficeSessionLeases') && !str_con
 nodeContract(!str_contains($files['service'], 'FROM FederationNodes') && str_contains($files['service'], "'scope' => 'local'"), 'Mi nodo no mezcla inventario de peers FederationCloud');
 nodeContract(str_contains($files['service'], 'localIdentity') && str_contains($files['service'], 'NodeIdentityService'), 'identidad visible se resuelve desde la identidad local confiable');
 nodeContract(str_contains($files['service'], 'NextElapseUSecRealtime') && str_contains($files['service'], 'LastTriggerUSec'), 'timers consultan próxima y última ejecución reales de systemd');
-nodeContract(str_contains($files['js'], 'acumulado desde arranque') && str_contains($files['js'], 'desde último refresh'), 'MySQL etiqueta acumulados y calcula deltas en frontend');
+nodeContract(str_contains($files['js'], '· acumulado') && str_contains($files['js'], 'desde última lectura'), 'MySQL etiqueta acumulados y calcula deltas en frontend');
 nodeContract(str_contains($files['js'], "button.disabled = (action === 'start'") && str_contains($files['js'], "action === 'disable'"), 'botones de servicio reflejan el estado actual');
 nodeContract(str_contains($files['js'], 'Estado del servicio Nginx') && str_contains($files['js'], 'Validación de configuración'), 'Nginx separa servicio y validación');
 $completeSections = ['Servicios ArcadeCloud', 'Mayor consumo actual', 'PHP / Nginx', 'MySQL / Base de datos', 'Usuarios / Sesiones', 'FederationCloud', 'Actividad', 'Programas / Capacidades', 'Red / EC2', 'Autoapagado'];

@@ -128,7 +128,7 @@ final class NodeStorageBreakdownService
             $scan($path, $category, $path, 0);
         }
         // Discovered nested categories cannot be called complete after a bounded parent scan.
-        if (isset($partial['apps'])) $partial['git'] = true;
+        if (isset($partial['apps']) && !in_array('git', $roots, true)) $partial['git'] = true;
         if (isset($partial['temp'])) foreach (['zip','federation','sessions'] as $id) $partial[$id] = true;
         $sum = 0;
         foreach ($rows as $id => &$row) {

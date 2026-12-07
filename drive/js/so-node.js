@@ -2,7 +2,7 @@ class ArcadeCloudOsNodeMonitor {
   constructor(win, doc) {
     this.window = win; this.document = doc; this.config = win.ARCADECLOUD_OS_NODE || {};
     this.endpoint = String(this.config.endpoint || 'node-status.php'); this.busy = false;
-    this.node = {}; this.pollTimer = null; this.countdownTimer = null; this.taskbarTimer = null; this.zeroConfirmed = false; this.mysqlSnapshot = null; this.lastPeerRefresh = 0;
+    this.node = {}; this.pollTimer = null; this.countdownTimer = null; this.zeroConfirmed = false; this.mysqlSnapshot = null; this.lastPeerRefresh = 0;
     this.resourceHistory = { cpu: [], memory: [], network: [], disk: [] };
     this.previousNetworkSample = null;
   }
@@ -25,25 +25,31 @@ class ArcadeCloudOsNodeMonitor {
       const backupContinue = target.closest('[data-node-db-backup-continue]'); if (backupContinue) { event.preventDefault(); this.openDatabaseBackupPassword(); }
     });
     this.document.addEventListener('submit', (event) => { const form = event.target instanceof Element ? event.target.closest('[data-node-db-backup-form]') : null; if (form) { event.preventDefault(); this.createDatabaseBackup(form); } });
-    this.document.addEventListener('background-tasks:refresh', (event) => { if (this.isOpen() && event.detail?.skipNode !== true) this.refresh(); });
     this.document.addEventListener('arcadeos:window-opened', (event) => { if (event.detail?.app === 'node') this.startPolling(); });
     this.document.addEventListener('arcadeos:window-closed', (event) => { if (event.detail?.app === 'node') this.stopPolling(); });
-    if (typeof this.window.setTimeout === 'function') this.window.setTimeout(() => this.refresh(), 200);
-    if (typeof this.window.setInterval === 'function') this.taskbarTimer = this.window.setInterval(() => { if (!this.isOpen()) this.refresh(); }, 60000);
+    const nodeWindow = this.document.getElementById('nodeWindow');
+    if (nodeWindow && typeof this.window.MutationObserver === 'function') {
+      this.visibilityObserver = new this.window.MutationObserver(() => {
+        if (this.isOpen()) this.startPolling(); else this.stopPolling();
+      });
+      this.visibilityObserver.observe(nodeWindow, { attributes: true, attributeFilter: ['class', 'data-minimized'] });
+    }
+    if (this.isOpen()) this.startPolling();
     return this;
   }
 
-  isOpen() { return Boolean(this.document.getElementById('nodeWindow')?.classList.contains('is-open')); }
-  startPolling() { this.stopPolling(); this.refresh(); this.pollTimer = this.window.setInterval(() => { if (this.isOpen()) this.refresh(); else this.stopPolling(); }, 15000); }
+  isOpen() { const el = this.document.getElementById('nodeWindow'); return Boolean(el?.classList.contains('is-open') && el.dataset.minimized !== '1'); }
+  startPolling() { if (!this.isOpen() || this.pollTimer !== null) return; this.refresh(); this.pollTimer = this.window.setInterval(() => { if (this.isOpen()) this.refresh(); else this.stopPolling(); }, 60000); }
   stopPolling() { if (this.pollTimer) this.window.clearInterval(this.pollTimer); this.pollTimer = null; if (this.countdownTimer) this.window.clearInterval(this.countdownTimer); this.countdownTimer = null; }
 
   async refresh() {
-    if (this.busy) return; this.busy = true; const windowEl = this.document.getElementById('nodeWindow'); windowEl?.classList.add('is-node-loading');
+    if (!this.isOpen() || this.busy) return; this.busy = true; const windowEl = this.document.getElementById('nodeWindow'); windowEl?.classList.add('is-node-loading');
     try {
       const url = new URL(this.endpoint, this.window.location.href); url.searchParams.set('_', String(Date.now()));
       const response = await this.window.fetch(url.toString(), { credentials: 'same-origin', cache: 'no-store', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
       const data = await response.json(); if (!response.ok || data?.ok !== true) throw new Error(data?.error || 'No se pudo actualizar Mi nodo.');
       if (data?.scope !== 'local') throw new Error('Mi nodo rechazó una respuesta fuera del servidor local.');
+      if (!this.isOpen()) return;
       this.node = data.local || data.node || {}; this.zeroConfirmed = false;
       this.renderLegacy(this.node);
       this.renderOperatingNode(this.node);
@@ -124,7 +130,7 @@ class ArcadeCloudOsNodeMonitor {
     if (title) title.textContent = 'NODO LOCAL · ' + name;
     if (label) label.textContent = health;
     if (serverNode) serverNode.textContent = server;
-    if (button) button.title = 'Mi nodo · ' + health;
+    if (button) button.title = 'Mi nodo · ' + health + ' · última lectura ' + new Date(node.generated_at || Date.now()).toLocaleTimeString('es-MX');
   }
 
   updateResourceHistory(node) {
@@ -327,7 +333,7 @@ class ArcadeCloudOsNodeMonitor {
     this.updateText('[data-idle-blockers]', idle.shutdown_blockers?.length ? idle.shutdown_blockers.join(', ') : 'Sin tareas que bloqueen apagado');
     this.idleRemaining = Number(idle.remaining_seconds); this.updateIdleCountdown();
     if (this.countdownTimer) this.window.clearInterval(this.countdownTimer);
-    if (idle.enabled && Number.isFinite(this.idleRemaining) && this.idleRemaining > 0 && !idle.shutdown_blockers?.length) this.countdownTimer = this.window.setInterval(() => { this.idleRemaining = Math.max(0, this.idleRemaining - 1); this.updateIdleCountdown(); if (this.idleRemaining === 0) { this.window.clearInterval(this.countdownTimer); this.countdownTimer = null; if (!this.zeroConfirmed && this.isOpen()) { this.zeroConfirmed = true; this.refresh(); } } }, 1000);
+    if (idle.enabled && Number.isFinite(this.idleRemaining) && this.idleRemaining > 0 && !idle.shutdown_blockers?.length) this.countdownTimer = this.window.setInterval(() => { this.idleRemaining = Math.max(0, this.idleRemaining - 1); this.updateIdleCountdown(); if (this.idleRemaining === 0) { this.window.clearInterval(this.countdownTimer); this.countdownTimer = null; this.zeroConfirmed = true; } }, 1000);
   }
   updateIdleCountdown() { this.updateText('[data-idle-remaining]', this.duration(this.idleRemaining)); }
 
@@ -421,7 +427,7 @@ class ArcadeCloudOsNodeMonitor {
       ['Tamaño DB', this.bytes(db.database_size_bytes)],
       ['Uptime MySQL', available ? this.duration(db.uptime_seconds) : '—']
     ];
-    const card = this.card('MySQL / Base de datos · lectura cada 15 s', rows);
+    const card = this.card('MySQL / Base de datos · lectura cada 60 s', rows);
     if (available && peak >= max * .9) {
       const note = this.el('p', 'os-node-placeholder',
         'Se alcanzó un pico cercano al límite desde el arranque. No significa que las conexiones sigan saturadas ahora.');

@@ -52,7 +52,7 @@ $ok(str_contains($node, "'os-node-card os-node-card-wide'") && str_contains($sty
 $ok(str_contains($node, 'updateIdleCountdown()') && str_contains($node, 'this.idleRemaining - 1'), 'countdown local actualiza cada segundo');
 $ok(str_contains($node, 'setInterval(() => { if (this.isOpen()) this.refresh()') && str_contains($node, '}, 60000)'), 'polling real de ventana abierta cada 60 segundos');
 $ok(str_contains($node, "data?.scope !== 'local'") && str_contains($node, 'this.node = data.local || data.node'), 'Mi nodo sólo presenta el servidor local');
-$ok(str_contains($node, "this.updateText('[data-idle-remaining]'") && str_contains($node, 'this.idleRemaining === 0'), 'al llegar a cero actualiza texto y consulta backend');
+$ok(str_contains($node, "this.updateText('[data-idle-remaining]'") && str_contains($node, 'this.idleRemaining === 0'), 'al llegar a cero actualiza texto sin consulta extraordinaria');
 $ok(preg_match('/updateIdleCountdown\(\) \{[^}]*\}/', $node, $tick) && !preg_match('/innerHTML|replaceChildren/', $tick[0]), 'tick no reemplaza nodos grandes');
 
 fwrite(STDOUT, "Web OS pending fixes smoke passed.\n");

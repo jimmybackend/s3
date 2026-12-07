@@ -47,6 +47,38 @@ $store->put(11, 'upload:test-a', ['status' => 'completed', 'progress' => 100]);
 $store->deleteForUser(11, 'upload:test-a');
 taskCenterUploadCheck($store->recentForUser(11) === [], 'una subida terminal sí puede limpiarse');
 
+// Retention uses terminal status, both timestamps and a nonblocking task lease.
+$old = gmdate('c', time() - 8 * 86400);
+foreach (['completed','running','failed','cancelled'] as $state) {
+    $id = 'retention:' . $state;
+    $store->put(11, $id, ['status' => $state]);
+}
+foreach (['completed','running','failed','cancelled'] as $state) {
+    $id = 'retention:' . $state;
+    $path = $tmp . '/' . hash('sha256', $id) . '.json';
+    $job = json_decode((string)file_get_contents($path), true);
+    $job['updated_at'] = $old;
+    $job['completed_at'] = $old;
+    file_put_contents($path, json_encode($job, JSON_THROW_ON_ERROR));
+    touch($path, time() - 8 * 86400);
+}
+// Completed is the only automatically disposable status in this policy.
+$completedPath = $tmp . '/' . hash('sha256', 'retention:completed') . '.json';
+$lock = fopen($tmp . '/lease-' . substr(hash('sha256', 'retention:completed'), 0, 2) . '.lock', 'c+');
+flock($lock, LOCK_EX);
+$trigger = 'retention:trigger';
+while (substr(hash('sha256', $trigger), 0, 2) === substr(hash('sha256', 'retention:completed'), 0, 2)) $trigger .= 'x';
+$store->put(11, $trigger, ['status' => 'running']);
+taskCenterUploadCheck(is_file($completedPath), 'retention skips a locked task');
+fclose($lock);
+$store->put(11, $trigger, ['progress' => 1]);
+taskCenterUploadCheck(!is_file($completedPath) && is_file($completedPath . '.removed'), 'retention physically removes completed JSON and prevents resurrection');
+foreach (['running','failed','cancelled'] as $state) {
+    taskCenterUploadCheck($store->findForUser(11, 'retention:' . $state) !== null, 'retention preserves ' . $state);
+}
+$blocked = false;
+try { $store->put(11, 'retention:completed', ['status' => 'running']); } catch (RuntimeException) { $blocked = true; }
+taskCenterUploadCheck($blocked, 'late heartbeat cannot recreate purged JSON');
 foreach (glob($tmp . '/*') ?: [] as $file) @unlink($file);
 @rmdir($tmp);
 

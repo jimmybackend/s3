@@ -30,22 +30,27 @@ final class UploadTaskStore
     public function put(int $userId, string $id, array $changes, bool $existingOnly = false): array
     {
         $id = $this->normalizeId($id);
-        return $this->withTaskLease($id, function () use ($userId, $id, $changes, $existingOnly): array {
+        $job = $this->withTaskLease($id, function () use ($userId, $id, $changes, $existingOnly): array {
             clearstatcache(true, $this->path($id) . '.removed');
             if (is_file($this->path($id) . '.removed')) {
                 throw new RuntimeException('La tarea fue eliminada; inicia una nueva subida.');
             }
             return $this->writeTask($userId, $id, $changes, $existingOnly);
         });
+        $this->purgeOlderThan(self::RETENTION_SECONDS);
+        return $job;
     }
 
-    private function withTaskLease(string $id, callable $callback): mixed
+    private function withTaskLease(string $id, callable $callback, bool $nonBlocking = false): mixed
     {
         // Fixed number of locks; never unlink a lock while another request can use it.
         $lock = @fopen($this->directory . '/lease-' . substr(hash('sha256', $id), 0, 2) . '.lock', 'c+');
         if (!$lock) throw new RuntimeException('No se pudo abrir el bloqueo de tareas.');
         try {
-            if (!flock($lock, LOCK_EX)) throw new RuntimeException('No se pudo bloquear la tarea.');
+            if (!flock($lock, LOCK_EX | ($nonBlocking ? LOCK_NB : 0))) {
+                if ($nonBlocking) return null;
+                throw new RuntimeException('No se pudo bloquear la tarea.');
+            }
             return $callback();
         } finally {
             fclose($lock);
@@ -141,7 +146,6 @@ final class UploadTaskStore
             fclose($fh);
         }
 
-        $this->purgeOlderThan(self::RETENTION_SECONDS);
         return $job;
     }
 
@@ -277,9 +281,46 @@ final class UploadTaskStore
     private function purgeOlderThan(int $seconds): void
     {
         $cutoff = time() - max(3600, $seconds);
-        foreach (glob($this->directory . '/*.json') ?: [] as $path) {
-            $mtime = @filemtime($path);
-            if ($mtime !== false && $mtime < $cutoff) @unlink($path);
+        // Never delete active/failed or unrecognizable records by mtime alone.
+        // Failed uploads can still be reconciled or retried. Cancelled multipart
+        // records require explicit cancellation/cleanup via the existing service.
+        $entries = @opendir($this->directory);
+        if (!is_resource($entries)) return;
+        $visited = 0;
+        $deadline = microtime(true) + 0.025;
+        try {
+            while (($name = readdir($entries)) !== false && ++$visited <= 512 && microtime(true) < $deadline) {
+                if (!preg_match('/^[a-f0-9]{64}\\.json$/D', $name)) continue;
+                $path = $this->directory . '/' . $name;
+                clearstatcache(true, $path);
+                if (is_link($path) || !is_file($path)) continue;
+                $mtime = @filemtime($path);
+                if ($mtime === false || $mtime >= $cutoff || @filesize($path) > 65536) continue;
+                $raw = @file_get_contents($path, false, null, 0, 65537);
+                $candidate = is_string($raw) ? json_decode($raw, true) : null;
+                if (!is_array($candidate) || !is_string($candidate['id'] ?? null) ||
+                    ($candidate['status'] ?? '') !== 'completed') continue;
+                $id = $candidate['id'];
+                if ($this->path($id) !== $path || (int)($candidate['user_id'] ?? 0) < 1) continue;
+                try {
+                    $this->withTaskLease($id, function () use ($id, $path, $cutoff, $candidate): void {
+                        clearstatcache(true, $path);
+                        if (is_link($path) || !is_file($path)) return;
+                        $mtime = @filemtime($path);
+                        if ($mtime === false || $mtime >= $cutoff) return;
+                        $job = $this->findForUser((int)$candidate['user_id'], $id);
+                        if (($job['status'] ?? '') !== 'completed' || ($job['id'] ?? '') !== $id) return;
+                        $updated = strtotime((string)($job['updated_at'] ?? ''));
+                        $completed = strtotime((string)($job['completed_at'] ?? ''));
+                        if ($updated === false || $completed === false || max($updated, $completed) >= $cutoff) return;
+                        $this->removeWithMarker($id);
+                    }, true);
+                } catch (RuntimeException) {
+                    // Retention is best effort; never fail an otherwise successful upload.
+                }
+            }
+        } finally {
+            closedir($entries);
         }
     }
 }

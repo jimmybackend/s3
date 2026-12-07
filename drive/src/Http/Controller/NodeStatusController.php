@@ -103,6 +103,11 @@ final class NodeStatusController extends AbstractJsonController
      * allow-list here (rather than relying on the OS renderer) so a normal user
      * cannot obtain those fields by calling the JSON endpoint directly.
      */
+    private function publicUsage(array $usage): array
+    {
+        return array_intersect_key($usage, array_flip(['total_bytes', 'used_bytes', 'available_bytes', 'total', 'used', 'available', 'used_percent']));
+    }
+
     private function publicSnapshot(array $node): array
     {
         $resources = is_array($node['resources'] ?? null) ? $node['resources'] : [];
@@ -114,10 +119,18 @@ final class NodeStatusController extends AbstractJsonController
             'scope' => 'local',
             'generated_at' => (string)($node['generated_at'] ?? ''),
             'available' => (bool)($node['available'] ?? true),
+            'instance_type' => (string)($node['instance_type'] ?? ''),
+            'ffmpeg_available' => (bool)($node['ffmpeg_available'] ?? false),
+            'ffprobe_available' => (bool)($node['ffprobe_available'] ?? false),
+            'docker_installed' => (bool)($node['docker_installed'] ?? false),
+            'gpu_present' => (bool)($node['gpu_present'] ?? false),
             'identity' => [
                 'display_name' => (string)($identity['display_name'] ?? ''),
                 'node_name' => (string)($identity['node_name'] ?? ''),
                 'role' => (string)($identity['role'] ?? ''),
+                'operating_label' => (string)($identity['operating_label'] ?? ''),
+                'instance_type' => (string)($identity['instance_type'] ?? ''),
+                'public_url' => (string)($identity['public_url'] ?? ''),
             ],
             'health' => [
                 'state' => (string)($health['state'] ?? 'neutral'),
@@ -126,8 +139,11 @@ final class NodeStatusController extends AbstractJsonController
             'resources' => [
                 'vcpu' => (int)($resources['vcpu'] ?? $node['vcpu'] ?? 0),
                 'load_average' => array_slice((array)($resources['load_average'] ?? $node['load_average'] ?? []), 0, 3),
-                'memory' => (array)($resources['memory'] ?? []),
-                'disk' => (array)($resources['disk'] ?? []),
+                'load_per_vcpu' => $resources['load_per_vcpu'] ?? null,
+                'uptime_seconds' => $resources['uptime_seconds'] ?? null,
+                'memory' => $this->publicUsage((array)($resources['memory'] ?? [])),
+                'swap' => $this->publicUsage((array)($resources['swap'] ?? [])),
+                'disk' => $this->publicUsage((array)($resources['disk'] ?? [])),
                 'network' => (array)($resources['network'] ?? []),
             ],
             'federation' => [

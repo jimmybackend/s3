@@ -1,0 +1,71 @@
+# Optimización de infraestructura ArcadeCloud — hoja de ruta maestra
+
+Actualizado: 2026-12-07. Repositorio: `jimmybackend/s3`, rama base `main`.
+Alcance: Drive (EC2 pequeño), procesamiento/Office (EC2 grande), S3 y convivencia con Campus Vida Plena.
+**Fuente de verdad operativa:** código auditado + métricas observadas en cada nodo; los valores de infraestructura proporcionados por el solicitante no se han vuelto a medir en producción.
+
+## Convenciones
+- Estados válidos: Pendiente · En análisis · Implementado · Pruebas aprobadas · Fusionado en main · Desplegado · Verificado en producción · Bloqueado.
+- Un documento fusionado **no** confirma que un cambio funcional esté desplegado.
+- Evidencia de código: revisión del contenido real de `main` el 2026-12-07. No se ha ejecutado ningún script en EC2 ni pruebas de carga.
+
+## Fases y estado
+| Fase | Trabajo | Estado | Evidencia y siguiente aceptación |
+| --- | --- | --- | --- |
+| 1 | Auditoría del almacenamiento local | En análisis | Hallazgos iniciales abajo; falta barrido exhaustivo de escrituras, retención y rutas activas |
+| 2 | Distribución del almacenamiento local en Mi nodo | Pendiente | Diseño y métricas reales con exclusión de solapamientos y caché; vista exclusiva superusuario |
+| 3 | Protección contra saturación | Pendiente | Límites + reservas con pruebas de concurrencia |
+| 4 | Generación ZIP sin disco pequeño | Pendiente | Sustituir camino local por streaming/Lambda/nodo grande con control de accesos y cancelación |
+| 5 | FederationCloud | Pendiente | Integridad SHA-256, multipart/streaming, limpieza y compatibilidad |
+| 6 | Multimedia en nodo grande | Pendiente | Verificar aislamiento y disponibilidad del worker |
+| 7 | Office | Pendiente | Verificar ubicación, sincronización segura y retención de workspaces |
+| 8 | Cachés y tareas temporales | Pendiente | Cuotas, caducidad y preservación de tareas activas |
+| 9 | Monitor de concurrencia | En análisis | `drive/docs/NODE_CONCURRENCY.md` confirma instrumentación documentada; falta contrastar producción |
+| 10 | Múltiples dominios | Pendiente | Medición por dominio/pool y aislamiento |
+| 11 | Dimensionamiento | Pendiente | Comparar t3.micro/t3.small y EBS con mediciones/costos reales |
+| 12 | Pruebas de carga | Pendiente | Escalones 5, 10, 25, 50, 100, opcional 200 en entorno controlado |
+
+## Fase 1 — Auditoría inicial corroborada en el código
+
+| Ubicación | Escritura / lectura local confirmada | Riesgo preliminar | Verificación que falta |
+| --- | --- | --- | --- |
+| `drive/src/Application/ZipDownloadService.php` | `ZipArchive` en `sys_get_temp_dir()` y `getObject(SaveAs=...)` de **cada** original; `TemporaryZip` recibe ZIP y temporales | **Crítico**: coexisten originales y archivo ZIP, sin presupuesto global confirmado | Revisar invocadores, cleanup, límites, casos grandes |
+| `drive/src/Federation/FederationReplicaDownloader.php` | `tempnam()` + cURL escribe la réplica a archivo, hasta 5 GiB; valida tamaño y SHA-256 | **Crítico** para nodo pequeño si ejecuta réplicas | Inspeccionar todos los descargadores y política de concurrencia |
+| `drive/src/Console/MediaProcessingWorkerCommand.php` | `getObject(SaveAs=sourcePath)`, límite fuente de 8 GiB; existe `assertFreeSpace()` con factor 2.25 | **Crítico** si el worker opera en nodo pequeño; no asumirlo | Confirmar rol, colas, ubicación del worker y volúmenes en producción |
+| `drive/src/Office/OfficeDocumentStorageService.php` | Workspace configurable `ARCADECLOUD_OFFICE_WORKSPACE_ROOT`, predeterminado `/var/lib/arcadecloud-office/phase1-workspace`; descarga condicional `SaveAs` | **Alto** condicionado al nodo y al volumen | Confirmar nodo efectivo, archivos no sincronizados y limpieza |
+| `drive/src/Media/ThumbnailService.php` | Cache privada local con directorios, archivos `.lock` y persistencia de previews; derivados también en S3 | **Medio** por crecimiento sin cuota confirmada | Localizar configuración de tamaño, expiración y ubicación |
+| `drive/src/Upload/UploadTaskStore.php` | Estado JSON local por usuario; marcador `.removed`, leases y retención declarada 7 días | **Bajo/medio** por acumulación, con impacto funcional si se borra indebidamente | Verificar cron de reconciliación y eliminación efectiva |
+| `drive/src/Book/BookLayoutStore.php` | Caché IA en `sys_get_temp_dir()/arcadecloud-book-layout-v1` | **Medio** | Cuota global, permisos, caducidad |
+| `drive/src/Admin/DatabaseBackupService.php` | `tempnam(sys_get_temp_dir(), 'arcadecloud-db-')` para respaldo | **Alto** en respaldos grandes | Tamaño máximo, permisos, destino y limpieza |
+| `drive/src/System/NodePresenceStore.php` | Presencia local en `sys_get_temp_dir()/arcadecloud-node-presence` con controles de permisos | **Bajo** | Rotación, expiración y tamaño real |
+| `drive/src/System/NodeCapabilityService.php` | Ya mide capacidad total y libre por `disk_total_space` / `disk_free_space` | **Reutilizable** para Fase 2 | Distinguir errores de medición de cero; no contabilizar varias veces |
+| `drive/src/Sync/SyncJobStore.php`, `drive/src/Upload/PublicMultipartUploadService.php`, `drive/src/Aws/FolderTextractJobStore.php` | Estados locales JSON detectados en búsqueda | **Medio** | Confirmar ubicación, cleanup y volumen |
+| `drive/bin/federation_sync.php`, `drive/bin/sync_node_worker.php` | Archivos lock en temporal del SO | **Bajo** | Verificar que locks en uso nunca se eliminen |
+
+### Inventario todavía pendiente para cerrar Fase 1
+- Búsqueda exhaustiva y validación por rutas de ejecución de `tempnam`, `sys_get_temp_dir`, `file_put_contents`, `fopen`, `mkdir`, `ZipArchive`, `SaveAs`, `fwrite`, `rename`, `copy`, `move_uploaded_file`, `tmpfile` y creación de workspaces.
+- Revisar `FederationMultiSourceDownloader`, `FederationShareDownloader`, `FederationDropIngressDownloader`, `FederationReplicaService` y `FederationPublicImportService`.
+- Mapa de productores/consumidores por operación y separación por nodo; tamaños máximos, tiempo de vida, concurrencia, limpieza de éxito/error/cancelación y recuperabilidad.
+- Verificar en producción las ubicaciones reales de `/tmp`, Nginx, PHP-FPM, MariaDB, logs, swap, cachés, JSON y Office; no asumir que están en el mismo filesystem.
+- Identificar sobrescrituras, symlinks, rutas inaccesibles y permisos necesarios para un futuro monitor de solo lectura.
+
+## Fase 2 — Criterios antes de escribir código
+- Interfaz en **Mi nodo**, solo superusuario, reutilizando autenticación y estructura existentes; no exponer rutas privadas o secretos a clientes.
+- Medición sobre categorías no solapadas (SO, aplicaciones, repos, DB, logs, swap, sesiones, miniaturas, IA, ZIP, FederationCloud, multimedia, tareas JSON, Office, otros, libre); las categorías que comparten árbol deberán usar partición/exclusiones reales en lugar de sumar `du` de padres e hijos.
+- Mapeo de directorios basado en configuración real y raíces permitidas: no aceptar rutas de entrada del navegador, no seguir enlaces simbólicos y aplicar límites de profundidad, elementos, duración y permisos.
+- Caché con TTL y bloqueo para evitar exploraciones completas cada 15 s; métricas no disponibles expresadas como `null` / «No disponible», nunca cero ficticio.
+- Probar en entorno aislado árboles pequeños, anidados, inaccesibles y symlinks, y verificar acceso de usuario común vs. superusuario.
+- No ejecutar automáticamente comandos privilegiados, sudo, `du /` ni cambios Nginx/PHP-FPM. Si una categoría exige permisos especiales, documentarlo y solicitar autorización antes de tocar la instancia.
+
+## Seguridad, costos y despliegue
+No cambiar IAM, SG, instancias, EBS, Nginx en producción ni recursos S3 sin autorización explícita. Las operaciones con archivos del usuario deben mantener permisos, integridad y aislamiento. Analizar efectos de GitHub Actions antes del merge. El puente `.github/workflows/arcadecloud-ec2-status-bridge.yml` y `tools/arcadecloud-aws-bridge/requests/current.json` puede consultarse para operaciones de lectura admitidas, sin disparar acciones de cambio.
+
+## Historial de intervenciones
+| Fecha | Fase | Objetivo | Cambios | Pruebas | PR / commit | Producción | Riesgos / pendientes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-07 | 1 (parcial) | Crear fuente maestra y documentar evidencia inicial de escrituras locales | `drive/docs/INFRASTRUCTURE_OPTIMIZATION_ROADMAP.md` | Revisión de archivos vía GitHub, sin tests de ejecución | Registrar al fusionar | Sin modificación | Falta auditoría exhaustiva y Fase 2 |
+
+### Progreso
+- Fase 1: **parcial**, sin porcentaje verificable hasta fijar el inventario total.
+- Fases concluidas/12: **0/12 (0%)**. No se equipara «documentado» con «verificado en producción».
+- Siguiente paso: completar clasificación de Fase 1 y luego implementar Fase 2 en PR independiente; medir sin comprometer la disponibilidad del EC2 pequeño.

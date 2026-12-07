@@ -643,14 +643,15 @@ if ($isDrive3dNativeActions) ob_start();
               <strong data-node-field="memory_available"><?= $e($formatBytes((int)$nodeSnapshot['memory_available_bytes'])) ?></strong>
             </div>
           </article>
-          <article><span>Disco total</span><strong data-node-field="disk_total"><?= $e($formatBytes($diskTotalBytes)) ?></strong></article>
+          <article title="Capacidad inicial de referencia en Amazon S3, ampliable bajo solicitud"><span>Disco Cloud</span><strong>1 TB</strong></article>
+          <article><span>Disco del SO total</span><strong data-node-field="disk_total"><?= $e($formatBytes($diskTotalBytes)) ?></strong></article>
           <article class="os-node-memory-card">
-            <span>Disco usado</span>
+            <span>Disco del SO usado</span>
             <div class="os-node-memory-value">
               <strong data-node-field="disk_used"><?= $e($formatBytes($diskUsedBytes)) ?> · <?= $e((string)$diskUsedPercent) ?>%</strong>
             </div>
           </article>
-          <article><span>Disco libre</span><strong data-node-field="disk_free"><?= $e($formatBytes($diskFreeBytes)) ?></strong></article>
+          <article><span>Disco del SO libre</span><strong data-node-field="disk_free"><?= $e($formatBytes($diskFreeBytes)) ?></strong></article>
           <article><span>Carga</span><strong data-node-field="load"><?= $e(implode(' · ', array_map('strval', $load))) ?></strong></article>
         </div>
         <?php endif; ?>

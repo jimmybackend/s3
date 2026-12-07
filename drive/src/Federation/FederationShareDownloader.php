@@ -27,6 +27,10 @@ final class FederationShareDownloader
         }
 
         $written = 0;
+        $expected = null;
+        $lease = null;
+        $admissionError = null;
+        $responseStatus = 0;
         $contentType = 'application/octet-stream';
         try {
             [$url, $host, $ip] = $this->safeTarget($location, true);
@@ -42,9 +46,31 @@ final class FederationShareDownloader
                 CURLOPT_RESOLVE => [$host . ':443:' . $ip],
                 CURLOPT_RETURNTRANSFER => false,
                 CURLOPT_HEADER => false,
-                CURLOPT_WRITEFUNCTION => static function ($curl, string $chunk) use ($fp, &$written): int {
+                CURLOPT_HEADERFUNCTION => static function ($curl, string $line) use (&$expected, &$responseStatus, &$lease, &$admissionError): int {
+                    if (preg_match('~^HTTP/\S+\s+(\d{3})~i', $line, $match)) {
+                        $responseStatus = (int)$match[1];
+                        $expected = null;
+                    } elseif (stripos($line, 'Content-Length:') === 0) {
+                        $length = filter_var(trim(substr($line, 15)), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => self::MAX_BYTES]]);
+                        if ($length === false || ($expected !== null && $expected !== $length)) return 0;
+                        $expected = $length;
+                    } elseif (trim($line) === '' && $responseStatus === 200) {
+                        try {
+                            if ($expected === null) throw new FederationException('No se pudo verificar el tamaño del Share.', 507);
+                            $lease = \ArcadeCloud\Drive\System\LocalDiskAdmission::acquire(
+                                sys_get_temp_dir(),
+                                \ArcadeCloud\Drive\System\LocalDiskAdmission::federationBytes($expected)
+                            );
+                        } catch (\Throwable $error) {
+                            $admissionError = $error;
+                            return 0;
+                        }
+                    }
+                    return strlen($line);
+                },
+                CURLOPT_WRITEFUNCTION => static function ($curl, string $chunk) use ($fp, &$written, &$expected, &$lease): int {
                     $next = $written + strlen($chunk);
-                    if ($next > self::MAX_BYTES) return 0;
+                    if ($lease === null || $expected === null || $next > $expected || $next > self::MAX_BYTES) return 0;
                     $bytes = fwrite($fp, $chunk);
                     if ($bytes === false) return 0;
                     $written += $bytes;
@@ -57,12 +83,14 @@ final class FederationShareDownloader
             $contentType = (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
             $error = curl_error($ch);
             curl_close($ch);
-            if ($ok === false || $http < 200 || $http >= 300) {
+            if ($admissionError !== null) throw new FederationException('Capacidad insuficiente o tamaño desconocido para copiar el Share.', 507);
+            if ($ok === false || $http !== 200 || $expected !== $written || $lease === null) {
                 throw new FederationException('No se pudo descargar el archivo compartido' . ($error !== '' ? ': ' . $error : '.'), 502);
             }
         } catch (\Throwable $e) {
             fclose($fp);
             @unlink($tmp);
+            $lease?->release();
             if ($e instanceof FederationException) throw $e;
             throw new FederationException('No se pudo descargar el archivo compartido.', 502);
         }
@@ -70,11 +98,13 @@ final class FederationShareDownloader
 
         if ($written <= 0) {
             @unlink($tmp);
+            $lease?->release();
             throw new FederationException('El archivo compartido está vacío o no pudo descargarse.', 502);
         }
 
         return [
             'path' => $tmp,
+            'lease' => $lease,
             'size_bytes' => $written,
             'sha256' => hash_file('sha256', $tmp) ?: null,
             'content_type' => $contentType !== '' ? preg_replace('/;.*$/', '', $contentType) : 'application/octet-stream',

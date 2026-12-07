@@ -86,14 +86,19 @@ final class FederationPublicImportService
             }
         }
 
+        $lease = \ArcadeCloud\Drive\System\LocalDiskAdmission::acquire(
+            sys_get_temp_dir(),
+            \ArcadeCloud\Drive\System\LocalDiskAdmission::federationBytes((int)$resource['SizeBytes'])
+        );
+        $tmp = '';
+        $createdFileId = 0;
+        try {
         $download = (new FederationMultiSourceDownloader())->download(
             $urls,
             (int)$resource['SizeBytes'],
             (string)$resource['ContentId']
         );
         $tmp = (string)$download['path'];
-        $createdFileId = 0;
-        try {
             $title = $this->safeFileName((string)$resource['Title'], (string)$resource['MediaType']);
             $root = $this->app->userStoragePath()->rootForUser($userId);
             $result = $this->app->singleUploadService()->upload(
@@ -128,7 +133,8 @@ final class FederationPublicImportService
             if ($e instanceof FederationException) throw $e;
             throw new FederationException('No se pudo agregar el recurso público a Mi Drive.', 500);
         } finally {
-            @unlink($tmp);
+            if ($tmp !== '') @unlink($tmp);
+            $lease->release();
         }
     }
 

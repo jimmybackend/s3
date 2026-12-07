@@ -101,6 +101,7 @@ on:
       - 'drive/src/System/**'
       - 'drive/src/Security/SessionManager.php'
       - 'drive/tests/node_concurrency_contract.php'
+      - 'drive/tests/node_storage_breakdown_contract.php'
       - 'drive/tests/web_os_contract_smoke.php'
       - 'drive/tests/web_os_search_location_functional.js'
       - 'drive/tests/web_os_clipboard_contract_smoke.php'
@@ -205,6 +206,7 @@ on:
       - 'drive/src/System/**'
       - 'drive/src/Security/SessionManager.php'
       - 'drive/tests/node_concurrency_contract.php'
+      - 'drive/tests/node_storage_breakdown_contract.php'
       - 'drive/tests/web_os_contract_smoke.php'
       - 'drive/tests/web_os_search_location_functional.js'
       - 'drive/tests/web_os_clipboard_contract_smoke.php'
@@ -303,6 +305,7 @@ jobs:
         run: |
           php drive/tests/upload_task_center_contract.php
           php drive/tests/node_concurrency_contract.php
+          php drive/tests/node_storage_breakdown_contract.php
           php drive/tests/drive3d_native_action_context_test.php
           node drive/tests/background_tasks_refresh_functional.js
       - name: Web OS contract

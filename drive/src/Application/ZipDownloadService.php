@@ -5,6 +5,7 @@ namespace ArcadeCloud\Drive\Application;
 
 use ArcadeCloud\Drive\Aws\FileRecordLocator;
 use Aws\S3\S3Client;
+use ArcadeCloud\Drive\System\LocalDiskAdmission;
 use RuntimeException;
 use ZipArchive;
 
@@ -21,28 +22,49 @@ final class ZipDownloadService
     {
         $keys = array_values(array_unique(array_filter(array_map('strval', $keys))));
         if (!$keys) throw new RuntimeException('No hay archivos seleccionados.');
-        $zipPath = sys_get_temp_dir().DIRECTORY_SEPARATOR.uniqid('drive_zip_', true).'.zip';
-        $zip = new ZipArchive();
-        if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
-            throw new RuntimeException('No se pudo crear el ZIP.');
-        }
-        $temps=[]; $seen=[];
-        try {
-            foreach ($keys as $requestedKey) {
-                $row = $this->locator->requireReadableByKey($userId, $requestedKey);
-                $realKey = (string)$row['_key'];
-                if ($realKey === '' || str_ends_with($realKey, '/')) continue;
-                $entry = $this->uniqueName((string)($row['Nombre'] ?? basename($realKey)), $realKey, $seen);
-                $ext = pathinfo($realKey, PATHINFO_EXTENSION);
-                $tmp = sys_get_temp_dir().DIRECTORY_SEPARATOR.uniqid('drive_s3_', true).($ext ? '.'.$ext : '');
-                $this->s3->getObject(['Bucket'=>$this->bucket,'Key'=>$realKey,'SaveAs'=>$tmp]);
-                $temps[]=$tmp;
-                $zip->addFile($tmp, $entry);
+        if (count($keys) > 1000) throw new RuntimeException('Selecciona hasta 1000 archivos por ZIP.', 400);
+        $files = []; $sourceBytes = 0;
+        foreach ($keys as $requestedKey) {
+            $row = $this->locator->requireReadableByKey($userId, $requestedKey);
+            $realKey = (string)$row['_key'];
+            if ($realKey === '' || str_ends_with($realKey, '/')) continue;
+            $head = $this->s3->headObject(['Bucket' => $this->bucket, 'Key' => $realKey]);
+            $size = filter_var($head['ContentLength'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+            $etag = (string)($head['ETag'] ?? '');
+            if ($size === false || $etag === '' || $size > PHP_INT_MAX - $sourceBytes) {
+                throw new RuntimeException('No se pudo verificar el tamaño de los archivos.', 507);
             }
-            $zip->close();
-            return new TemporaryZip($zipPath, 'archivos_'.date('Ymd_His').'.zip', $temps);
+            $sourceBytes += $size;
+            $files[] = [$row, $realKey, $size, $etag];
+        }
+        if (!$files) throw new RuntimeException('No hay archivos disponibles.', 400);
+        $directory = sys_get_temp_dir();
+        $lease = LocalDiskAdmission::acquire($directory, LocalDiskAdmission::requiredBytes($sourceBytes, count($files)));
+        $zipPath = $directory . DIRECTORY_SEPARATOR . 'drive_zip_' . bin2hex(random_bytes(16)) . '.zip';
+        $zip = new ZipArchive();
+        $temps = []; $seen = []; $opened = false;
+        try {
+            if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::EXCL) !== true) {
+                throw new RuntimeException('No se pudo crear el ZIP.');
+            }
+            $opened = true;
+            foreach ($files as [$row, $realKey, $size, $etag]) {
+                $entry = $this->uniqueName((string)($row['Nombre'] ?? basename($realKey)), $realKey, $seen);
+                $tmp = $directory . DIRECTORY_SEPARATOR . 'drive_s3_' . bin2hex(random_bytes(16));
+                $temps[] = $tmp;
+                $this->s3->getObject(['Bucket'=>$this->bucket,'Key'=>$realKey,'IfMatch'=>$etag,'SaveAs'=>$tmp]);
+                clearstatcache(true, $tmp);
+                if (filesize($tmp) !== $size || !$zip->addFile($tmp, $entry)) throw new RuntimeException('No se pudo verificar o agregar un archivo al ZIP.');
+            }
+            $closed = $zip->close(); $opened = false;
+            if (!$closed) throw new RuntimeException('No se pudo finalizar el ZIP.');
+            return new TemporaryZip($zipPath, 'archivos_'.date('Ymd_His').'.zip', $temps, $lease);
         } catch (\Throwable $error) {
-            $zip->close(); foreach ($temps as $tmp) @unlink($tmp); @unlink($zipPath); throw $error;
+            if ($opened) { try { $zip->close(); } catch (\Throwable) {} }
+            foreach ($temps as $tmp) @unlink($tmp);
+            @unlink($zipPath);
+            $lease->release();
+            throw $error;
         }
     }
 

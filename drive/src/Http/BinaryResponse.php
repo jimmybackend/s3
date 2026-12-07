@@ -10,6 +10,24 @@ final class BinaryResponse
         http_response_code($status); header('Content-Type: text/plain; charset=utf-8'); echo $message; exit;
     }
 
+    public function zipCapacityNotice(bool $ajax): never
+    {
+        http_response_code(507);
+        header('Cache-Control: private, no-store');
+        header('X-Content-Type-Options: nosniff');
+        header('Referrer-Policy: no-referrer');
+        if ($ajax) {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['ok' => false, 'code' => 'ZIP_CAPACITY_UNAVAILABLE',
+                'message' => ZipCapacityNotice::MESSAGE], JSON_UNESCAPED_UNICODE);
+        } else {
+            header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+            header('Content-Type: text/html; charset=utf-8');
+            echo ZipCapacityNotice::html();
+        }
+        exit;
+    }
+
     public function redirect(string $url): never
     {
         header('Location: '.$url); exit;

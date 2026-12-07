@@ -72,6 +72,10 @@ final class NodeRuntimeStatusService
             'nginx' => $this->nginx($services),
             'database' => $database,
             'users' => $this->users(),
+            'storage_breakdown' => $this->app->session()->isSuperAdmin()
+                ? (new NodeStorageBreakdownService())->snapshot($diskPath) : null,
+            'disk_admission' => $this->app->session()->isSuperAdmin()
+                ? LocalDiskAdmission::snapshot($diskPath) : null,
             'concurrency' => $this->app->session()->isSuperAdmin()
                 ? (new NodeConcurrencyService())->snapshot($capability) : [],
             'federation' => $this->federation(),

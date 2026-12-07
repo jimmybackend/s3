@@ -13,7 +13,7 @@ Alcance: Drive (EC2 pequeño), procesamiento/Office (EC2 grande), S3 y convivenc
 | Fase | Trabajo | Estado | Evidencia y siguiente aceptación |
 | --- | --- | --- | --- |
 | 1 | Auditoría del almacenamiento local | En análisis | Hallazgos iniciales abajo; falta barrido exhaustivo de escrituras, retención y rutas activas |
-| 2 | Distribución del almacenamiento local en Mi nodo | Pendiente | Diseño y métricas reales con exclusión de solapamientos y caché; vista exclusiva superusuario |
+| 2 | Distribución del almacenamiento local en Mi nodo | Implementado (parcial, CI pendiente) | Diseño y métricas reales con exclusión de solapamientos y caché; vista exclusiva superusuario |
 | 3 | Protección contra saturación | Pendiente | Límites + reservas con pruebas de concurrencia |
 | 4 | Generación ZIP sin disco pequeño | Pendiente | Sustituir camino local por streaming/Lambda/nodo grande con control de accesos y cancelación |
 | 5 | FederationCloud | Pendiente | Integridad SHA-256, multipart/streaming, limpieza y compatibilidad |
@@ -90,3 +90,43 @@ No cambiar IAM, SG, instancias, EBS, Nginx en producción ni recursos S3 sin aut
 - CI del commit 7441da9eb037: Security hardening (OTPHP), OOP y Activity/cost aprobados; Web OS browser aprobado, contrato falló por expectativa antigua de Configuración en lanzador. Código actual abre Configuración desde menú contextual del escritorio mediante data-shell-action=settings y launchTarget(settingsWindow). Se actualiza esa expectativa sin modificar la interfaz. Nuevas pruebas pendientes. Fase 1 parcial; monitor y alertas adicionales aún no implementados.
 
 - CI del commit 0d5b96ef2611: Security, OOP, Activity y navegador aprobados; contrato Web OS principal aprobado. El contrato web_os_pending_fixes_smoke.php exige intervalo obsoleto de 30 s; so-node.js usa 15 s con ventana abierta. Se ajusta solo la expectativa; nuevo monitor deberá usar caché independiente del polling. Nuevas validaciones pendientes.
+
+### Fase 2 — primera implementación
+- PR #636 fusionado en main 65712a8f5612 con cuatro workflows aprobados.
+- Servicio NodeStorageBreakdownService: solo superusuario, APCu TTL 300 s y bloqueo, 20.000 entradas/0,8 s/profundidad 32, bloques asignados, mismo dispositivo, sin seguir symlinks, deduplicación hardlinks, exclusión de raíces anidadas. Sin APCu no se explora. Raíces obtenidas del código y convenciones Linux; rutas reales de DB/logs/apps deben verificarse por nodo. Datos no medidos nulos, parciales como límite inferior, resto sin clasificar (no equivale a otros archivos exactos). No se escanea / ni se usa sudo.
+- Vista en Mi nodo y prueba de filesystem aislado integrada al workflow Web OS. CI y producción pendientes; Fase 1 sigue parcial y protección de admisión aún pendiente. No se modificó AWS.
+
+### Ajuste de carga solicitado por el propietario
+- Mi nodo: consulta al abrir y cada 60 s solo mientras visible; pausa al cerrar o minimizar; reanuda al restaurar. Se elimina consulta inicial con ventana cerrada y temporizador de barra de tareas; la barra conserva última muestra, no es un monitor en tiempo real cerrado. Se conserva actualización manual y tras acciones explícitas, sin sondeo por eventos de tareas. Cuenta regresiva local no fuerza consulta al llegar a cero. El caché de almacenamiento continúa en 300 s.
+- CI inicial d6d61a3927b8: seguridad/OOP/costos aprobados; Web OS falló porque la condición de parcialidad de apps contaminaba una raíz Git explícita; se corrige y conserva prueba. Diagnóstico local falló por textos antiguos de MySQL; se alinea contrato con etiquetas presentes. Backup MariaDB falló por TLS requerido por cliente nuevo contra contenedor aislado sin TLS; --skip-ssl únicamente para comandos loopback del job MariaDB de CI, no producción. Nueva CI pendiente.
+
+- Revisión 03273c52bdd5: GitHub Actions OOP startup_failure sin jobs, demás workflows no iniciados. Se detectó otro contrato obsoleto de 30 s en node_diagnostics_contract_smoke.php y descripción antigua de cuenta regresiva; se alinean con política de 60 s. No se desactivan pruebas ni protecciones. CI pendiente.
+
+## Fase 3 — primera protección ZIP (rama independiente)
+- Admisión antes de descargar: autorización por archivo, HeadObject para tamaño y ETag, GetObject condicionado por IfMatch, validación de tamaño, máximo 1000 objetos, presupuesto conservador de 3x origen + 64 KiB por entrada + 16 MiB; reserva del mayor entre 512 MiB y 10% del volumen. Sin medición válida se rechaza. Una operación ZIP simultánea por directorio temporal mediante flock no bloqueante, mantenida hasta limpiar el ZIP servido. HTTP 507 con orientación a FastDrive sin encenderlo. No es reserva global: otros productores aún no coordinan y namespaces PrivateTmp/pools separados pueden tener locks independientes. POSIX y espacio del volumen deben verificarse. No cambia descargas directas S3. Prueba aislada añadida; CI y producción pendientes. La alerta modal y reanudación de selección siguen pendientes.
+
+- Fase 3: respuesta HTTP 507 de capacidad con página HTML de solo lectura para descargas por formulario (Web OS y clásico), y confirmación para el cliente AJAX clásico. Enlace fijo HTTPS a FastDrive, sin claves ni selección en URL, sin orden de encendido; requiere reautenticación/selección si corresponde. Se conserva descarga normal por formulario y no se carga el ZIP entero en memoria en Web OS. Validación de UI y CI pendientes; no es modal integrado en Web OS. PR #637 y #638 siguen abiertos por fallos de arranque de CI; seguridad del último head #638 aprobada antes de este cambio.
+
+### Fase 3 — coordinación inicial ZIP/FederationCloud
+- Se reutiliza el mismo inode de bloqueo de admisión (nombre histórico .arcadecloud-zip-admission.lock) para réplicas entrantes e importaciones públicas multisource; presupuesto 3x tamaño + 16 MiB. Se mantiene el lease hasta completar almacenamiento y eliminar temporal, incluso ante excepción. Se conserva markRetry de réplicas. Se limpia salida multisource si falla el ensamblado. No se modifican hashes, autorización ni rutas S3. No es coordinación global: exige mismo directorio temporal, usuario POSIX y namespace. No cubre todavía drop ingress/share, multimedia ni Office (workspaces y crecimiento posterior requieren otra política). CI pendiente. Sin cambios AWS.
+
+### Fase 3 — multimedia, apertura Office e ingress
+- Media worker: ContentLength positivo y ETag obligatorios, IfMatch y tamaño verificado, admisión 3x + 16 MiB y lease hasta limpieza del workspace; mantiene autorización worker y preflight CPU/RAM existentes. Presupuesto es estimación, no cuota de salida FFmpeg. Office: admisión previa a descarga/rename y comprobación de tamaño; libera al instalar documento, no controla crecimiento durante edición. FederationDrop ingress: lease antes de descarga y hasta limpieza tras almacenamiento, conserva reintentos. Share de tamaño desconocido sigue pendiente (no reservar ciegamente 5 GiB para archivos pequeños).
+- Opción ARCADECLOUD_DISK_ADMISSION_LOCK_DIR: directorio privado 0700 del mismo usuario, provisionado externamente; lock por device, permite coordinar rutas distintas en mismo volumen bajo mismo usuario y namespace. Sin configuración conserva lock por directorio. No se ha configurado en EC2; no coordina usuarios distintos ni todos los productores; falta política común y cuotas. Pruebas CI pendientes, sin cambios AWS.
+
+### Fase 3 — reservas concurrentes y Share
+- Con directorio privado ARCADECLOUD_DISK_ADMISSION_LOCK_DIR configurado, mutex por dispositivo serializa admisión; cada tarea mantiene flock exclusivo en lease individual con presupuesto, sin expiración por reloj. Se suman presupuestos activos completos (conservador, puede contar espacio ya escrito), se descartan leases sin bloqueo bajo mutex, máximo 256 registros. Sin configuración se conserva bloqueo exclusivo anterior. No coordina usuarios POSIX distintos ni productores no integrados. snapshot agregado devuelve comprometido, libre, reserva y admisible conservador; falta integrar visualmente Mi nodo después de reconciliar PR #637.
+- Share: GET firmado existente, no HEAD presigned; valida Content-Length positivo en encabezados HTTP 200 antes de escribir cuerpo, adquiere lease y limita bytes al tamaño anunciado, verifica igualdad al terminar; mantiene lease hasta subida y cleanup. Tamaño desconocido se rechaza. Conserva HTTPS y validación de destinos. CI pendiente; no se configuró producción.
+
+### Fase 3/9 — métricas de reservas en Mi nodo
+- Integra snapshot agregado del volumen de Drive en NodeRuntimeStatusService exclusivamente superadmin; publicSnapshot conserva allowlist sin disk_admission. Tarjeta independiente en so-node.js: libre físico, reserva, presupuesto comprometido, leases activos y admisible conservador. No crea mutex desde snapshot; si falta configuración o mutex, muestra no disponible. Sin rutas ni identificadores. La rama #638 parte de main anterior a #637; conservar polling 60 s y tarjeta de distribución al reconciliar ambos PR.
+- Prueba añadida: admisión simultánea, rechazo sobre presupuesto, liberación parcial y total, proceso PHP independiente terminado abruptamente y recuperación. Pruebas escritas, ejecución CI pendiente. No se modificó AWS. La métrica cubre únicamente volumen y usuario POSIX visibles, no todas las instancias ni todos los productores.
+
+### Consolidación
+- Se integra el contenido del PR #637 en la rama #638 para validar ambas funcionalidades juntas, conservando polling de 60 s, distribución de disco y reservas. No implica merge en main. CI pendiente.
+
+### Correcciones de CI de la rama consolidada
+- Office: el mock HeadObject ahora proporciona ContentLength=3, consistente con el tamaño original del catálogo de prueba; limpia el lock exclusivo del workspace aislado. Se mantiene la prueba de IfMatch y el rechazo 412.
+- DOM simulado: getElementById devuelve null cuando no existe ventana, sin cambiar lógica de producción.
+- Federation Shares: cliente MariaDB usa --skip-ssl sólo para los contenedores aislados del runner en loopback, puertos 3306/3307. No cambia configuración de producción ni MySQL 8.
+- Nuevas validaciones pendientes; no fusionar sin revisar resultados.

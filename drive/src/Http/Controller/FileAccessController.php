@@ -102,10 +102,14 @@ final class FileAccessController
             $zip = $service->create($userId,$keys);
             $this->activity()->success($userId, 'zip', 'S3', null, [
                 's3.get_request' => count($keys),
+                's3.head_request' => count($keys),
             ], $started, ['items' => count($keys)]);
             $this->response->zip($zip);
         } catch (\Throwable $e) {
             if ($userId > 0) $this->activity()->failure($userId, 'zip', 'S3', $started);
+            if ($this->status($e) === 507) {
+                $this->response->zipCapacityNotice($this->request->serverString('HTTP_X_REQUESTED_WITH') === 'XMLHttpRequest');
+            }
             $this->response->text($this->status($e), 'Error: '.$e->getMessage());
         }
     }
@@ -139,7 +143,7 @@ final class FileAccessController
     private function status(\Throwable $error): int
     {
         $code=(int)$error->getCode();
-        if (in_array($code,[400,401,403,404,416,423],true)) return $code;
+        if (in_array($code,[400,401,403,404,416,423,507],true)) return $code;
         $message=strtolower($error->getMessage());
         if (str_contains($message,'protegido')) return 423;
         if (str_contains($message,'no encontrado')) return 404;

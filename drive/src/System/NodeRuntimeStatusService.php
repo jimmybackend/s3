@@ -57,6 +57,10 @@ final class NodeRuntimeStatusService
         $identity = $this->localIdentity($capability);
         $autoshutdown = $this->localAutoShutdown($capability, $activity);
 
+        $superadmin = $this->app->session()->isSuperAdmin();
+        $admission = $superadmin ? LocalDiskAdmission::snapshot($diskPath) : null;
+        $concurrency = $superadmin ? (new NodeConcurrencyService())->snapshot($capability) : [];
+
         return array_merge($this->legacy($capability, $resources), [
             'kind' => 'local',
             'scope' => 'local',
@@ -74,10 +78,10 @@ final class NodeRuntimeStatusService
             'users' => $this->users(),
             'storage_breakdown' => $this->app->session()->isSuperAdmin()
                 ? (new NodeStorageBreakdownService())->snapshot($diskPath) : null,
-            'disk_admission' => $this->app->session()->isSuperAdmin()
-                ? LocalDiskAdmission::snapshot($diskPath) : null,
-            'concurrency' => $this->app->session()->isSuperAdmin()
-                ? (new NodeConcurrencyService())->snapshot($capability) : [],
+            'disk_admission' => $this->app->session()->isSuperAdmin() ? $admission : null,
+            'concurrency' => $concurrency,
+            'operational_pressure' => $superadmin
+                ? NodeOperationalPressure::summarize($capability, $database, $concurrency, $admission, $activity) : null,
             'federation' => $this->federation(),
             'activity' => $activity,
             'autoshutdown' => $autoshutdown,

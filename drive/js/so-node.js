@@ -292,6 +292,7 @@ class ArcadeCloudOsNodeMonitor {
       this.databaseCard(node.database || {}),
       this.usersCard(node.users || {}),
       this.concurrencyCard(node),
+      this.operationalPressureCard(node.operational_pressure || {}),
       this.federationCard(node.federation || {}),
       this.activityCard(node.activity || {}),
       this.programsCard(node.programs || []),
@@ -500,7 +501,30 @@ class ArcadeCloudOsNodeMonitor {
     ]);
   }
 
-  activityCard(a) { const entries = [['Trabajos activos', a.active ?? 'No disponible']]; Object.entries(a.sources || {}).forEach(([key, value]) => entries.push([key, value ? 'Activo' : '0'])); return this.card('Actividad', entries); }
+  operationalPressureCard(p) {
+    const labels = { normal: 'Normal', warning: 'Atención', critical: 'Crítico', unknown: 'No disponible' };
+    const names = {memory:'RAM utilizada',disk:'Disco utilizado',fpm:'Ocupación respecto al máximo configurado FPM',mysql:'Conexiones MariaDB',admission:'Presupuesto de disco coordinado'};
+    const rows = [['Estado observado', labels[p.state] || 'No disponible'], ['Cobertura', p.partial === false ? 'Indicadores disponibles' : 'Parcial / no disponible']];
+    Object.entries(names).forEach(([key, name]) => {
+      const metric = p.metrics?.[key] || {};
+      rows.push([name, (metric.percent == null ? '' : metric.percent + '% · ') + (labels[metric.state] || 'No disponible')]);
+    });
+    rows.push(['Cola FPM', p.fpm_queue ?? 'No disponible'], ['Reservas activas', p.active_reservations ?? 'No disponible'],
+      ['Bytes admisibles (estimación conservadora)', p.admissible_bytes ?? 'No disponible'],
+      ['Categorías con actividad detectada', p.active_categories ?? 'No disponible'],
+      ['Capacidad de usuarios validada', 'Pendiente de pruebas de carga']);
+    const card = this.card('Presión operativa del nodo', rows);
+    card.classList.add('os-node-card-wide');
+    card.append(this.el('p', 'os-node-placeholder', 'Resumen orientativo: no autoriza operaciones ni confirma capacidad de FastDrive. No suma sesiones, conexiones, categorías y reservas como si fueran trabajos.'));
+    if (p.heavy_work_advice === 'check_fastdrive') {
+      const link = this.el('a', '', 'Consultar FastDrive para trabajos pesados');
+      link.href = 'https://fastdrive.esforzados.com/';
+      card.append(link);
+    }
+    return card;
+  }
+
+  activityCard(a) { const entries = [['Categorías con actividad detectada (no número de trabajos)', a.active ?? 'No disponible']]; Object.entries(a.sources || {}).forEach(([key, value]) => entries.push([key, value === true ? 'Actividad detectada' : value === false ? 'Sin actividad detectada' : 'No disponible'])); return this.card('Actividad', entries); }
   programsCard(programs) {
     const card = this.el('section', 'os-node-card');
     card.append(this.el('h3', '', 'Programas / Capacidades'));

@@ -103,4 +103,6 @@ try {
     $h=\ArcadeCloud\Drive\System\NodePressureHistory::record($dir,$id,$p,$now+604801);
     check($h['sample_count']===2,'Expired samples pruned without filling gaps');
     check(!str_contains($public,"'pressure_history'"),'History stays private');
+    $h=\ArcadeCloud\Drive\System\NodePressureHistory::record($dir,$id,$p,$now+605101,'timer');
+    check($h['timer_samples']===1,'Timer origin recorded');
 } finally { foreach(glob($dir.'/*') ?: [] as $p) unlink($p); rmdir($dir); }

@@ -101,6 +101,8 @@ on:
       - 'drive/src/System/**'
       - 'drive/src/Security/SessionManager.php'
       - 'drive/tests/node_concurrency_contract.php'
+      - 'drive/bin/node_pressure_collect.php'
+      - 'drive/deploy/node-pressure/**'
       - 'drive/src/System/NodeOperationalPressure.php'
       - 'drive/src/System/NodeCapabilityService.php'
       - 'drive/src/System/NodeRuntimeStatusService.php'
@@ -212,6 +214,8 @@ on:
       - 'drive/src/System/**'
       - 'drive/src/Security/SessionManager.php'
       - 'drive/tests/node_concurrency_contract.php'
+      - 'drive/bin/node_pressure_collect.php'
+      - 'drive/deploy/node-pressure/**'
       - 'drive/src/System/NodeOperationalPressure.php'
       - 'drive/src/System/NodeCapabilityService.php'
       - 'drive/src/System/NodeRuntimeStatusService.php'
@@ -317,6 +321,7 @@ jobs:
         run: |
           php drive/tests/upload_task_center_contract.php
           php -l drive/src/System/NodeOperationCounts.php
+          php -l drive/bin/node_pressure_collect.php
           php -l drive/src/System/NodePressureHistory.php
           php -l drive/src/System/NodeOperationalPressure.php
           php -l drive/src/System/NodeRuntimeStatusService.php

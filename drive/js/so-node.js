@@ -530,7 +530,7 @@ class ArcadeCloudOsNodeMonitor {
     const val = v => v == null ? 'No disponible' : String(v);
     const date = v => v == null ? 'No disponible' : new Date(v * 1000).toLocaleString('es-MX');
     const rows = [['Estado', h.available ? (h.write_ok === false ? 'Lectura disponible; nueva muestra no guardada' : 'Disponible') : 'No disponible'],
-      ['Modo', 'Muestras al consultar Mi nodo · mínimo 5 minutos'],
+      ['Modo', 'Muestras web y recolector opcional · mínimo 5 minutos'], ['Muestras del recolector retenidas', val(h.timer_samples)],
       ['Muestras retenidas (hasta 7 días)', val(h.sample_count)], ['Primera muestra', date(h.first_at)], ['Última muestra', date(h.last_at)]];
     const names = {memory:'RAM (%)',disk:'Disco (%)',fpm:'FPM (%)',mysql:'MariaDB (%)',fpm_queue:'Cola FPM',active_reservations:'Reservas activas',admissible_bytes:'Bytes admisibles'};
     Object.entries(names).forEach(([k,n]) => {
@@ -541,7 +541,7 @@ class ArcadeCloudOsNodeMonitor {
     card.classList.add('os-node-card-wide');
     const samples = Array.isArray(h.samples) ? h.samples.slice(-12).reverse() : [];
     samples.forEach(s => card.append(this.row(date(s.at), 'RAM ' + val(s.memory) + ' · disco ' + val(s.disk) + ' · FPM ' + val(s.fpm) + ' · DB ' + val(s.mysql) + ' · reservas ' + val(s.active_reservations))));
-    card.append(this.el('p','os-node-placeholder','Últimas 12 muestras observadas; los resúmenes usan todas las muestras retenidas. No existe muestreo continuo cuando Mi nodo está cerrado; los huecos no equivalen a cero ni a inactividad. MariaDB puede ser compartida. No es prueba de carga.'));
+    card.append(this.el('p','os-node-placeholder','Últimas 12 muestras observadas; los resúmenes usan todas las muestras retenidas. El recolector requiere instalación explícita; los huecos no equivalen a cero ni a inactividad. MariaDB puede ser compartida. No es prueba de carga.'));
     return card;
   }
 

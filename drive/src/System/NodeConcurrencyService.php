@@ -102,7 +102,7 @@ final class NodeConcurrencyService
         return $out;
     }
 
-    public function snapshot(array $capability): array
+    public function snapshot(array $capability, bool $includeCloudWatch = true): array
     {
         $nginx = $this->loopback('nginx-status');
         $fpm = $this->loopback('fpm-status?json');
@@ -110,7 +110,7 @@ final class NodeConcurrencyService
             'web_tcp_established' => $this->tcpWebConnections(),
             'fpm' => $fpm === null ? null : self::parseFpm($fpm),
             'fpm_configured_children' => $this->configuredChildren(),
-            'cpu_credits' => $this->credits($capability),
+            'cpu_credits' => $includeCloudWatch ? $this->credits($capability) : ['available'=>false,'reason'=>'Sondeo autónomo sin CloudWatch'],
             'validated_users' => null];
     }
 }

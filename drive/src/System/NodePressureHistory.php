@@ -11,13 +11,16 @@ final class NodePressureHistory
     private const MAX_BYTES = 1048576;
     private const FIELDS = ['memory','disk','fpm','mysql','fpm_queue','admissible_bytes','active_reservations'];
 
-    public static function observe(array $pressure, string $instanceId): array
+    public static function observe(array $pressure, string $instanceId, string $source = 'web'): array
     {
         // A verified EC2 identity prevents combining different machines on reused disks.
         if (!preg_match('/^i-[a-f0-9]{8,17}$/D', $instanceId)) return self::unavailable();
         $base = trim((string)(getenv('ARCADECLOUD_NODE_HISTORY_DIR') ?: ''));
-        if ($base === '') $base = sys_get_temp_dir() . '/arcadecloud-node-history-v1';
-        return self::record($base, $instanceId, $pressure, time());
+        if ($base === '') {
+            $persistent = '/var/lib/arcadecloud-node-history';
+            $base = is_dir($persistent) ? $persistent : sys_get_temp_dir() . '/arcadecloud-node-history-v1';
+        }
+        return self::record($base, $instanceId, $pressure, time(), $source);
     }
 
     private static function unavailable(): array
@@ -25,7 +28,7 @@ final class NodePressureHistory
         return ['available'=>false,'mode'=>'observed','interval_seconds'=>self::INTERVAL,'retention_seconds'=>self::RETENTION,'samples'=>[],'summary'=>[]];
     }
 
-    public static function record(string $directory, string $instanceId, array $pressure, int $now): array
+    public static function record(string $directory, string $instanceId, array $pressure, int $now, string $source = 'web'): array
     {
         $out = self::unavailable();
         if (!function_exists('posix_geteuid') || !preg_match('/^i-[a-f0-9]{8,17}$/D', $instanceId) || $now <= 0) return $out;
@@ -47,7 +50,7 @@ final class NodePressureHistory
             $last = $samples === [] ? null : $samples[count($samples)-1]['at'];
             $saved = true;
             if ($last === null || $now - $last >= self::INTERVAL) {
-                $sample = ['at'=>$now];
+                $sample = ['at'=>$now,'source'=>$source === 'timer' ? 'timer' : 'web'];
                 foreach (self::FIELDS as $field) {
                     $value = in_array($field,['memory','disk','fpm','mysql'],true)
                         ? ($pressure['metrics'][$field]['percent'] ?? null) : ($pressure[$field] ?? null);
@@ -64,7 +67,7 @@ final class NodePressureHistory
                 $values = array_values(array_filter(array_column($samples,$field),static fn($v): bool => $v !== null));
                 $summary[$field] = ['observed'=>count($values),'min'=>$values===[]?null:min($values),'max'=>$values===[]?null:max($values),'mean'=>$values===[]?null:round(array_sum($values)/count($values),2)];
             }
-            return array_replace($out,['available'=>true,'write_ok'=>$saved,'samples'=>array_slice($samples,-288),'sample_count'=>count($samples),'summary'=>$summary,'first_at'=>$samples[0]['at'] ?? null,'last_at'=>$samples===[]?null:$samples[count($samples)-1]['at']]);
+            return array_replace($out,['available'=>true,'write_ok'=>$saved,'samples'=>array_slice($samples,-288),'sample_count'=>count($samples),'timer_samples'=>count(array_filter($samples,static fn(array $s): bool => ($s['source'] ?? '') === 'timer')),'summary'=>$summary,'first_at'=>$samples[0]['at'] ?? null,'last_at'=>$samples===[]?null:$samples[count($samples)-1]['at']]);
         } catch (\Throwable) { return $out; }
         finally { fclose($lock); }
     }

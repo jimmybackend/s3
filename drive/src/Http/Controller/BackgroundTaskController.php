@@ -11,6 +11,7 @@ use ArcadeCloud\Drive\Http\JsonResponse;
 use ArcadeCloud\Drive\Media\MediaProcessingJobRepository;
 use ArcadeCloud\Drive\Sync\SyncJobStore;
 use ArcadeCloud\Drive\Upload\AdminMultipartUploadService;
+use ArcadeCloud\Drive\Upload\UploadTaskStore;
 use RuntimeException;
 
 /**
@@ -188,6 +189,9 @@ final class BackgroundTaskController extends AbstractJsonController
                 && AdminMultipartUploadService::isPublicUpload($job)) {
                 $actions[] = $this->uiAction('cancel', 'Cancelar subida', 'danger', true);
             }
+            if (UploadTaskStore::isBlockedPreparation($job)) {
+                $actions[] = $this->uiAction('remove_blocked', 'Eliminar subida bloqueada', 'danger', true);
+            }
             if ($status === 'failed' && in_array((string)($job['upload_mode'] ?? ''), ['chunked', 'local_put'], true)) {
                 // La recuperación de subidas locales depende del archivo disponible en el navegador.
                 $actions[] = $this->uiAction('retry_upload', 'Volver a poner en cola', 'primary', false);
@@ -237,6 +241,10 @@ final class BackgroundTaskController extends AbstractJsonController
     {
         if ($action === 'cancel') {
             return $this->app->adminMultipartUploadService()->cancelForUser($userId, $id);
+        }
+        if ($action === 'remove_blocked') {
+            $this->app->uploadTaskStore()->removeBlockedPreparation($userId, $id);
+            return 'Registro de subida bloqueada eliminado del servidor.';
         }
         if (!in_array($action, ['delete', 'dismiss'], true)) {
             throw new RuntimeException('Acción de subida no permitida.');

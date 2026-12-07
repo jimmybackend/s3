@@ -1,0 +1,26 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/../src/System/LocalDiskAdmission.php';
+use ArcadeCloud\Drive\System\LocalDiskAdmission;
+$gib = 1073741824;
+if (!LocalDiskAdmission::permits($gib, 2*$gib, 8*$gib)) throw new RuntimeException('Expected safe capacity');
+if (LocalDiskAdmission::permits($gib, $gib, 8*$gib)) throw new RuntimeException('Reserve ignored');
+if (LocalDiskAdmission::permits(1, 0, 0)) throw new RuntimeException('Unknown capacity accepted');
+if (LocalDiskAdmission::requiredBytes(100, 1) <= 200) throw new RuntimeException('Archive overhead missing');
+$root = sys_get_temp_dir() . '/arcade-lease-test-' . bin2hex(random_bytes(8));
+mkdir($root, 0700);
+try {
+    $one = LocalDiskAdmission::acquire($root, 1);
+    try { LocalDiskAdmission::acquire($root, 1); throw new LogicException('Concurrent lease accepted'); }
+    catch (RuntimeException $e) { if ($e->getCode() !== 507) throw $e; }
+    $one->release();
+    $two = LocalDiskAdmission::acquire($root, 1);
+    $two->release();
+    unlink($root . '/.arcadecloud-zip-admission.lock');
+    symlink('/etc/passwd', $root . '/.arcadecloud-zip-admission.lock');
+    try { LocalDiskAdmission::acquire($root, 1); throw new LogicException('Symlink accepted'); }
+    catch (RuntimeException $e) { if ($e->getCode() !== 507) throw $e; }
+    echo "ZIP admission OK\n";
+} finally {
+    @unlink($root . '/.arcadecloud-zip-admission.lock'); rmdir($root);
+}

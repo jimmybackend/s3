@@ -8,7 +8,8 @@ final class TemporaryZip
     public function __construct(
         public readonly string $path,
         public readonly string $downloadName,
-        private array $temporaryFiles = []
+        private array $temporaryFiles = [],
+        private ?\ArcadeCloud\Drive\System\LocalDiskAdmission $lease = null
     ) {
     }
 
@@ -17,6 +18,8 @@ final class TemporaryZip
         foreach ($this->temporaryFiles as $path) @unlink($path);
         @unlink($this->path);
         $this->temporaryFiles = [];
+        $this->lease?->release();
+        $this->lease = null;
     }
 
     public function __destruct()

@@ -180,7 +180,7 @@ final class AdminMultipartUploadService
             $aborted = $service->abortForTask($id);
             $detail = $aborted
                 ? 'Subida cancelada. Puedes eliminar su registro de Tareas.'
-                : 'Tarea cancelada. El servidor ya no tiene el estado de reanudación de esta subida.';
+                : 'Registro cancelado. No se encontró estado de reanudación local; no se pudo comprobar si quedan partes incompletas en S3.';
             $this->taskStore->put($userId, $id, ['status' => 'cancelled', 'detail' => $detail], true);
             return $detail;
         });
@@ -188,9 +188,7 @@ final class AdminMultipartUploadService
 
     public static function isPublicUpload(array $job): bool
     {
-        return ($job['source'] ?? '') === 'UP.php'
-            && ($job['upload_mode'] ?? '') === 'public_multipart'
-            && preg_match('/\Aupload-public:[a-f0-9]{32}\z/', (string)($job['id'] ?? '')) === 1;
+        return UploadTaskStore::isOrdinaryPublicUpload($job);
     }
 
     private function updateTaskProgress(int $targetUserId, array $post): array

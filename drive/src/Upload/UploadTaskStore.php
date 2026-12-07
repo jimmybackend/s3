@@ -57,6 +57,22 @@ final class UploadTaskStore
         }
     }
 
+    /** Inactivity is a warning only: a direct S3 part may still be transferring. */
+    public static function isPossiblyAbandoned(array $job): bool
+    {
+        $updated = strtotime((string)($job['updated_at'] ?? ''));
+        return in_array($job['status'] ?? '', ['queued', 'pending', 'running'], true)
+            && $updated !== false && $updated <= time() - 900;
+    }
+
+    /** Only ordinary UP.php tasks; invitation/expediente IDs use another scope. */
+    public static function isOrdinaryPublicUpload(array $job): bool
+    {
+        return ($job['source'] ?? '') === 'UP.php'
+            && ($job['upload_mode'] ?? '') === 'public_multipart'
+            && preg_match('/\Aupload-public:[a-f0-9]{32}\z/', (string)($job['id'] ?? '')) === 1;
+    }
+
     public static function isBlockedPreparation(array $job): bool
     {
         $updated = strtotime((string)($job['updated_at'] ?? ''));
@@ -207,6 +223,9 @@ final class UploadTaskStore
             if (!$job) throw new RuntimeException('Tarea de subida no encontrada.');
             if (!in_array($job['status'] ?? '', ['completed', 'failed', 'cancelled'], true)) {
                 throw new RuntimeException('Una subida activa no se puede eliminar de Tareas.');
+            }
+            if (($job['status'] ?? '') === 'failed' && self::isOrdinaryPublicUpload($job)) {
+                throw new RuntimeException('Cancela primero la transferencia multipart pendiente antes de eliminar el registro.');
             }
             $this->removeWithMarker($id);
         });

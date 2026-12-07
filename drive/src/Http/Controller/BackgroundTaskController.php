@@ -185,9 +185,10 @@ final class BackgroundTaskController extends AbstractJsonController
                 ? max(0, min(100, (int)$job['progress']))
                 : null;
             $actions = [];
-            if (in_array($status, ['queued', 'pending', 'running'], true)
-                && AdminMultipartUploadService::isPublicUpload($job)) {
-                $actions[] = $this->uiAction('cancel', 'Cancelar subida', 'danger', true);
+            $publicUpload = AdminMultipartUploadService::isPublicUpload($job);
+            $suspectedAbandoned = $publicUpload && UploadTaskStore::isPossiblyAbandoned($job);
+            if ($publicUpload && in_array($status, ['queued', 'pending', 'running', 'failed'], true)) {
+                $actions[] = $this->uiAction('cancel', $status === 'failed' ? 'Cancelar transferencia pendiente' : 'Cancelar subida', 'danger', true);
             }
             if (UploadTaskStore::isBlockedPreparation($job)) {
                 $actions[] = $this->uiAction('remove_blocked', 'Eliminar subida bloqueada', 'danger', true);
@@ -196,7 +197,8 @@ final class BackgroundTaskController extends AbstractJsonController
                 // La recuperación de subidas locales depende del archivo disponible en el navegador.
                 $actions[] = $this->uiAction('retry_upload', 'Volver a poner en cola', 'primary', false);
             }
-            if (in_array($status, ['completed','failed','cancelled'], true)) {
+            if (in_array($status, ['completed','failed','cancelled'], true)
+                && !($publicUpload && $status === 'failed')) {
                 $actions[] = $this->uiAction('delete', 'Eliminar de Tareas', 'muted', true);
             }
 
@@ -213,7 +215,8 @@ final class BackgroundTaskController extends AbstractJsonController
                 'progress_mode' => $progress === null && in_array($status, ['queued','pending','running'], true)
                     ? 'indeterminate'
                     : 'determinate',
-                'detail' => (string)($job['detail'] ?? ''),
+                'detail' => ($suspectedAbandoned ? 'Sin actividad registrada durante al menos 15 minutos. Posible subida abandonada; verifica antes de cancelar. ' : '')
+                    . (string)($job['detail'] ?? ''),
                 'created_at' => (string)($job['created_at'] ?? ''),
                 'updated_at' => (string)($job['updated_at'] ?? $job['created_at'] ?? ''),
                 'completed_at' => (string)($job['completed_at'] ?? ''),

@@ -31,6 +31,7 @@ final class UploadTaskStore
     {
         $id = $this->normalizeId($id);
         return $this->withTaskLease($id, function () use ($userId, $id, $changes, $existingOnly): array {
+            clearstatcache(true, $this->path($id) . '.removed');
             if (is_file($this->path($id) . '.removed')) {
                 throw new RuntimeException('La tarea fue eliminada; inicia una nueva subida.');
             }
@@ -71,17 +72,7 @@ final class UploadTaskStore
             if (!$job || !self::isBlockedPreparation($job)) {
                 throw new RuntimeException('La tarea no pertenece al usuario o no es una preparación bloqueada segura.');
             }
-            $path = $this->path($id);
-            // A minimal persistent marker prevents delayed browser signals recreating the JSON.
-            $marker = $path . '.removed';
-            if (file_put_contents($marker, '', LOCK_EX) === false) {
-                throw new RuntimeException('No se pudo proteger la eliminación.');
-            }
-            @chmod($marker, 0600);
-            if (!@unlink($path)) {
-                @unlink($marker);
-                throw new RuntimeException('No se pudo eliminar el registro de subida.');
-            }
+            $this->removeWithMarker($id);
         });
     }
 
@@ -207,18 +198,27 @@ final class UploadTaskStore
     public function deleteForUser(int $userId, string $id): void
     {
         $id = $this->normalizeId($id);
+        $this->withTaskLease($id, function () use ($userId, $id): void {
+            $job = $this->findForUser($userId, $id);
+            if (!$job) throw new RuntimeException('Tarea de subida no encontrada.');
+            if (!in_array($job['status'] ?? '', ['completed', 'failed', 'cancelled'], true)) {
+                throw new RuntimeException('Una subida activa no se puede eliminar de Tareas.');
+            }
+            $this->removeWithMarker($id);
+        });
+    }
+
+    private function removeWithMarker(string $id): void
+    {
         $path = $this->path($id);
-        $raw = @file_get_contents($path);
-        $job = is_string($raw) ? json_decode($raw, true) : null;
-        if (!is_array($job) || (int)($job['user_id'] ?? 0) !== $userId) {
-            throw new RuntimeException('Tarea de subida no encontrada.');
+        $marker = $path . '.removed';
+        if (file_put_contents($marker, '', LOCK_EX) === false) {
+            throw new RuntimeException('No se pudo proteger la eliminación.');
         }
-        $status = strtolower((string)($job['status'] ?? ''));
-        if (!in_array($status, ['completed', 'failed', 'cancelled'], true)) {
-            throw new RuntimeException('Una subida activa no se puede eliminar de Tareas.');
-        }
-        if (is_file($path) && !@unlink($path)) {
-            throw new RuntimeException('No se pudo eliminar la tarea de subida.');
+        @chmod($marker, 0600);
+        if (!@unlink($path)) {
+            @unlink($marker);
+            throw new RuntimeException('No se pudo eliminar el registro de subida.');
         }
     }
 

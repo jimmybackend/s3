@@ -72,6 +72,8 @@ final class NodeRuntimeStatusService
             'nginx' => $this->nginx($services),
             'database' => $database,
             'users' => $this->users(),
+            'concurrency' => $this->app->session()->isSuperAdmin()
+                ? (new NodeConcurrencyService())->snapshot($capability) : [],
             'federation' => $this->federation(),
             'activity' => $activity,
             'autoshutdown' => $autoshutdown,
@@ -298,12 +300,17 @@ final class NodeRuntimeStatusService
 
     private function users(): array
     {
+        $out = ['registered' => null, 'online_available' => false,
+            'message' => 'Presencia estimada del Drive local: sesión observada en 2 min, actividad en 5 min. Incluye sondeos; no cuenta usuarios de otros dominios.'];
         try {
             $result = $this->app->db()->query('SELECT COUNT(*) FROM Users');
             $row = $result?->fetch_row(); $result?->free();
-            return ['registered' => is_array($row) ? (int)$row[0] : null, 'online_available' => false,
-                'message' => 'Sesiones en línea no disponibles actualmente; las sesiones PHP no registran presencia global fiable.'];
-        } catch (Throwable) { return ['registered' => null, 'online_available' => false, 'message' => 'Sesiones en línea no disponibles actualmente.']; }
+            $out['registered'] = is_array($row) ? (int)$row[0] : null;
+        } catch (Throwable) {}
+        if ($this->app->session()->isSuperAdmin()) {
+            try { $out = array_merge($out, (new NodePresenceStore())->snapshot()); } catch (Throwable) {}
+        }
+        return $out;
     }
 
     private function federation(): array

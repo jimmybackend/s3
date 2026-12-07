@@ -252,13 +252,18 @@ final class FederationReplicaService
                     }
                     if ($sourceUrls === []) $sourceUrls[] = (string)$offer['source_url'];
 
+                    $lease = \ArcadeCloud\Drive\System\LocalDiskAdmission::acquire(
+                        sys_get_temp_dir(),
+                        \ArcadeCloud\Drive\System\LocalDiskAdmission::federationBytes((int)$offer['size_bytes'])
+                    );
+                    $tmp = '';
+                    try {
                     $download = (new FederationMultiSourceDownloader())->download(
                         $sourceUrls,
                         (int)$offer['size_bytes'],
                         (string)$offer['content_id']
                     );
                     $tmp = (string)$download['path'];
-                    try {
                         $s3Key = $this->replicaS3Key((string)$offer['origin_node_id'], (string)$offer['resource_id']);
                         $this->app->s3()->putObject([
                             'Bucket' => $this->app->bucket(),
@@ -286,7 +291,8 @@ final class FederationReplicaService
                         $this->replicas->markStored($offerId, $s3Key);
                         $stored++;
                     } finally {
-                        @unlink($tmp);
+                        if ($tmp !== '') @unlink($tmp);
+                        $lease->release();
                     }
                 }
                 $this->announceStored($this->replicas->job($offerId) ?? $job);

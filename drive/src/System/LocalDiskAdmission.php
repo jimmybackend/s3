@@ -5,7 +5,7 @@ namespace ArcadeCloud\Drive\System;
 
 use RuntimeException;
 
-/** Local admission lease: one ZIP producer per shared temporary directory. */
+/** Local admission lease shared by ZIP and Federation producers in the same temporary directory. */
 final class LocalDiskAdmission
 {
     private const MIN_RESERVE = 536870912;
@@ -21,6 +21,15 @@ final class LocalDiskAdmission
         }
         // Original files + archive + bounded metadata and compression overhead.
         return $sourceBytes * 3 + $entries * 65536 + 16777216;
+    }
+
+    public static function federationBytes(int $sourceBytes): int
+    {
+        if ($sourceBytes < 0 || $sourceBytes > 5368709120) {
+            throw new RuntimeException(self::MESSAGE, 507);
+        }
+        // Parts and assembled file coexist; allow extra space for transfer overhead.
+        return $sourceBytes * 3 + 16777216;
     }
 
     public static function permits(int $required, int $free, int $total): bool

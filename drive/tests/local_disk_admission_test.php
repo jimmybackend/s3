@@ -6,11 +6,12 @@ $gib = 1073741824;
 if (!LocalDiskAdmission::permits($gib, 2*$gib, 8*$gib)) throw new RuntimeException('Expected safe capacity');
 if (LocalDiskAdmission::permits($gib, $gib, 8*$gib)) throw new RuntimeException('Reserve ignored');
 if (LocalDiskAdmission::permits(1, 0, 0)) throw new RuntimeException('Unknown capacity accepted');
+if (LocalDiskAdmission::federationBytes(100) <= 200) throw new RuntimeException('Federation overhead missing');
 if (LocalDiskAdmission::requiredBytes(100, 1) <= 200) throw new RuntimeException('Archive overhead missing');
 $root = sys_get_temp_dir() . '/arcade-lease-test-' . bin2hex(random_bytes(8));
 mkdir($root, 0700);
 try {
-    $one = LocalDiskAdmission::acquire($root, 1);
+    $one = LocalDiskAdmission::acquire($root, LocalDiskAdmission::federationBytes(0));
     try { LocalDiskAdmission::acquire($root, 1); throw new LogicException('Concurrent lease accepted'); }
     catch (RuntimeException $e) { if ($e->getCode() !== 507) throw $e; }
     $one->release();

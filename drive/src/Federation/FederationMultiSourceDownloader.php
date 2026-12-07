@@ -85,6 +85,9 @@ final class FederationMultiSourceDownloader
                 }
                 $nodesUsed[(string)$part['url']] = true;
             }
+        } catch (\Throwable $error) {
+            @unlink($tmp);
+            throw $error;
         } finally {
             fclose($out);
             foreach ($parts as $part) @unlink((string)$part['path']);

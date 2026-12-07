@@ -20,6 +20,8 @@ on:
       - 'drive/css/activity-costs.css'
       - 'drive/src/Activity/**'
       - 'drive/src/Aws/AwsCostService.php'
+      - 'drive/src/Aws/CostCacheBudget.php'
+      - 'drive/tests/cost_cache_budget_test.php'
       - 'drive/src/Aws/ComprehendFileService.php'
       - 'drive/src/Aws/PollyFileService.php'
       - 'drive/src/Aws/TextractFileService.php'
@@ -79,6 +81,8 @@ jobs:
       - name: Validate PHP syntax
         run: |
           set -euo pipefail
+          php -l drive/src/Aws/CostCacheBudget.php
+          php drive/tests/cost_cache_budget_test.php
           for f in \
             drive/activity_costs.php \
             drive/background_tasks.php \

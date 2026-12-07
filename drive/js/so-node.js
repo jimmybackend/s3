@@ -283,6 +283,7 @@ class ArcadeCloudOsNodeMonitor {
       this.phpNginxCard(node.php || {}, node.nginx || {}),
       this.databaseCard(node.database || {}),
       this.usersCard(node.users || {}),
+      this.concurrencyCard(node),
       this.federationCard(node.federation || {}),
       this.activityCard(node.activity || {}),
       this.programsCard(node.programs || []),
@@ -419,6 +420,39 @@ class ArcadeCloudOsNodeMonitor {
     };
     return card;
   }
+  concurrencyCard(node) {
+    const u = node.users || {}, db = node.database || {}, c = node.concurrency || {};
+    const f = c.fpm || {}, n = c.nginx || {}, credits = c.cpu_credits || {};
+    const val = v => v == null ? 'No disponible' : String(v);
+    const pair = (used, max) => used == null || max == null ? 'No disponible' : used + ' / ' + max;
+    const card = this.card('Capacidad y concurrencia del nodo', [
+      ['Usuarios registrados (Drive)', val(u.registered)],
+      ['Usuarios en línea (observados últimos 2 min)', val(u.online_users)],
+      ['Usuarios activos últimos 5 min (Drive)', val(u.active_5m)],
+      ['Sesiones recientes (Drive)', val(u.sessions)],
+      ['Procesos PHP actuales (host, incluye maestros)', val(node.php?.workers)],
+      ['Máximo PHP-FPM (configuración pool Drive)', val(c.fpm_configured_children)],
+      ['Procesos PHP ocupados / libres (pool Drive)', pair(f.active_processes, f.idle_processes)],
+      ['Peticiones FPM en espera', val(f.listen_queue)],
+      ['Pico de cola FPM', val(f.max_listen_queue)],
+      ['Veces que FPM alcanzó su límite', val(f.max_children_reached)],
+      ['Conexiones Nginx activas (todos los vhosts)', val(n.active)],
+      ['Nginx leyendo / escribiendo / esperando', n.active == null ? 'No disponible' : [n.reading,n.writing,n.waiting].join(' / ')],
+      ['Peticiones Nginx acumuladas', val(n.requests)],
+      ['TCP web establecidas (host, puertos 80/443)', val(c.web_tcp_established)],
+      ['Conexiones MariaDB', pair(db.threads_connected, db.max_connections)],
+      ['Pico histórico MariaDB', pair(db.max_used_connections, db.max_connections)],
+      ['Créditos CPU disponibles', credits.available ? val(credits.balance) : (credits.reason || 'No disponible')],
+      ['Créditos CPU cobrados (último período observado)', val(credits.charged)],
+      ['Fecha de muestra CloudWatch', val(credits.sample_at)],
+      ['Capacidad de usuarios validada', c.validated_users == null ? 'Pendiente de prueba de carga' : val(c.validated_users)]
+    ]);
+    card.classList.add('os-node-card-wide');
+    card.append(this.el('p', 'os-node-placeholder', 'Nginx, TCP y MariaDB reflejan recursos compartidos del nodo; la presencia corresponde al Drive local e incluye sondeos automáticos. No equivale a usuarios humanos activos de todos los dominios. FPM corresponde al pool Drive; otros pools requieren instrumentación adicional.'));
+    if (!c.fpm || !c.nginx) card.append(this.el('p', 'os-node-placeholder', 'Para métricas completas de FPM y Nginx habilita el diagnóstico local privado en el EC2.'));
+    return card;
+  }
+
   usersCard(users) { return this.card('Usuarios / Sesiones', [['Usuarios registrados', users.registered ?? 'No disponible'], ['Sesiones abiertas', users.online_available ? users.sessions : 'No disponible'], ['Definición', users.message || '—']]); }
   federationCard(f) {
     return this.card('FederationCloud local', [

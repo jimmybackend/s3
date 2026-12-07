@@ -13,7 +13,7 @@ Alcance: Drive (EC2 pequeño), procesamiento/Office (EC2 grande), S3 y convivenc
 | Fase | Trabajo | Estado | Evidencia y siguiente aceptación |
 | --- | --- | --- | --- |
 | 1 | Auditoría del almacenamiento local | En análisis | Hallazgos iniciales abajo; falta barrido exhaustivo de escrituras, retención y rutas activas |
-| 2 | Distribución del almacenamiento local en Mi nodo | Pendiente | Diseño y métricas reales con exclusión de solapamientos y caché; vista exclusiva superusuario |
+| 2 | Distribución del almacenamiento local en Mi nodo | Implementado (parcial, CI pendiente) | Diseño y métricas reales con exclusión de solapamientos y caché; vista exclusiva superusuario |
 | 3 | Protección contra saturación | Pendiente | Límites + reservas con pruebas de concurrencia |
 | 4 | Generación ZIP sin disco pequeño | Pendiente | Sustituir camino local por streaming/Lambda/nodo grande con control de accesos y cancelación |
 | 5 | FederationCloud | Pendiente | Integridad SHA-256, multipart/streaming, limpieza y compatibilidad |
@@ -91,6 +91,17 @@ No cambiar IAM, SG, instancias, EBS, Nginx en producción ni recursos S3 sin aut
 
 - CI del commit 0d5b96ef2611: Security, OOP, Activity y navegador aprobados; contrato Web OS principal aprobado. El contrato web_os_pending_fixes_smoke.php exige intervalo obsoleto de 30 s; so-node.js usa 15 s con ventana abierta. Se ajusta solo la expectativa; nuevo monitor deberá usar caché independiente del polling. Nuevas validaciones pendientes.
 
+### Fase 2 — primera implementación
+- PR #636 fusionado en main 65712a8f5612 con cuatro workflows aprobados.
+- Servicio NodeStorageBreakdownService: solo superusuario, APCu TTL 300 s y bloqueo, 20.000 entradas/0,8 s/profundidad 32, bloques asignados, mismo dispositivo, sin seguir symlinks, deduplicación hardlinks, exclusión de raíces anidadas. Sin APCu no se explora. Raíces obtenidas del código y convenciones Linux; rutas reales de DB/logs/apps deben verificarse por nodo. Datos no medidos nulos, parciales como límite inferior, resto sin clasificar (no equivale a otros archivos exactos). No se escanea / ni se usa sudo.
+- Vista en Mi nodo y prueba de filesystem aislado integrada al workflow Web OS. CI y producción pendientes; Fase 1 sigue parcial y protección de admisión aún pendiente. No se modificó AWS.
+
+### Ajuste de carga solicitado por el propietario
+- Mi nodo: consulta al abrir y cada 60 s solo mientras visible; pausa al cerrar o minimizar; reanuda al restaurar. Se elimina consulta inicial con ventana cerrada y temporizador de barra de tareas; la barra conserva última muestra, no es un monitor en tiempo real cerrado. Se conserva actualización manual y tras acciones explícitas, sin sondeo por eventos de tareas. Cuenta regresiva local no fuerza consulta al llegar a cero. El caché de almacenamiento continúa en 300 s.
+- CI inicial d6d61a3927b8: seguridad/OOP/costos aprobados; Web OS falló porque la condición de parcialidad de apps contaminaba una raíz Git explícita; se corrige y conserva prueba. Diagnóstico local falló por textos antiguos de MySQL; se alinea contrato con etiquetas presentes. Backup MariaDB falló por TLS requerido por cliente nuevo contra contenedor aislado sin TLS; --skip-ssl únicamente para comandos loopback del job MariaDB de CI, no producción. Nueva CI pendiente.
+
+- Revisión 03273c52bdd5: GitHub Actions OOP startup_failure sin jobs, demás workflows no iniciados. Se detectó otro contrato obsoleto de 30 s en node_diagnostics_contract_smoke.php y descripción antigua de cuenta regresiva; se alinean con política de 60 s. No se desactivan pruebas ni protecciones. CI pendiente.
+
 ## Fase 3 — primera protección ZIP (rama independiente)
 - Admisión antes de descargar: autorización por archivo, HeadObject para tamaño y ETag, GetObject condicionado por IfMatch, validación de tamaño, máximo 1000 objetos, presupuesto conservador de 3x origen + 64 KiB por entrada + 16 MiB; reserva del mayor entre 512 MiB y 10% del volumen. Sin medición válida se rechaza. Una operación ZIP simultánea por directorio temporal mediante flock no bloqueante, mantenida hasta limpiar el ZIP servido. HTTP 507 con orientación a FastDrive sin encenderlo. No es reserva global: otros productores aún no coordinan y namespaces PrivateTmp/pools separados pueden tener locks independientes. POSIX y espacio del volumen deben verificarse. No cambia descargas directas S3. Prueba aislada añadida; CI y producción pendientes. La alerta modal y reanudación de selección siguen pendientes.
 
@@ -110,3 +121,6 @@ No cambiar IAM, SG, instancias, EBS, Nginx en producción ni recursos S3 sin aut
 ### Fase 3/9 — métricas de reservas en Mi nodo
 - Integra snapshot agregado del volumen de Drive en NodeRuntimeStatusService exclusivamente superadmin; publicSnapshot conserva allowlist sin disk_admission. Tarjeta independiente en so-node.js: libre físico, reserva, presupuesto comprometido, leases activos y admisible conservador. No crea mutex desde snapshot; si falta configuración o mutex, muestra no disponible. Sin rutas ni identificadores. La rama #638 parte de main anterior a #637; conservar polling 60 s y tarjeta de distribución al reconciliar ambos PR.
 - Prueba añadida: admisión simultánea, rechazo sobre presupuesto, liberación parcial y total, proceso PHP independiente terminado abruptamente y recuperación. Pruebas escritas, ejecución CI pendiente. No se modificó AWS. La métrica cubre únicamente volumen y usuario POSIX visibles, no todas las instancias ni todos los productores.
+
+### Consolidación
+- Se integra el contenido del PR #637 en la rama #638 para validar ambas funcionalidades juntas, conservando polling de 60 s, distribución de disco y reservas. No implica merge en main. CI pendiente.

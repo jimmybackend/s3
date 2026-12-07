@@ -37,3 +37,12 @@ if (!str_contains((string)$controller, 'Sólo el superusuario puede programar ma
     throw new RuntimeException('Se perdió la protección del mantenimiento.');
 }
 echo "OK: resumen público y política de almacenamiento, mantenimiento protegido.\n";
+
+$cloudCard = strpos((string)$source, '<span>Disco Cloud</span><strong>1 TB</strong>');
+$osDiskCard = strpos((string)$source, '<span>Disco del SO total</span><strong data-node-field="disk_total">');
+if ($cloudCard === false || $osDiskCard === false || $cloudCard >= $osDiskCard
+    || !str_contains((string)$source, '<span>Disco del SO usado</span>')
+    || !str_contains((string)$source, '<span>Disco del SO libre</span>')) {
+    throw new RuntimeException('El resumen debe separar el almacenamiento Cloud del disco del SO.');
+}
+echo "OK: capacidad Cloud antes del disco local, sin alterar sus métricas.\n";

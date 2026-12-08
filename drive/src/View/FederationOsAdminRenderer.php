@@ -112,7 +112,7 @@ final class FederationOsAdminRenderer
           id="btnServerAdmin"
           class="d-none"
           data-csrf="<?= $h($serverAdminCsrf) ?>"
-          data-endpoint="/server-settings.php"
+          data-endpoint="<?= $embed ? 'server-settings.php' : '../server-settings.php' ?>"
           aria-hidden="true"></button>
 
   <section class="os-node-card os-node-card-wide" id="modalServerAdmin">

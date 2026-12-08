@@ -25,10 +25,26 @@ final class TranscriptionReconciler
 
     public function __construct(
         private mysqli $db,
-        private TranscriptionFileService $files,
-        private TranscribeServiceClient $transcribe,
+        private TranscriptionFileService|\Closure $files,
+        private TranscribeServiceClient|\Closure $transcribe,
         private ActivityCostRecorder $activity
     ) {
+    }
+
+    private function files(): TranscriptionFileService
+    {
+        if ($this->files instanceof \Closure) {
+            $this->files = ($this->files)();
+        }
+        return $this->files;
+    }
+
+    private function transcribe(): TranscribeServiceClient
+    {
+        if ($this->transcribe instanceof \Closure) {
+            $this->transcribe = ($this->transcribe)();
+        }
+        return $this->transcribe;
     }
 
     public function run(int $limit = 250): array
@@ -77,7 +93,7 @@ final class TranscriptionReconciler
             if ($jobName === '') continue;
 
             try {
-                $result = $this->transcribe->getTranscriptionJob([
+                $result = $this->transcribe()->getTranscriptionJob([
                     'TranscriptionJobName' => $jobName,
                 ]);
                 $job = is_array($result['TranscriptionJob'] ?? null)
@@ -133,7 +149,7 @@ final class TranscriptionReconciler
                         $params['NextToken'] = $nextToken;
                     }
 
-                    $page = $this->transcribe->listTranscriptionJobs($params);
+                    $page = $this->transcribe()->listTranscriptionJobs($params);
                     foreach ((array)($page['TranscriptionJobSummaries'] ?? []) as $summary) {
                         if (!is_array($summary)) continue;
 
@@ -253,7 +269,7 @@ final class TranscriptionReconciler
             return;
         }
 
-        $result = $this->files->status($userId, $jobName, $fileKey);
+        $result = $this->files()->status($userId, $jobName, $fileKey);
         if ((string)($result['status'] ?? '') !== 'COMPLETED') {
             throw new RuntimeException('AWS devolvió un estado distinto de COMPLETED al reconciliar.');
         }
@@ -278,7 +294,7 @@ final class TranscriptionReconciler
             ? $meta['subtitle_formats']
             : [];
 
-        $result = $this->files->recoverCompletedFromS3(
+        $result = $this->files()->recoverCompletedFromS3(
             $userId,
             $jobName,
             $fileKey,

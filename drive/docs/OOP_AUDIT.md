@@ -13,7 +13,7 @@
 - JavaScript runtime marcados para migración/revisión: **0**
 - Tests JavaScript separados del objetivo OOP de runtime: **14**
 - JavaScript OOP con fachada `window` de compatibilidad: **8**
-- Clientes AJAX detectados: **64** módulos / **132** llamadas
+- Clientes AJAX detectados: **64** módulos / **133** llamadas
 - JSON analizados: **10**; inválidos: **0**
 
 ## Criterio
@@ -185,7 +185,7 @@
 | `drive/set_file_security.php` | 10 | thin endpoint | 0 | — | — | — | — |
 | `drive/setup/api.php` | 15 | thin endpoint | 0 | — | — | — | — |
 | `drive/setup/index.php` | 91 | view/entrypoint | 0 | — | — | — | — |
-| `drive/so.php` | 2404 | view/entrypoint | 0 | — | — | — | — |
+| `drive/so.php` | 2410 | view/entrypoint | 0 | — | — | — | — |
 | `drive/src/Activity/AccountingProfile.php` | 35 | class/module | 1 | — | — | — | — |
 | `drive/src/Activity/ActivityCostRecorder.php` | 158 | class/module | 1 | — | — | — | — |
 | `drive/src/Activity/ActivityCostRepository.php` | 255 | class/module | 1 | — | ⚠️ | — | — |
@@ -217,13 +217,13 @@
 | `drive/src/Application/DrivePageViewModel.php` | 18 | class/module | 1 | — | — | — | — |
 | `drive/src/Application/FileAccessService.php` | 114 | class/module | 1 | — | — | — | — |
 | `drive/src/Application/FileKeyRotationService.php` | 68 | class/module | 1 | — | ⚠️ | — | — |
-| `drive/src/Application/FileListService.php` | 194 | class/module | 1 | — | ⚠️ | — | — |
+| `drive/src/Application/FileListService.php` | 195 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Application/FileMutationService.php` | 210 | class/module | 1 | — | — | — | — |
 | `drive/src/Application/FileSearchService.php` | 159 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Application/FolderDetailCatalogService.php` | 258 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Application/FolderDocumentService.php` | 324 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Application/FolderMutationService.php` | 363 | class/module | 1 | — | — | — | — |
-| `drive/src/Application/FolderQueryService.php` | 224 | class/module | 1 | — | — | — | — |
+| `drive/src/Application/FolderQueryService.php` | 243 | class/module | 1 | — | — | — | — |
 | `drive/src/Application/MoveJobService.php` | 348 | class/module | 1 | — | — | — | — |
 | `drive/src/Application/NativeDrivePolicy.php` | 38 | class/module | 1 | — | — | — | — |
 | `drive/src/Application/NativeDriveService.php` | 41 | class/module | 1 | — | — | — | — |
@@ -391,7 +391,7 @@
 | `drive/src/Http/Controller/NavigationController.php` | 42 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/NodeStatusController.php` | 156 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/OfficeDocumentController.php` | 53 | class/module | 1 | — | ⚠️ | — | — |
-| `drive/src/Http/Controller/OsPreferencesController.php` | 109 | class/module | 1 | — | — | — | — |
+| `drive/src/Http/Controller/OsPreferencesController.php` | 119 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/PersonalAwsController.php` | 110 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/PollyTaskController.php` | 347 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Http/Controller/PublicShareController.php` | 423 | class/module | 1 | — | — | — | — |
@@ -452,7 +452,7 @@
 | `drive/src/Security/SessionManager.php` | 209 | class/module | 1 | ⚠️ | — | — | — |
 | `drive/src/Security/SuperAdminReauthenticationService.php` | 89 | class/module | 1 | — | — | — | — |
 | `drive/src/Security/UserDirectoryRepository.php` | 72 | class/module | 1 | — | ⚠️ | — | — |
-| `drive/src/Security/UserOsPreferencesRepository.php` | 111 | class/module | 1 | — | ⚠️ | — | — |
+| `drive/src/Security/UserOsPreferencesRepository.php` | 138 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Security/UserOsPreferencesSchemaService.php` | 34 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Security/UserProfileRepository.php` | 117 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Security/UserProfileService.php` | 183 | class/module | 1 | — | — | — | — |
@@ -471,7 +471,7 @@
 | `drive/src/Sharing/ShareTokenStore.php` | 182 | class/module | 1 | — | — | — | — |
 | `drive/src/Storage/FileRecordRepository.php` | 180 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Storage/FolderMutationRepository.php` | 326 | class/module | 1 | — | ⚠️ | — | — |
-| `drive/src/Storage/FolderRepository.php` | 143 | class/module | 1 | — | ⚠️ | — | — |
+| `drive/src/Storage/FolderRepository.php` | 180 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Storage/MoveJobStore.php` | 335 | class/module | 1 | — | — | — | — |
 | `drive/src/Storage/S3ObjectCopyService.php` | 54 | class/module | 1 | — | — | — | — |
 | `drive/src/Storage/StorageObjectNameCodec.php` | 117 | class/module | 1 | — | — | — | — |
@@ -642,7 +642,7 @@
 | `drive/tests/user_identity_presenter_smoke.php` | 30 | test script | 0 | — | — | — | — |
 | `drive/tests/user_profile_validator_smoke.php` | 72 | test script | 0 | — | — | — | — |
 | `drive/tests/web_os_clipboard_contract_smoke.php` | 126 | test script | 0 | — | — | — | — |
-| `drive/tests/web_os_contract_smoke.php` | 689 | test script | 0 | — | — | — | — |
+| `drive/tests/web_os_contract_smoke.php` | 718 | test script | 0 | — | — | — | — |
 | `drive/tests/web_os_desktop_shell_smoke.php` | 20 | test script | 0 | — | — | — | — |
 | `drive/tests/web_os_file_applications_smoke.php` | 21 | test script | 0 | — | — | — | — |
 | `drive/tests/web_os_interactions_theme_smoke.php` | 30 | test script | 0 | — | — | — | — |
@@ -741,13 +741,13 @@
 | `drive/js/move-tasks.js` | 262 | class/module | DriveMoveTasks | — | — | — |
 | `drive/js/notebook.js` | 268 | class/module | NotebookEditor | — | — | — |
 | `drive/js/obtenerFiltros.js` | 125 | class/module | ObtenerFiltrosModule | — | — | — |
-| `drive/js/os-media-cloud.js` | 1244 | class/module | ArcadeCloudMediaCloud | — | — | — |
-| `drive/js/os-window-manager.js` | 1394 | class/module | ArcadeCloudEventBus, ArcadeCloudWindowLayoutConfig, ArcadeCloudImageWindowFit, ArcadeCloudWindowManager, ExplorerWindowFactory, ArcadeCloudExplorerWindow, ArcadeCloudDesktopRuntime | — | — | — |
+| `drive/js/os-media-cloud.js` | 1274 | class/module | ArcadeCloudMediaCloud | — | — | — |
+| `drive/js/os-window-manager.js` | 1401 | class/module | ArcadeCloudEventBus, ArcadeCloudWindowLayoutConfig, ArcadeCloudImageWindowFit, ArcadeCloudWindowManager, ExplorerWindowFactory, ArcadeCloudExplorerWindow, ArcadeCloudDesktopRuntime | — | — | — |
 | `drive/js/page-task-manager.js` | 119 | class/module | ArcadeCloudPageTaskManager | — | — | — |
 | `drive/js/pdf-pantalla-completa.js` | 45 | class/module | PdfPantallaCompletaModule | — | — | — |
 | `drive/js/polly-background.js` | 306 | class/module | PollyBackgroundModule | — | — | — |
 | `drive/js/polly.js` | 1009 | class/module | PollyModule | — | abrirModalGrabarAudio, abrirModalPolly, abrirModalRekognition, abrirModalTraducir, abrirModalTranscribir, copiarTextract | window functions: abrirModalGrabarAudio, abrirModalPolly, abrirModalRekognition, abrirModalTraducir, abrirModalTranscribir, copiarTextract, copiarTraducido, copiarTx |
-| `drive/js/profile.js` | 289 | class/module | UserProfileModule | — | — | — |
+| `drive/js/profile.js` | 327 | class/module | UserProfileModule | — | — | — |
 | `drive/js/recargarPagina.js` | 27 | class/module | RecargarPaginaModule | — | — | — |
 | `drive/js/server-admin.js` | 415 | class/module | ServerAdminModule | — | — | — |
 | `drive/js/setup.js` | 192 | class/module | ArcadeCloudSetup | — | — | — |
@@ -766,7 +766,7 @@
 | `drive/js/so-search.js` | 292 | class/module | ArcadeCloudOsSearch | — | — | — |
 | `drive/js/so-share.js` | 290 | class/module | ArcadeCloudOsShare | — | — | — |
 | `drive/js/so-terminal.js` | 314 | class/module | ArcadeCloudOsTerminal | — | — | — |
-| `drive/js/so.js` | 1528 | class/module | ArcadeCloudOsShell | — | — | — |
+| `drive/js/so.js` | 1557 | class/module | ArcadeCloudOsShell | — | — | — |
 | `drive/js/soportesMediaTypes.js` | 397 | class/module | SoportesMediaTypesModule | — | — | — |
 | `drive/js/storage-usage.js` | 51 | class/module | StorageUsageModule | — | — | — |
 | `drive/js/subir-chunked.js` | 594 | class/module | SubirChunkedModule | — | — | — |
@@ -853,7 +853,7 @@
 | `drive/js/so-search.js` | 2 | 0 | 0 | 1 | 2 |
 | `drive/js/so-share.js` | 2 | 0 | 0 | 1 | 2 |
 | `drive/js/so-terminal.js` | 2 | 0 | 0 | 2 | 5 |
-| `drive/js/so.js` | 2 | 0 | 0 | 1 | 3 |
+| `drive/js/so.js` | 3 | 0 | 0 | 2 | 4 |
 | `drive/js/soportesMediaTypes.js` | 2 | 1 | 0 | 2 | 9 |
 | `drive/js/storage-usage.js` | 1 | 0 | 0 | 1 | 3 |
 | `drive/js/subir-chunked.js` | 4 | 1 | 0 | 1 | 11 |

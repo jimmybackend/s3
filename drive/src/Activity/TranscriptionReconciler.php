@@ -64,6 +64,10 @@ final class TranscriptionReconciler
             ];
         }
 
+        // Initialize once outside per-job recovery handlers, preserving fatal startup errors.
+        $this->transcribe();
+        $this->files();
+
         $byCorrelation = [];
         foreach ($pending as $event) {
             $correlation = trim((string)($event['CorrelationId'] ?? ''));

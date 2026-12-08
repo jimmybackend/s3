@@ -25,7 +25,7 @@ class DescargaUnoModule {
       // Obtiene query param de un href
       function getParamFromHref(href, key) {
         try {
-          const url = new URL(href, window.location.origin);
+          const url = new URL(href, window.location.href);
           return url.searchParams.get(key) || '';
         } catch { return ''; }
       }

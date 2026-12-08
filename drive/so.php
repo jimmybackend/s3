@@ -61,10 +61,19 @@ $currentRoute = $app->userStoragePath()->normalizeForUser(
     $userId
 );
 $isDrive3dNativeActions = (string)($_GET['_drive3d_actions'] ?? '') === 'native';
-if (!$isDrive3dNativeActions) $session->set('ruta_actual', $currentRoute);
+if (!$isDrive3dNativeActions && (string)($_GET['_folder_stats'] ?? '') !== '1') $session->set('ruta_actual', $currentRoute);
 $isExplorerFragment = (string)($_GET['_os_fragment'] ?? '') === 'explorer';
 $isDrive3dActions = in_array((string)($_GET['_drive3d_actions'] ?? ''), ['1', 'native'], true);
 $loadExplorer = $isExplorerFragment || $isDrive3dActions;
+// An explicit information request must not load the explorer or change its state.
+if ($isExplorerFragment && (string)($_GET['_folder_stats'] ?? '') === '1') {
+    header('Content-Type: application/json; charset=UTF-8');
+    header('Cache-Control: private, no-store');
+    $stats = $app->fileListService()->descendantFolderStats($userId, [$currentRoute]);
+    $value = $stats[$currentRoute] ?? ['bytes' => 0, 'date' => ''];
+    echo json_encode(['bytes' => $value['bytes'], 'formatted' => FileViewHelper::formatBytes((int)$value['bytes']), 'date' => $value['date']], JSON_INVALID_UTF8_SUBSTITUTE);
+    exit;
+}
 $visibleRoute = $app->folderQueryService()->displayPathForUser($userId, $currentRoute);
 $visibleBreadcrumbs = $loadExplorer ? $app->folderQueryService()->breadcrumbsForUser($userId, $currentRoute) : [];
 
@@ -158,17 +167,6 @@ foreach ($folderRows as $row) {
 }
 
 usort($folders, static fn(array $a, array $b): int => strnatcasecmp((string)$a['name'], (string)$b['name']));
-// Descendant totals are calculated only on explicit request, not during navigation.
-if ($loadExplorer && (string)($_GET['_folder_stats'] ?? '') === '1') {
-    header('Content-Type: application/json; charset=UTF-8');
-    header('Cache-Control: private, no-store');
-    $stats = $app->fileListService()->descendantFolderStats($userId, [$currentPrefix]);
-    $value = $stats[$currentPrefix] ?? ['bytes' => 0, 'date' => ''];
-    echo json_encode(['bytes' => $value['bytes'], 'formatted' => FileViewHelper::formatBytes((int)$value['bytes']), 'date' => $value['date']], JSON_INVALID_UTF8_SUBSTITUTE);
-    exit;
-}
-
-
 $nodeSnapshot = (new NodeCapabilityService())->snapshot(__DIR__);
 
 $federationNodeName = '';
@@ -464,7 +462,8 @@ if ($isDrive3dNativeActions) ob_start();
         <div class="os-folder-info-grid">
           <div><span>Ruta</span><strong><?= $e($visibleRoute) ?></strong></div>
           <div><span>Archivos</span><strong><?= $folderFileTotal ?></strong></div>
-          <div><span>Peso</span><strong><?= $e($formatBytes($folderBytes)) ?></strong></div>
+          <div><span>Peso directo</span><strong><?= $e($formatBytes($folderBytes)) ?></strong></div>
+          <div><span>Peso acumulado</span><strong data-folder-total-bytes aria-live="polite">Por consultar</strong></div>
           <div><span>Subcarpetas</span><strong><?= count($folders) ?></strong></div>
           <div><span>Visibles (página)</span><strong><?= $pageVisibleFiles ?></strong></div>
           <div><span>Bloqueados (página)</span><strong><?= $pageLockedFiles ?></strong></div>

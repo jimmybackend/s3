@@ -111,7 +111,7 @@ final class FileListService
 
     /**
      * Aggregate files in each requested folder, including all descendants.
-     * Uses the existing FileS3 user/route/size/date columns and a single grouped DB query.
+     * Uses the existing FileS3 catalog and restricts each query to a requested prefix.
      * @param list<string> $prefixes
      * @return array<string,array{bytes:int,date:string}>
      */
@@ -124,24 +124,25 @@ final class FileListService
         }
         if ($userId <= 0 || !$stats) return $stats;
 
+        // A requested prefix is literal, including underscores and percent signs.
+        // Escape LIKE metacharacters; do not enumerate the user's entire catalog.
         $stmt = $this->prepare(
-            'SELECT Ruta, COALESCE(SUM(Tamano), 0) AS bytes, MAX(Fecha) AS latest
-             FROM FileS3 WHERE user_id_ = ? AND Found = 1 GROUP BY Ruta'
+            "SELECT COALESCE(SUM(Tamano), 0) AS bytes, MAX(Fecha) AS latest
+             FROM FileS3 WHERE user_id_ = ? AND Found = 1 AND Ruta LIKE ? ESCAPE '!'"
         );
-        $stmt->bind_param('i', $userId);
-        $stmt->execute();
-        $result = $stmt->get_result();
-        while ($row = $result->fetch_assoc()) {
-            $route = rtrim(str_replace('\\\\', '/', (string) ($row['Ruta'] ?? '')), '/') . '/';
+        try {
             foreach ($stats as $prefix => &$value) {
-                if (!str_starts_with($route, $prefix)) continue;
-                $value['bytes'] += max(0, (int) ($row['bytes'] ?? 0));
-                $date = (string) ($row['latest'] ?? '');
-                if ($date > $value['date']) $value['date'] = $date;
+                $pattern = strtr($prefix, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+                $stmt->bind_param('is', $userId, $pattern);
+                $stmt->execute();
+                $row = $stmt->get_result()->fetch_assoc() ?: [];
+                $value['bytes'] = max(0, (int) ($row['bytes'] ?? 0));
+                $value['date'] = (string) ($row['latest'] ?? '');
             }
             unset($value);
+        } finally {
+            $stmt->close();
         }
-        $stmt->close();
         return $stats;
     }
 

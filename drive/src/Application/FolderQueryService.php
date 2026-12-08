@@ -96,7 +96,12 @@ final class FolderQueryService
         }
         if ($prefixes === []) return [];
         $root = $this->normalizePrefix($this->paths->rootForUser($userId));
-        $rows = $this->repository->listHierarchyRows($userId);
+        $keys = [];
+        foreach ($prefixes as $prefix) {
+            $target = $this->normalizePrefix($this->paths->normalizeForUser($prefix, $userId));
+            foreach ($this->ancestorKeys($root, $target) as $key) $keys[$key] = true;
+        }
+        $rows = $this->repository->listRowsByPrefixes($userId, array_keys($keys));
         $resolved = [];
         $result = [];
         foreach (array_unique($prefixes) as $prefix) {
@@ -121,7 +126,7 @@ final class FolderQueryService
 
         $root = $this->normalizePrefix($this->paths->rootForUser($userId));
         $target = $this->normalizePrefix($this->paths->normalizeForUser($prefix, $userId));
-        $rows = $this->repository->listHierarchyRows($userId);
+        $rows = $this->repository->listRowsByPrefixes($userId, $this->ancestorKeys($root, $target));
         $byPrefix = [];
         foreach ($rows as $row) {
             $rowPrefix = $this->normalizePrefix((string)($row['Prefix'] ?? ''));
@@ -161,6 +166,20 @@ final class FolderQueryService
             array_unshift($chain, ['label' => 'Mi Drive', 'route' => $root]);
         }
         return $chain;
+    }
+
+    /** Only path components within the authenticated user's root. */
+    private function ancestorKeys(string $root, string $target): array
+    {
+        $keys = [$root];
+        if (!str_starts_with($target, $root)) return $keys;
+        $cursor = $root;
+        foreach (explode('/', trim(substr($target, strlen($root)), '/')) as $segment) {
+            if ($segment === '') continue;
+            $cursor .= $segment . '/';
+            $keys[] = $cursor;
+        }
+        return $keys;
     }
 
     private function displayPathFromRows(string $root, string $target, array $rows): string

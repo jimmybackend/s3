@@ -108,7 +108,13 @@ webOsContract(str_contains($paths['drive'], 'ArcadeCloud OS'), 'enlace del menú
 webOsContract(str_contains($paths['shell'], "requireAuthenticated('index.php')"), 'so.php exige sesión autenticada');
 webOsContract(str_contains($paths['shell'], 'ensureRoot($userId)'), 'so.php provisiona únicamente la raíz del usuario');
 webOsContract(str_contains($paths['shell'], 'normalizeForUser('), 'ruta solicitada se limita con UserStoragePath');
-webOsContract(str_contains($paths['shell'], 'listHierarchyRows($userId)'), 'carpetas se consultan con user_id autenticado');
+webOsContract(str_contains($paths['shell'], 'listDirectChildren($userId, $currentPrefix)') && !str_contains($paths['shell'], 'listHierarchyRows($userId)'), 'carpetas se consultan por usuario y nivel actual');
+webOsContract(str_contains($paths['shell'], '$fileState = $loadExplorer ?') && str_contains($paths['shell'], '$folderRows = $loadExplorer ?'), 'el escritorio no consulta contenido del explorador al iniciar');
+webOsContract(str_contains($paths['folder_repository'], 'ParentPrefix = ? AND Found = 1') && str_contains($paths['folder_repository'], 'Prefix IN ({$marks})'), 'repositorio restringe hijos y antecesores a claves de catálogo');
+webOsContract(str_contains($paths['folder_query_service'], 'listRowsByPrefixes($userId, $this->ancestorKeys($root, $target))'), 'breadcrumbs consultan sólo los antecesores');
+webOsContract(str_contains($paths['shell'], 'descendantFolderStats($userId, [$currentRoute])') && str_contains($paths['js'], "url.searchParams.set('_folder_stats', '1')"), 'peso acumulado se consulta explícitamente para la carpeta seleccionada');
+webOsContract(str_contains($paths['file_list_service'], "Ruta LIKE ? ESCAPE '!'") && !str_contains($paths['file_list_service'], 'GROUP BY Ruta'), 'estadísticas acotadas al prefijo literal');
+webOsContract(str_contains($paths['js'], 'live.isConnected && live.dataset.explorerRoute === route'), 'respuesta de información no reemplaza otra ventana o ruta');
 webOsContract(str_contains($paths['shell'], 'fileListService()->load($userId, $currentRoute'), 'archivos se listan por usuario y ruta normalizada');
 webOsContract(!str_contains($paths['shell'], 'listObjects'), 'Web OS no lista S3 para navegar');
 webOsContract(!str_contains($paths['shell'], 'Data2/'), 'Web OS no presenta raíces físicas ajenas hardcodeadas');

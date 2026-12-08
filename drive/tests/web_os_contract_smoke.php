@@ -354,7 +354,20 @@ webOsContract(str_contains($paths['shell'], '<?php if ($isSuperAdmin): ?>'), 'co
 webOsContract(str_contains($paths['shell'], 'ARCADECLOUD_OS_APPEARANCE'), 'preferencias guardadas se entregan al Web OS');
 webOsContract(str_contains($paths['appearance_js'], 'saveRemote()'), 'apariencia persiste cambios en el usuario');
 webOsContract(str_contains($paths['preferences_repository'], 'os_preferences'), 'repositorio almacena preferencias JSON');
-webOsContract(str_contains($paths['preferences_endpoint'], 'array_replace_recursive($repository->find('), 'guardado conserva claves JSON ajenas y mezcla tamaños por aplicación');
+// The merge now runs inside the repository transaction, not in the controller.
+$preferenceMergeSource = explode('private function readStored(', explode('public function mergePatch(', $paths['preferences_repository'], 2)[1] ?? '', 2)[0];
+$preferenceLockPosition = strpos($preferenceMergeSource, '$this->readStored($userId, true)');
+$preferenceMergePosition = strpos($preferenceMergeSource, 'array_replace_recursive(');
+webOsContract(
+    str_contains($paths['preferences_endpoint'], 'mergePatch($session->userId(), $patch, $nodeKey)')
+    && str_contains($preferenceMergeSource, '$this->db->begin_transaction()')
+    && $preferenceLockPosition !== false && $preferenceMergePosition !== false
+    && $preferenceLockPosition < $preferenceMergePosition
+    && str_contains($preferenceMergeSource, 'array_replace_recursive(is_array($current) ? $current : [], $patch)')
+    && str_contains($preferenceMergeSource, '$this->db->commit()')
+    && str_contains($preferenceMergeSource, '$this->db->rollback()'),
+    'guardado conserva claves JSON ajenas y mezcla tamaños por aplicación bajo bloqueo de fila'
+);
 webOsContract(str_contains($paths['preferences_endpoint'], "'windowPreferences'") && str_contains($paths['preferences_endpoint'], "'width'") && str_contains($paths['preferences_endpoint'], "'height'"), 'endpoint persiste tamaños en Users.os_preferences');
 webOsContract(str_contains($paths['appearance_js'], 'chromeOpacity: 96') && str_contains($paths['appearance_js'], 'Math.max(0') && str_contains($paths['appearance_js'], "'--os-chrome-opacity'"), 'apariencia permite transparencia real hasta 0% para ventana, menú y chrome');
 webOsContract(str_contains($paths['preferences_endpoint'], "'chromeOpacity' => max(0") && str_contains($paths['preferences_endpoint'], "'windowOpacity' => max(0"), 'endpoint persiste opacidades desde cero');

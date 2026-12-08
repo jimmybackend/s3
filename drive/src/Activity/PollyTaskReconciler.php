@@ -20,9 +20,17 @@ final class PollyTaskReconciler
 {
     public function __construct(
         private mysqli $db,
-        private PollyFileService $files,
+        private PollyFileService|\Closure $files,
         private ActivityCostRecorder $activity
     ) {
+    }
+
+    private function files(): PollyFileService
+    {
+        if ($this->files instanceof \Closure) {
+            $this->files = ($this->files)();
+        }
+        return $this->files;
     }
 
     public function run(int $limit = 250): array
@@ -89,7 +97,7 @@ final class PollyTaskReconciler
         }
 
         $started = microtime(true);
-        $result = $this->files->taskStatus($userId, [
+        $result = $this->files()->taskStatus($userId, [
             'task_id' => $taskId,
             'from_key' => $fileKey,
         ]);
@@ -151,7 +159,7 @@ final class PollyTaskReconciler
         string $taskId,
         array $metadata
     ): string {
-        $result = $this->files->discardTask($userId, [
+        $result = $this->files()->discardTask($userId, [
             'task_id' => $taskId,
             'from_key' => $fileKey,
         ]);

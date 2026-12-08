@@ -13,7 +13,7 @@ class ArcadeCloudEventBus extends EventTarget {
  * transient state and is deliberately absent from this configuration. */
 class ArcadeCloudWindowLayoutConfig {
   static MOBILE_BREAKPOINT = 700;
-  static DESKTOP_PERSISTENCE_BREAKPOINT = 1180;
+  static DESKTOP_PERSISTENCE_BREAKPOINT = 700;
   static DEFINITIONS = Object.freeze({
     explorer: { width: .42, height: .42, minWidth: 320, minHeight: 260 },
     tool:     { width: .42, height: .42, minWidth: 320, minHeight: 260 },
@@ -57,10 +57,13 @@ class ArcadeCloudImageWindowFit {
   static bind(win, element, image, manager, record) {
     if (!win || !element || !image) return;
     element.classList.add('os-image-window');
-    if (record) record.autoImageFit = true;
+    if (record) {
+      record.manualGeometry = Boolean(manager?.preferences?.[record.preferenceKey]);
+      record.autoImageFit = !record.manualGeometry;
+    }
     const fit = () => {
       if (!element.isConnected || !image.naturalWidth || !image.naturalHeight ||
-          record?.maximized || element.classList.contains('is-maximized')) return;
+          record?.manualGeometry || record?.maximized || element.classList.contains('is-maximized')) return;
       const title = element.querySelector('.os-window-titlebar');
       const status = element.querySelector('.os-statusbar');
       const chromeHeight = (title?.getBoundingClientRect().height || 42) +
@@ -318,7 +321,7 @@ class ArcadeCloudWindowManager {
 
   preferenceKey(app, slot = 0) {
     const base = ArcadeCloudWindowLayoutConfig.key(app);
-    return app === 'explorer' && slot > 0 ? `${base}-${slot}` : base;
+    return app === 'explorer' && slot > 0 ? `${base}-${slot}` : String(app || base).toLowerCase().replace(/[^a-z0-9-]/g, '') || base;
   }
 
   allocatePreferenceSlot(app) {
@@ -351,7 +354,7 @@ class ArcadeCloudWindowManager {
   preferred(app, key = '') {
     if (!this.usesDesktopPersistence()) return this.defaultGeometry(app);
     const preferenceKey = key || this.preferenceKey(app);
-    const legacy = app === 'explorer' && preferenceKey === 'explorer-1' ? this.preferences.explorer : this.preferences[app];
+    const legacy = app === 'explorer' && preferenceKey === 'explorer-1' ? this.preferences.explorer : this.preferences[app] || this.preferences[ArcadeCloudWindowLayoutConfig.key(app)];
     const saved = this.preferences[preferenceKey] || (preferenceKey === this.preferenceKey(app) || preferenceKey === 'explorer-1' ? legacy : null);
     return saved ? this.clampGeometry(app, saved) : this.defaultGeometry(app);
   }
@@ -432,7 +435,7 @@ class ArcadeCloudWindowManager {
     if (!config.endpoint || !config.csrf) return;
     try {
       await this.window.fetch(config.endpoint, {
-        method: 'POST', credentials: 'same-origin',
+        method: 'POST', credentials: 'same-origin', keepalive: true,
         headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': config.csrf },
         body: JSON.stringify({ windowPreference: { app: preferenceKey, ...normalized } })
       });
@@ -440,7 +443,7 @@ class ArcadeCloudWindowManager {
   }
 
   persistCurrentGeometry(record) {
-    if (!record || record.autoImageFit || record.maximized || !this.usesDesktopPersistence()) return;
+    if (!record || record.maximized || !this.usesDesktopPersistence()) return;
     const rect = record.element.getBoundingClientRect?.();
     if (!rect?.width || !rect?.height) return;
     const geometry = this.clampGeometry(record.app, {
@@ -1130,8 +1133,12 @@ class ArcadeCloudDesktopRuntime {
       record.preferredGeometry = { ...(record.preferredGeometry || {}), left: element.style.left, top: element.style.top };
     };
     const stop = stopEvent => {
-      move(stopEvent);
-      this.manager.persistCurrentGeometry(record);
+      if (stopEvent.type === 'pointerup') {
+        move(stopEvent);
+        record.autoImageFit = false;
+        record.manualGeometry = true;
+        this.manager.persistCurrentGeometry(record);
+      }
       element.classList.remove('is-dragging');
       handle.removeEventListener('pointermove', move);
       handle.removeEventListener('pointerup', stop);

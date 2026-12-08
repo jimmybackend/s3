@@ -376,7 +376,7 @@ final class NodeRuntimeStatusService
         $test = $installed ? $this->command(['nginx', '-t'], 2.0) : ['ok' => false, 'output' => 'El comando nginx no está disponible en PATH.', 'code' => 127];
         $versionProbe = $installed ? $this->command(['nginx', '-v'], 1.0) : ['output' => ''];
         $message = $this->sanitizeLine($test['output']);
-        $permission = !$test['ok'] && (str_contains(strtolower($message), 'permission denied') || str_contains(strtolower($message), 'operation not permitted'));
+        $permission = !$test['ok'] && (str_contains(strtolower($test['output']), 'permission denied') || str_contains(strtolower($test['output']), 'operation not permitted'));
         $stats = $this->processStats('nginx');
         return ['service' => $this->service($services, 'nginx.service'), 'version' => $this->sanitizeLine($versionProbe['output']), 'config_status' => $test['ok'] ? 'ok' : (!$installed ? 'command_unavailable' : ($permission ? 'permission_denied' : 'error')),
             'config_ok' => (bool)$test['ok'], 'config_message' => $permission ? 'No disponible por permisos' : $message,

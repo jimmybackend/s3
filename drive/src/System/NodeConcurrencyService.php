@@ -40,11 +40,7 @@ final class NodeConcurrencyService
 
     private function configuredChildren(): ?int
     {
-        // This is the installer-managed Drive pool only, not every pool on the host.
-        $path = '/etc/php-fpm-drive.d/arcadecloud-drive.conf';
-        $body = @file_get_contents($path, false, null, 0, 65536);
-        if (!is_string($body) || !preg_match('/^\s*pm\.max_children\s*=\s*(\d+)\s*(?:;[^\r\n]*)?$/m', $body, $m)) return null;
-        return (int)$m[1] > 0 ? (int)$m[1] : null;
+        return NodeDomainInventory::drivePool()['max_children'] ?? null;
     }
 
     private function tcpWebConnections(): ?int

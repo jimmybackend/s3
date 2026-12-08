@@ -62,6 +62,8 @@ check($p['state']==='warning','FPM queue warns independently of configured maxim
 $p = NodeOperationalPressure::summarize($cap,$db,$con,['available'=>true,'admissible_bytes'=>0],[]);
 check($p['state']==='critical','No admissible budget is critical');
 check(!str_contains($public, "'operational_pressure'"),'Pressure stays private');
+$rounded = NodeOperationalPressure::summarize(array_replace($cap,['memory_available_bytes'=>72.1,'disk_free_bytes'=>73.6]),$db,$con,$ad,[]);
+check($rounded['metrics']['memory']['percent']===27.9 && $rounded['metrics']['disk']['percent']===26.4,'Stable decimal percentages');
 echo "OK: operational pressure classification.\n";
 
 require_once __DIR__ . '/../src/System/NodeOperationCounts.php';

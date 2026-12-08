@@ -6,20 +6,32 @@ namespace ArcadeCloud\Drive\System;
 final class NodeDomainInventory
 {
     private const POOLS = [
-        'drive' => '/etc/php-fpm-drive.d/arcadecloud-drive.conf',
+        'drive' => ['/etc/php-fpm-drive.d/drive.conf', '/etc/php-fpm-drive.d/arcadecloud-drive.conf'],
+        'chat' => ['/etc/php-fpm.d/www.conf'],
+        'campus' => ['/etc/php-fpm.d/campusvidaplena.conf'],
     ];
 
     public static function snapshot(): array
     {
         $rows = [];
-        foreach (self::POOLS as $app => $path) {
-            $body = @file_get_contents($path, false, null, 0, 65537);
-            $rows[$app] = is_string($body) && strlen($body) <= 65536
-                ? self::parsePool($body) : null;
+        foreach (self::POOLS as $app => $paths) {
+            $rows[$app] = self::readPool($paths);
         }
-        // Other deployments must be inspected before adding trusted pool paths.
-        return ['drive'=>$rows['drive'],'chat'=>null,'campus'=>null,
-            'scope'=>'local_config_only','routing_verified'=>false,'shared_capacity_verified'=>false];
+        return $rows + ['scope'=>'local_config_only','routing_verified'=>false,'shared_capacity_verified'=>false];
+    }
+
+    public static function drivePool(): ?array
+    {
+        return self::readPool(self::POOLS['drive']);
+    }
+
+    /** Fixed candidates only; ambiguity or unreadable config remains unknown. */
+    private static function readPool(array $paths): ?array
+    {
+        $found = array_values(array_filter($paths, static fn(string $path): bool => is_file($path)));
+        if (count($found) !== 1) return null;
+        $body = @file_get_contents($found[0], false, null, 0, 65537);
+        return is_string($body) && strlen($body) <= 65536 ? self::parsePool($body) : null;
     }
 
     public static function parsePool(string $body): ?array

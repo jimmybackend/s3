@@ -547,6 +547,8 @@ a{text-decoration:none;color:inherit}
 .os-launcher-profile img,.os-launcher-profile .os-avatar{width:42px;height:42px;border-radius:50%;object-fit:cover;flex:0 0 42px}
 .os-launcher-header strong,.os-launcher-header span{display:block}
 .os-launcher-header span{font-size:.72rem;color:var(--os-soft);margin-top:3px}
+.os-launcher-header .os-launcher-profile .os-avatar{display:inline-flex;align-items:center;justify-content:center;text-align:center;line-height:1;margin:0;padding:0;box-sizing:border-box;overflow:hidden;font-size:.95rem;color:var(--os-accent-2)}
+.os-launcher-header .os-launcher-profile .os-avatar img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
 .os-launcher .os-launcher-power{
   width:38px;height:38px;flex:0 0 38px;margin-left:auto;padding:0;border:1px solid rgba(255,107,107,.32);
   border-radius:9px;background:rgba(255,107,107,.08);color:var(--os-danger-text);display:inline-flex;align-items:center;

@@ -36,6 +36,8 @@ try {
     unlink($root . '/.arcadecloud-zip-admission.lock');
     putenv('ARCADECLOUD_DISK_ADMISSION_LOCK_DIR=' . $root);
     mkdir($root . '/work', 0700);
+    $initial = LocalDiskAdmission::snapshot($root);
+    if (!$initial['available'] || $initial['active'] !== 0 || $initial['committed_bytes'] !== 0) throw new RuntimeException('Fresh coordination directory must be observable');
     $first = LocalDiskAdmission::acquire($root, 1);
     $second = LocalDiskAdmission::acquire($root . '/work', 2);
     $snapshot = LocalDiskAdmission::snapshot($root);

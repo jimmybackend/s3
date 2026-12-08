@@ -601,8 +601,8 @@ if ($isDrive3dNativeActions) ob_start();
 
       <div class="os-statusbar os-explorer-statusbar">
         <div class="os-folder-summary" aria-label="Resumen de carpeta">
-          <span><?= count($folders) ?> carpetas · <?= $folderFileTotal ?> archivos · <?= $e($formatBytes($folderBytes)) ?> directos</span>
-          <span>Visibles <?= $pageVisibleFiles ?> · Bloqueados <?= $pageLockedFiles ?> · Protegidos abiertos <?= $pageProtectedOpenFiles ?> · Filtrados <?= $fileTotal ?> · Página <?= $page ?>/<?= $pages ?></span>
+          <span><?= count($folders) ?> carpetas · <?= $folderFileTotal ?> archivos · <?= $e($formatBytes($folderBytes)) ?> directos</span> ·
+          <span><?= $pageVisibleFiles ?> visibles · <?= $pageLockedFiles ?> bloqueados · <?= $pageProtectedOpenFiles ?> protegidos abiertos · Filtrados <?= $fileTotal ?> · Página <?= $page ?>/<?= $pages ?></span> ·
           <span>Peso acumulado: <strong data-folder-total-summary>Consultar ⓘ</strong></span>
         </div>
         <button type="button"

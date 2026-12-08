@@ -994,6 +994,7 @@ class ArcadeCloudOsShell {
         const open = panel.hidden;
         panel.hidden = !open;
         button.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) this.loadFolderTotal(live);
         return;
       }
 
@@ -1015,6 +1016,28 @@ class ArcadeCloudOsShell {
         });
       }
     });
+  }
+
+  async loadFolderTotal(live) {
+    const output = live?.querySelector('[data-folder-total-bytes]');
+    const route = live?.dataset.explorerRoute;
+    if (!output || !route || output.dataset.loading === '1') return;
+    output.dataset.loading = '1';
+    output.textContent = 'Consultando…';
+    try {
+      const url = new URL('so.php', this.window.location.href);
+      url.searchParams.set('ruta', route);
+      url.searchParams.set('_os_fragment', 'explorer');
+      url.searchParams.set('_folder_stats', '1');
+      const response = await this.window.fetch(url, { credentials: 'same-origin', cache: 'no-store' });
+      if (!response.ok) throw new Error('No disponible');
+      const data = await response.json();
+      if (live.isConnected && live.dataset.explorerRoute === route) output.textContent = String(data.formatted || 'No disponible');
+    } catch {
+      if (live.isConnected && live.dataset.explorerRoute === route) output.textContent = 'No disponible';
+    } finally {
+      delete output.dataset.loading;
+    }
   }
 
   bindSelectionActions() {

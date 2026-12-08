@@ -244,6 +244,9 @@ webOsContract(str_contains($paths['shell'], 'href="notebook.php" target="_blank"
 webOsContract(str_contains($paths['shell'], '<span>Notebook</span>') && str_contains($paths['shell'], 'href="notebook.php" target="_blank" rel="noopener"'), 'Notebook permanece disponible desde el escritorio en nueva pestaña');
 webOsContract(str_contains($paths['shell'], 'nodeKey: <?= json_encode($osPreferenceNodeKey'), 'shell entrega la identidad del nodo al gestor de apariencia');
 webOsContract(str_contains($paths['preferences_repository'], "'nodes' => []") && str_contains($paths['preferences_repository'], 'FOR UPDATE'), 'preferencias compartidas en DB se aíslan por nodo sin perder actualizaciones concurrentes');
+webOsContract(!str_contains($paths['preferences_node_resolver'], 'HTTP_HOST'), 'identidad de preferencias independiente del dominio solicitado');
+webOsContract(str_contains($paths['appearance_js'], 'portableWallpaper(') && str_contains($paths['preferences_endpoint'], "'mobileAppearance'"), 'fondos relativos y apariencia móvil independiente en JSON');
+webOsContract(!str_contains($paths['shell'], 'href="https://drive.esforzados.com/up.php"'), 'subida local conserva el prefijo de instalación');
 webOsContract(str_contains($paths['preferences_node_resolver'], 'NodeIdentityService') && str_contains($paths['preferences_node_resolver'], "return 'host:'"), 'nodo de preferencias se resuelve por FederationCloud con fallback local');
 $desktopNode = strpos($paths['shell'], 'data-node-local-label');
 $desktopData = strpos($paths['shell'], '<span>Mis datos</span>');
@@ -665,9 +668,9 @@ webOsContract(str_contains($paths['federation_admin_renderer'], 'federationAbout
 webOsContract(str_contains($paths['federation_admin_renderer'], 'federationProviderPendingList'), 'Acerca de muestra solicitudes de proveedor');
 webOsContract(str_contains($paths['federation_admin_renderer'], 'modalServerAdmin'), 'Acerca de integra configuración del servidor');
 webOsContract(str_contains($paths['federation_admin_renderer'], 'federationAboutModeration'), 'Acerca de integra moderación');
-webOsContract(str_contains($paths['federation_admin_js'], "/federationcloud/nodes.php"), 'Acerca de usa ruta estable del directorio FederationCloud');
-webOsContract(str_contains($paths['federation_admin_js'], "/federationcloud/provider-admin.php"), 'solicitudes usan endpoint absoluto de proveedores');
-webOsContract(str_contains($paths['federation_admin_js'], "/federationcloud/moderation-api.php"), 'Acerca de consulta moderación con ruta absoluta');
+webOsContract(str_contains($paths['federation_admin_js'], "federationcloud/nodes.php"), 'Acerca de usa ruta estable del directorio FederationCloud');
+webOsContract(str_contains($paths['federation_admin_js'], "federationcloud/provider-admin.php"), 'solicitudes usan endpoint relativo de proveedores');
+webOsContract(str_contains($paths['federation_admin_js'], "federationcloud/moderation-api.php"), 'Acerca de consulta moderación con ruta relativa');
 webOsContract(str_contains($paths['server_admin_js'], 'dataset.endpoint'), 'configuración del servidor acepta endpoint reutilizable');
 webOsContract(str_contains($paths['moderation_renderer'], 'federation-moderation-embedded'), 'moderación soporta modo embebido');
 
@@ -692,7 +695,7 @@ webOsContract(
     && str_contains($paths['system_panel_css'], '.os-system-shell .os-node-card-wide'),
     'piel compartida replica las primitivas exactas de Mi nodo'
 );
-webOsContract(substr_count($paths['moderation_renderer'], "/federationcloud/moderation-api.php") >= 3, 'moderación embebida usa endpoint absoluto para leer, decidir y desbloquear');
+webOsContract(substr_count($paths['moderation_renderer'], 'moderation-api.php') >= 3 && str_contains($paths['moderation_renderer'], '$embed ? "federationcloud/" : ""'), 'moderación usa endpoint relativo según contexto');
 
 webOsContract(str_contains($paths['shell'], 'id="osNodeHealthButton"') && str_contains($paths['shell'], 'id="osNodeHealthPopover"'), 'barra de tareas muestra foco de estado del nodo local');
 webOsContract(str_contains($paths['shell'], 'id="osResourceHistoryButton"') && str_contains($paths['shell'], 'data-node-spark="network"'), 'barra de tareas integra mini gráficas Linux de CPU, RAM, red y disco');

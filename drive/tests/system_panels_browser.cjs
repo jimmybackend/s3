@@ -10,6 +10,7 @@ const views = {about:render('about'), moderation:render('moderation'), ec2:rende
 (async()=>{
  const browser = await chromium.launch({headless:true, args:['--no-sandbox']});
  try {
+ for (const mount of ['', '/drive']) {
  const page = await browser.newPage({viewport:{width:360,height:800}});
  const errors=[]; const posts=[]; const calls=[];
  let officeActivity=0;
@@ -19,7 +20,10 @@ const views = {about:render('about'), moderation:render('moderation'), ec2:rende
  page.on('dialog', d=>d.accept());
  let ec2State='stopped', rdsState='stopped';
  await page.route('**/*', async route=>{
-  const req=route.request(), url=new URL(req.url()); calls.push(url.pathname);
+  const req=route.request(), url=new URL(req.url());
+  if (mount && !url.pathname.startsWith(mount + '/')) return route.fulfill({status:404,body:'Escaped application mount'});
+  if (mount) url.pathname=url.pathname.slice(mount.length);
+  calls.push(url.pathname);
   const json = value=>route.fulfill({contentType:'application/json',body:JSON.stringify(value)});
   if(req.method()==='POST') posts.push({path:url.pathname,body:req.postData(),headers:req.headers()});
   if(url.pathname==='/__office_activity') {officeActivity++; return json({ok:true});}
@@ -43,18 +47,19 @@ const views = {about:render('about'), moderation:render('moderation'), ec2:rende
    if(url.pathname.endsWith('os-window-manager.js')) body=body.slice(0,body.lastIndexOf("if (typeof window !== 'undefined')"));
    return route.fulfill({contentType:url.pathname.endsWith('.css')?'text/css':'text/javascript',body});
   }
-  if(url.pathname==='/so.php') return route.fulfill({contentType:'text/html',body:`<!doctype html><html><head>${['so.css','personal-tools.css','os-system-panel.css','federation-os-admin.css','federation-moderation.css'].map(x=>`<link rel="stylesheet" href="/css/${x}">`).join('')}</head><body class="arcade-os"><div id="federationToolbar"></div><div id="federationApp"></div><div id="tool" class="os-tool-body"></div><script src="/js/os-window-manager.js"></script><script src="/js/so-federation.js"></script></body></html>`});
+  if(url.pathname==='/so.php') return route.fulfill({contentType:'text/html',body:`<!doctype html><html><head>${['so.css','personal-tools.css','os-system-panel.css','federation-os-admin.css','federation-moderation.css'].map(x=>`<link rel="stylesheet" href="${mount}/css/${x}">`).join('')}</head><body class="arcade-os"><div id="federationToolbar"></div><div id="federationApp"></div><div id="tool" class="os-tool-body"></div><script src="${mount}/js/os-window-manager.js"></script><script src="${mount}/js/so-federation.js"></script></body></html>`});
   return route.fulfill({status:404,body:'Unexpected fixture URL'});
  });
- await page.goto('http://arcade.test/so.php');
+ await page.goto('http://arcade.test'+mount+'/so.php');
  for(let repeat=0;repeat<2;repeat++){
   await page.evaluate(()=>window.ArcadeCloudOsFederation.openView('about'));
   await page.waitForFunction(()=>document.querySelector('#federationAboutNodeName')?.textContent==='Drive');
   assert.equal(await page.locator('#modalServerAdmin').evaluate(e=>e.closest('#federationApp')!==null),true,'server settings stay inside Federation');
+  await page.waitForFunction(()=>!document.getElementById('modalServerAdmin')?.textContent.includes('Cargando configuración administrada…'));
   assert(calls.includes('/server-settings.php'),'admin settings loaded with preserved role');
   assert.equal(await page.locator('.os-node-card h3').first().evaluate(e=>parseFloat(getComputedStyle(e).fontSize)<18),true);
   assert.equal(await page.locator('#federationApp').evaluate(e=>e.scrollWidth<=e.clientWidth+1),true,'no mobile horizontal overflow');
-  await page.locator('a[href="/federationcloud/moderation.php?embed=1"]').click();
+  await page.locator('a[href="federationcloud/moderation.php?embed=1"]').click();
   await page.waitForSelector('[data-decision="confirm"]');
   for(const decision of ['confirm','reject']){
    await page.locator('.decision-reason').fill('fixture review reason');
@@ -84,6 +89,7 @@ const views = {about:render('about'), moderation:render('moderation'), ec2:rende
  assert(posts.some(p=>p.headers['x-federation-moderation-csrf']==='moderation-fixture'),'moderation CSRF preserved');
  assert.deepEqual(errors,[],'no JavaScript errors while reopening panels');
  for(const width of [320,768,1440,1920]){await page.setViewportSize({width,height:900});assert.equal(await page.locator('#tool').evaluate(e=>e.scrollWidth<=e.clientWidth+1),true,`EC2 overflow at ${width}`);}
+ if (!mount) {
  await page.clock.install();
  await page.goto('http://arcade.test/office-fixture');
  await page.waitForFunction(()=>document.getElementById('officeFrame').contentDocument.getElementById('remote'));
@@ -96,10 +102,13 @@ const views = {about:render('about'), moderation:render('moderation'), ec2:rende
  await page.frameLocator('#officeFrame').locator('#remote').press('A');
  await page.clock.runFor(25000);
  assert.equal(officeActivity,3,'remote keyboard resets activity');
- await page.goto('http://arcade.test/so.php');
+ await page.goto('http://arcade.test'+mount+'/so.php');
  await page.clock.runFor(60000);
  assert.equal(officeActivity,3,'leaving Office ends all activity');
  assert.deepEqual(errors,[],'no JavaScript errors in Office wrapper');
- console.log('System panels browser: embedded/reopen/moderation/EC2/RDS/mobile OK');
+ }
+ await page.close();
+ console.log('System panels browser: embedded/reopen/moderation/EC2/RDS/mobile OK at '+(mount || '/'));
+ }
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -105,6 +105,9 @@ final class OsPreferencesController
                 if (is_string($titlebarColor) && ($titlebarColor === '' || preg_match('/\A#[0-9a-f]{6}\z/i', $titlebarColor) === 1)) {
                     $patch['windowTitlebarColor'] = strtolower($titlebarColor);
                 }
+                if (($payload['appearanceMode'] ?? '') === 'mobile') {
+                    $patch = ['mobileAppearance' => $patch];
+                }
             }
             $repository = new UserOsPreferencesRepository($app->db());
             $nodeKey = OsPreferenceNodeResolver::resolve();

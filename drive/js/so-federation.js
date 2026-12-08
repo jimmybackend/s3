@@ -25,7 +25,7 @@ class ArcadeCloudOsFederationApp {
       const href = link.getAttribute('href');
       if (href.startsWith('#')) {
         event.preventDefault(); this.host.querySelector(href)?.scrollIntoView({ block: 'start' });
-      } else if (href === '/federationcloud/moderation.php?embed=1') {
+      } else if (href === 'federationcloud/moderation.php?embed=1') {
         event.preventDefault(); this.openView('moderation');
       }
     });

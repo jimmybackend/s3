@@ -32,4 +32,14 @@ transcribeRecoveryContract(str_contains($reconciler, "'reconciled_by' => \$recon
 transcribeRecoveryContract(str_contains($tasks, "'output_route'"), 'centro de tareas expone carpeta de salida');
 transcribeRecoveryContract(str_contains($tasksJs, 'refreshDriveIfRelevant'), 'ventana Drive visible se actualiza cuando aparece el resultado');
 
+$polly = (string)file_get_contents($repo . '/drive/src/Activity/PollyTaskReconciler.php');
+$pollyCli = (string)file_get_contents($repo . '/drive/bin/polly_reconcile.php');
+$transcribeCli = (string)file_get_contents($repo . '/drive/bin/transcribe_reconcile.php');
+transcribeRecoveryContract(str_contains($pollyCli, 'static fn(): PollyFileService'), 'Polly CLI defers file service');
+transcribeRecoveryContract(str_contains($transcribeCli, 'static fn(): TranscriptionFileService') && str_contains($transcribeCli, 'return $client ??='), 'Transcribe CLI defers and shares AWS client');
+transcribeRecoveryContract(str_contains($polly, 'if ($pending !== []) $this->files();'), 'Polly initializes provider only with pending work');
+$empty = strpos($reconciler, 'if ($pending === [])');
+$initialize = strpos($reconciler, '$this->transcribe();', $empty === false ? 0 : $empty);
+$iterate = strpos($reconciler, '$byCorrelation = [];');
+transcribeRecoveryContract($empty !== false && $initialize !== false && $iterate !== false && $empty < $initialize && $initialize < $iterate, 'Transcribe checks empty queue before provider initialization');
 fwrite(STDOUT, "Transcribe S3 recovery contract: OK\n");

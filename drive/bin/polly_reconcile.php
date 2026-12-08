@@ -23,7 +23,7 @@ foreach (array_slice($argv ?? [], 1) as $arg) {
 try {
     $app = ApplicationKernel::app();
     $db = $app->db();
-    $files = new PollyFileService(
+    $files = static fn(): PollyFileService => new PollyFileService(
         new FileRecordLocator($db),
         new GeneratedFileRepository($db),
         $app->s3(),

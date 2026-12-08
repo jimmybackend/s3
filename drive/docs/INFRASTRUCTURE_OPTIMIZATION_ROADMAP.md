@@ -1,29 +1,32 @@
 # Optimización de infraestructura ArcadeCloud — hoja de ruta maestra
 
-Actualizado: 2026-12-07. Repositorio: `jimmybackend/s3`, rama base `main`.
+Actualizado: 2026-12-08. Repositorio: `jimmybackend/s3`, rama base `main`.
 Alcance: Drive (EC2 pequeño), procesamiento/Office (EC2 grande), S3 y convivencia con Campus Vida Plena.
-**Fuente de verdad operativa:** código auditado + métricas observadas en cada nodo; los valores de infraestructura proporcionados por el solicitante no se han vuelto a medir en producción.
+**Fuente de verdad operativa:** código auditado + métricas observadas en cada nodo; las observaciones de producción aportadas por el operador se distinguen de las comprobaciones independientes y de las pruebas CI.
 
 ## Convenciones
 - Estados válidos: Pendiente · En análisis · Implementado · Pruebas aprobadas · Fusionado en main · Desplegado · Verificado en producción · Bloqueado.
 - Un documento fusionado **no** confirma que un cambio funcional esté desplegado.
-- Evidencia de código: revisión del contenido real de `main` el 2026-12-07. No se ha ejecutado ningún script en EC2 ni pruebas de carga.
+- Evidencia de código: revisión del contenido real de `main` y de los scripts CLI el 2026-12-08. El operador ejecutó la intervención de systemd en Drive; no se han ejecutado pruebas de carga reales.
 
 ## Fases y estado
+
+Estado al 2026-12-08, con evidencia de terminal y aceptación funcional comunicadas por el operador. Las notas históricas posteriores conservan su contexto temporal; no describen necesariamente la configuración vigente.
+
 | Fase | Trabajo | Estado | Evidencia y siguiente aceptación |
 | --- | --- | --- | --- |
-| 1 | Auditoría del almacenamiento local | En análisis | Hallazgos iniciales abajo; falta barrido exhaustivo de escrituras, retención y rutas activas |
-| 2 | Distribución del almacenamiento local en Mi nodo | Implementado (parcial, CI pendiente) | Diseño y métricas reales con exclusión de solapamientos y caché; vista exclusiva superusuario |
-| 3 | Protección contra saturación | Pendiente | Límites + reservas con pruebas de concurrencia |
-| 4 | Generación ZIP sin disco pequeño | Pendiente | Sustituir camino local por streaming/Lambda/nodo grande con control de accesos y cancelación |
-| 5 | FederationCloud | Pendiente | Integridad SHA-256, multipart/streaming, limpieza y compatibilidad |
-| 6 | Multimedia en nodo grande | Pendiente | Verificar aislamiento y disponibilidad del worker |
-| 7 | Office | Pendiente | Verificar ubicación, sincronización segura y retención de workspaces |
-| 8 | Cachés y tareas temporales | Pendiente | Cuotas, caducidad y preservación de tareas activas |
-| 9 | Monitor de concurrencia | En análisis | `drive/docs/NODE_CONCURRENCY.md` confirma instrumentación documentada; falta contrastar producción |
-| 10 | Múltiples dominios | Pendiente | Medición por dominio/pool y aislamiento |
-| 11 | Dimensionamiento | Pendiente | Comparar t3.micro/t3.small y EBS con mediciones/costos reales |
-| 12 | Pruebas de carga | Pendiente | Escalones 5, 10, 25, 50, 100, opcional 200 en entorno controlado |
+| 1 | Auditoría del almacenamiento local | Parcial; intervención operativa aplicada | Temporales persistentes y coordinación CLI configurados; inventario exhaustivo y recuperabilidad aún pendientes |
+| 2 | Distribución del almacenamiento local en Mi nodo | Verificada en producción según operador | PRs #663 y #664; preservar métricas parciales y permisos mínimos |
+| 3 | Protección contra saturación | Fusionada y desplegada; aceptación parcial | PR #638; falta prueba de reservas simultáneas reales |
+| 4 | Generación ZIP sin disco pequeño | Parcial | ZIP pequeño aprobado por operador; no se demuestra eliminación de originales locales ni delegación pesada |
+| 5 | FederationCloud | Fusionada y desplegada; aceptación parcial | Ejecución natural de Federation Sync correcta tras #662; falta transferencia real e integridad multinodo |
+| 6 | Multimedia en nodo grande | Implementación parcial | FastDrive sin modificaciones en esta intervención; falta aceptación específica |
+| 7 | Office | Implementación parcial | Guardas existentes; falta aceptación y exclusión atómica del apagado frente a admisiones |
+| 8 | Cachés y tareas temporales | Configuración aplicada; aceptación parcial | Upload Reconcile ejecutado correctamente tras #662; falta reconciliación/cancelación de tarea real y prueba de estados compartidos |
+| 9 | Monitor de concurrencia | Instrumentación disponible | Recolector de cinco minutos informado activo; no añadir métricas sin necesidad; capacidad aún no validada |
+| 10 | Múltiples dominios | Aceptación inicial en producción | Drive, MiChat, Campus y acceso a FastDrive sin encendido aprobados por operador; falta carga multidominio |
+| 11 | Dimensionamiento | Aplicado según operador | t3.small, EBS 20 GiB, swap 1 GiB; medición puntual de memoria y prueba de capacidad pendiente |
+| 12 | Pruebas de carga | Pendiente de autorización y entorno | LOAD_VALIDATION.md; etapas 5/10/25/50/100; 200 requiere autorización independiente |
 
 ## Fase 1 — Auditoría inicial corroborada en el código
 
@@ -66,9 +69,8 @@ No cambiar IAM, SG, instancias, EBS, Nginx en producción ni recursos S3 sin aut
 | 2026-12-07 | 1 (parcial) | Crear fuente maestra y documentar evidencia inicial de escrituras locales | `drive/docs/INFRASTRUCTURE_OPTIMIZATION_ROADMAP.md` | Revisión de archivos vía GitHub, sin tests de ejecución | Registrar al fusionar | Sin modificación | Falta auditoría exhaustiva y Fase 2 |
 
 ### Progreso
-- Fase 1: **parcial**, sin porcentaje verificable hasta fijar el inventario total.
-- Fases concluidas/12: **0/12 (0%)**. No se equipara «documentado» con «verificado en producción».
-- Siguiente paso: completar clasificación de Fase 1 y luego implementar Fase 2 en PR independiente; medir sin comprometer la disponibilidad del EC2 pequeño.
+- Las doce fases fueron abordadas a nivel de diseño o implementación; no se atribuye un porcentaje de cierre sin aceptación completa.
+- Siguiente paso: pruebas funcionales dirigidas de estados compartidos, reservas, recuperación y transferencias; después preparar el entorno y autorización para LOAD_VALIDATION.md. No reiniciar la auditoría ni añadir monitores sin evidencia.
 
 ## Seguimiento del PR #636 — 2026-12-07
 
@@ -175,3 +177,33 @@ No cambiar IAM, SG, instancias, EBS, Nginx en producción ni recursos S3 sin aut
 
 ### Fase 12 — preparación de pruebas controladas
 - #652 fusionado 516978445c4a (3/3 CI). Protocolo de carga y aceptación en LOAD_VALIDATION.md; herramienta Python estándar acotada a fixture loopback, sin destinos arbitrarios, sin AWS ni credenciales; CI prueba 5/10 VUs sintéticos y rechazo de fixture no marcado. Escalones disponibles 5/10/25/50/100. No equivale a carga de aplicación. Pruebas reales pendientes de autorización y entorno aislado, métricas de cobertura, verificación de despliegue y criterios de aceptación. No declarar capacidad máxima ni cierre operativo. Se han abordado las 12 fases a nivel de diseño/código, no todas están completadas ni verificadas.
+
+
+## Consolidación operativa — 2026-12-08
+
+### Coordinación CLI y despliegue
+- Evidencia: capturas de terminal proporcionadas por el operador. HEAD instalado en Drive: `536f05aba7c35e37d76cbd8893064c7d4e89cbb1` (#665). No se certifica por ello el comportamiento de todos los procesos.
+- PR #662: tres drop-ins `90-runtime-coordination.conf` instalados para arcadecloud-federation-sync, arcadecloud-upload-reconcile y arcadecloud-drive-node-sync. User/Group nginx, PrivateTmp conservado, sys_temp_dir y TMPDIR explícitos en /var/lib/arcadecloud-drive-tmp, directorio de admisión configurado en /var/lib/arcadecloud-disk-admission. Se conservaron argumentos originales y archivos de entorno. Respaldo privado de unidades en el nodo, creado a las 11:19:51 UTC. No se publican secretos ni contenidos de estados.
+- Federation Sync: ejecución 11:20:57 UTC, código 0, success. Upload Reconcile: 11:20:02–11:20:03 UTC, código 0, success. Node Sync: unidad configurada, sin ejecución demostrada; no forzar sincronización completa. Código 0 no prueba procesamiento de una tarea real ni coordinación efectiva de locks.
+- Temporizadores de Federation Sync y Upload Reconcile restaurados; FastDrive Idle, Polly y Transcribe observados activos. No se modificó la EC2 grande.
+- Inventario visible antes de aplicar: cuatro JSON (login-rate y presencia), sin JSON de tareas encontrados en las rutas inspeccionadas. No garantiza ausencia histórica en namespaces privados o rutas no inspeccionadas; no borrar ni migrar locks o estados por esta evidencia.
+- Medición puntual posterior: 1909 MiB RAM visible, 414 MiB used según free, 1305 MiB available, 0 MiB swap usada de 1023 MiB. No es medición de capacidad concurrente.
+
+### Aceptación funcional inicial por el operador (9/9)
+1. Inicio de sesión en Drive.
+2. Navegación entre carpetas.
+3. Subida de archivo pequeño.
+4. Descarga e integridad del archivo.
+5. Generación ZIP pequeña.
+6. Centro de tareas.
+7. MiChat.
+8. Campus Vida Plena.
+9. Acceso a FastDrive sin encenderlo.
+
+No se dispone de trazas detalladas, latencias ni resultados de concurrencia de estas pruebas manuales. No equivalen a una prueba automatizada ni demuestran la ruta directa S3, recuperación de tareas, transferencia FederationCloud, exclusión de reservas, ZIP grande, multimedia u Office.
+
+### Siguiente aceptación
+- Verificar una tarea real autorizada y su visibilidad/reconciliación web–CLI; cancelación y recuperación controladas; transferencia FederationCloud pequeña autorizada; reservas concurrentes sin saturar producción.
+- Revisar el camino ZIP actual y la delegación pesada existente, sin ampliar alcance innecesariamente.
+- Ejecutar el protocolo de LOAD_VALIDATION.md solamente en entorno representativo aislado y con autorización; no convertir el fixture loopback en generador contra producción. Registrar latencias, errores, CPU, RAM, swap, disco, reservas, FPM, DB y créditos CPU. No fijar validated_users sin evidencia.
+- FastDrive requiere intervención y autorización independientes. Mantener supervisor y guardas actuales.

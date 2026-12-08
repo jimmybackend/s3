@@ -668,8 +668,8 @@ webOsContract(str_contains($paths['federation_admin_renderer'], 'federationAbout
 webOsContract(str_contains($paths['federation_admin_renderer'], 'federationProviderPendingList'), 'Acerca de muestra solicitudes de proveedor');
 webOsContract(str_contains($paths['federation_admin_renderer'], 'modalServerAdmin'), 'Acerca de integra configuración del servidor');
 webOsContract(str_contains($paths['federation_admin_renderer'], 'federationAboutModeration'), 'Acerca de integra moderación');
-webOsContract(str_contains($paths['federation_admin_js'], "/federationcloud/nodes.php"), 'Acerca de usa ruta estable del directorio FederationCloud');
-webOsContract(str_contains($paths['federation_admin_js'], "/federationcloud/provider-admin.php"), 'solicitudes usan endpoint absoluto de proveedores');
+webOsContract(str_contains($paths['federation_admin_js'], "federationcloud/nodes.php"), 'Acerca de usa ruta estable del directorio FederationCloud');
+webOsContract(str_contains($paths['federation_admin_js'], "federationcloud/provider-admin.php"), 'solicitudes usan endpoint relativo de proveedores');
 webOsContract(str_contains($paths['federation_admin_js'], "federationcloud/moderation-api.php"), 'Acerca de consulta moderación con ruta relativa');
 webOsContract(str_contains($paths['server_admin_js'], 'dataset.endpoint'), 'configuración del servidor acepta endpoint reutilizable');
 webOsContract(str_contains($paths['moderation_renderer'], 'federation-moderation-embedded'), 'moderación soporta modo embebido');
@@ -718,4 +718,3 @@ webOsContract(str_contains($paths['page_task_manager_js'], 'estimateWindowBytes(
 webOsContract(str_contains($paths['page_task_manager_js'], 'performance?.memory'), 'Administrador conserva memoria JS real global cuando Chromium la expone');
 
 echo "WEB_OS_CONTRACT_OK\n";
-

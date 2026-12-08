@@ -37,8 +37,8 @@ final class NodeOperationalPressure
         $mysql = ($db['advanced_available'] ?? false) === true
             ? self::ratio($db['threads_connected'] ?? null, $db['max_connections'] ?? null) : null;
         $metrics = [
-            'memory' => self::metric($available === null ? null : 100 - $available, 85, 92),
-            'disk' => self::metric($diskFree === null ? null : 100 - $diskFree, 80, 90),
+            'memory' => self::metric($available === null ? null : round(100 - $available, 1), 85, 92),
+            'disk' => self::metric($diskFree === null ? null : round(100 - $diskFree, 1), 80, 90),
             'fpm' => self::metric($busy, 80, 95),
             'mysql' => self::metric($mysql, 80, 95),
         ];

@@ -319,7 +319,10 @@ webOsContract(str_contains($paths['shell'], 'class="os-explorer-pathrow"'), 'rut
 webOsContract(!str_contains($paths['shell'], 'data-current-folder-action="sync"'), 'barra de carpeta ya no muestra sincronización con icono de descarga');
 webOsContract(!str_contains($paths['shell'], 'fa-cloud-arrow-down'), 'barra de carpeta elimina el icono ambiguo de descarga');
 webOsContract(str_contains($paths['shell'], 'data-drive-upload-center'), 'Web OS deja Subir como acción principal de carpeta');
-webOsContract(str_contains($paths['shell'], 'data-folder-info'), 'barra compacta deja Información de carpeta');
+webOsContract(str_contains($paths['shell'], 'data-folder-info'), 'footer conserva Información de carpeta');
+webOsContract(str_contains($paths['shell'], 'class="os-folder-summary"') && str_contains($paths['shell'], 'data-folder-total-summary'), 'footer presenta resumen y peso acumulado bajo demanda');
+webOsContract(str_contains($paths['css'], '.os-explorer-statusbar .os-folder-summary{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'), 'resumen ocupa una sola línea con elipsis adaptable');
+webOsContract(str_contains($paths['js'], 'if (summary) summary.textContent = value'), 'peso solicitado actualiza el panel y el footer');
 webOsContract(str_contains($paths['shell'], 'data-selection-actions') && str_contains($paths['shell'], 'data-selection-action="copy"') && str_contains($paths['shell'], 'data-selection-action="cut"'), 'selección múltiple muestra barra contextual con copiar y cortar');
 webOsContract(str_contains($paths['shell'], 'data-selection-context="download"'), 'selección múltiple conserva descarga en menú contextual');
 webOsContract(str_contains($paths['shell'], 'data-selection-context="delete"'), 'selección múltiple conserva eliminación en menú contextual');

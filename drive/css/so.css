@@ -1535,3 +1535,13 @@ body.arcade-os.os-theme-light #modalUserProfile select{
 @media (max-width: 480px) {
   .os-explorer-window .os-explorer-loading-card { padding: 14px 16px; font-size: .92rem; }
 }
+
+/* Keep folder status in one responsive line; controls remain reachable. */
+.os-explorer-statusbar .os-folder-summary{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.4}
+.os-explorer-statusbar .os-folder-summary span{display:inline}
+.os-explorer-statusbar > button,.os-explorer-statusbar > a{flex-shrink:0}
+.os-explorer-statusbar > a{white-space:nowrap}
+.os-explorer-statusbar .os-current-folder-menu{margin-inline-start:0}
+.os-explorer-live > .os-folder-info-panel{flex:0 1 auto;min-height:0;max-height:45%;overflow:auto}
+.os-explorer-navigation{flex-wrap:nowrap}
+.os-explorer-navigation .os-address-editable{min-width:0;order:0;flex:1 1 0}

@@ -30,9 +30,6 @@ final class OsPreferenceNodeResolver
             }
         }
         if ($host === '') {
-            $host = trim((string)($_SERVER['HTTP_HOST'] ?? ''));
-        }
-        if ($host === '') {
             $host = trim((string)(gethostname() ?: 'arcadecloud'));
         }
 

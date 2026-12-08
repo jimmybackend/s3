@@ -1787,7 +1787,7 @@
     },
     {
       "path": "drive/so.php",
-      "size": 137979,
+      "size": 138830,
       "active": true,
       "references": [
         "drive/dataword3d.php",
@@ -2075,7 +2075,7 @@
     },
     {
       "path": "drive/src/Application/FileListService.php",
-      "size": 6622,
+      "size": 6703,
       "active": false,
       "references": [
         "drive/tests/large_folder_regression.php",
@@ -2126,7 +2126,7 @@
     },
     {
       "path": "drive/src/Application/FolderQueryService.php",
-      "size": 7284,
+      "size": 8092,
       "active": false,
       "references": [
         "drive/tests/web_os_contract_smoke.php"
@@ -3441,7 +3441,7 @@
     },
     {
       "path": "drive/src/Http/Controller/OsPreferencesController.php",
-      "size": 5643,
+      "size": 6222,
       "active": false,
       "references": [
         "drive/tests/dataword3d_contract_smoke.php",
@@ -3906,7 +3906,7 @@
     },
     {
       "path": "drive/src/Security/UserOsPreferencesRepository.php",
-      "size": 3563,
+      "size": 4744,
       "active": false,
       "references": [
         "drive/tests/web_os_contract_smoke.php",
@@ -4055,7 +4055,7 @@
     },
     {
       "path": "drive/src/Storage/FolderRepository.php",
-      "size": 4732,
+      "size": 6460,
       "active": false,
       "references": [
         "drive/tests/web_os_contract_smoke.php",
@@ -5198,7 +5198,7 @@
     },
     {
       "path": "drive/tests/web_os_contract_smoke.php",
-      "size": 87885,
+      "size": 92158,
       "active": false,
       "references": []
     },

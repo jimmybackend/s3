@@ -64,6 +64,16 @@ final class OsPreferencesController
                         'top' => max(0, min(4000, (int)($value['top'] ?? 0))),
                         'width' => max(240, min(2400, (int)($value['width'] ?? 0))),
                     ];
+                    if (isset($value['height'])) $geometry[$mode]['height'] = max(120, min(1600, (int)$value['height']));
+                }
+                $videoScreenGeometry = [];
+                foreach (['desktop', 'tablet', 'mobile'] as $mode) {
+                    $value = $mediaPlayer['videoScreenGeometry'][$mode] ?? null;
+                    if (!is_array($value)) continue;
+                    $videoScreenGeometry[$mode] = [
+                        'left' => max(0, min(4000, (int)($value['left'] ?? 0))),
+                        'top' => max(0, min(4000, (int)($value['top'] ?? 0))),
+                    ];
                 }
                 $patch['mediaPlayerPreferences'] = [
                     'pinned' => filter_var(
@@ -73,6 +83,7 @@ final class OsPreferencesController
                     ) ?? true,
                     'videoMode' => ($mediaPlayer['videoMode'] ?? '') === 'screen' ? 'screen' : 'cloud',
                     'geometry' => $geometry,
+                    'videoScreenGeometry' => $videoScreenGeometry,
                 ];
             } else {
                 $patch = [
@@ -97,8 +108,7 @@ final class OsPreferencesController
             }
             $repository = new UserOsPreferencesRepository($app->db());
             $nodeKey = OsPreferenceNodeResolver::resolve();
-            $preferences = array_replace_recursive($repository->find($session->userId(), $nodeKey), $patch);
-            $repository->save($session->userId(), $preferences, $nodeKey);
+            $repository->mergePatch($session->userId(), $patch, $nodeKey);
             JsonResponse::send(['ok' => true]);
         } catch (Throwable $error) {
             error_log('[ArcadeCloud os-preferences] ' . $error->getMessage());

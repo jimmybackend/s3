@@ -529,7 +529,7 @@ class ArcadeCloudOsNodeMonitor {
 
   domainInventoryCard(d) {
     const rows = [['Alcance','Configuración local, no rutas activas verificadas']];
-    for (const [key,name] of Object.entries({drive:'Drive',chat:'Chat',campus:'Campus Vida Plena'})) {
+    for (const [key,name] of Object.entries({drive:'Drive · incluye rutas FastDrive y Office según configuración local',chat:'Chat · WWW compartido',campus:'Campus Vida Plena'})) {
       const p = d[key];
       rows.push([name,p ? p.mode + ' · máximo configurado ' + p.max_children + ' procesos' : 'Pool no verificado']);
     }
@@ -540,7 +540,7 @@ class ArcadeCloudOsNodeMonitor {
   }
 
   pressureHistoryCard(h) {
-    const val = v => v == null ? 'No disponible' : String(v);
+    const val = v => v == null ? 'No disponible' : typeof v === 'number' ? String(Math.round(v * 100) / 100) : String(v);
     const date = v => v == null ? 'No disponible' : new Date(v * 1000).toLocaleString('es-MX');
     const rows = [['Estado', h.available ? (h.write_ok === false ? 'Lectura disponible; nueva muestra no guardada' : 'Disponible') : 'No disponible'],
       ['Modo', 'Muestras web y recolector opcional · mínimo 5 minutos'], ['Muestras del recolector retenidas', val(h.timer_samples)],
@@ -548,7 +548,7 @@ class ArcadeCloudOsNodeMonitor {
     const names = {memory:'RAM (%)',disk:'Disco (%)',fpm:'FPM (%)',mysql:'MariaDB (%)',fpm_queue:'Cola FPM',active_reservations:'Reservas activas',admissible_bytes:'Bytes admisibles'};
     Object.entries(names).forEach(([k,n]) => {
       const s = h.summary?.[k];
-      rows.push([n + ' · mín / media / máx', s?.observed ? [s.min,s.mean,s.max].join(' / ') + ' · n=' + s.observed : 'No disponible']);
+      rows.push([n + ' · mín / media / máx', s?.observed ? [s.min,s.mean,s.max].map(val).join(' / ') + ' · n=' + s.observed : 'No disponible']);
     });
     const card = this.card('Historial de presión operativa', rows);
     card.classList.add('os-node-card-wide');

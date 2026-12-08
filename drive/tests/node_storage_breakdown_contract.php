@@ -11,6 +11,11 @@ file_put_contents($root . '/apps/.git/object', str_repeat('y', 4096));
 link($root . '/apps/data', $root . '/apps/alias');
 symlink('/etc/passwd', $root . '/apps/external');
 try {
+    foreach (['' => '', '/var/lib/php/session' => '/var/lib/php/session', '2;/var/lib/php/session' => '/var/lib/php/session', '2;0600;/var/lib/php/session' => '/var/lib/php/session'] as $configured => $expectedDirectory) {
+        if (NodeStorageBreakdownService::sessionDirectory($configured) !== $expectedDirectory) {
+            throw new RuntimeException('Session directory normalization failed');
+        }
+    }
     $fallback = NodeStorageBreakdownService::physicalFallback($root);
     if ($fallback['state'] !== 'partial' || $fallback['total_bytes'] !== (int)disk_total_space($root) ||
         $fallback['free_bytes'] === null || $fallback['classified_bytes'] !== null ||

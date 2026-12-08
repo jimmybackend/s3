@@ -9,6 +9,7 @@ final class NodeDomainInventory
         'drive' => ['/etc/php-fpm-drive.d/drive.conf', '/etc/php-fpm-drive.d/arcadecloud-drive.conf'],
         'chat' => ['/etc/php-fpm.d/www.conf'],
         'campus' => ['/etc/php-fpm.d/campusvidaplena.conf'],
+        'mcma' => ['/etc/php-fpm-mcma.d/mcma.conf'],
     ];
 
     public static function snapshot(): array

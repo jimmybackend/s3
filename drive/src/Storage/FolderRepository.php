@@ -23,6 +23,43 @@ final class FolderRepository
         return $rows;
     }
 
+    /** All direct children, never the descendants of the requested folder. */
+    public function listDirectChildren(int $userId, string $parent): array
+    {
+        $stmt = $this->db->prepare('SELECT Prefix, ParentPrefix, Nombre FROM S3Folders WHERE user_id_ = ? AND ParentPrefix = ? AND Found = 1 ORDER BY Nombre, Prefix');
+        if (!$stmt) throw new RuntimeException('No se pudo consultar carpetas.');
+        try {
+            $stmt->bind_param('is', $userId, $parent);
+            $stmt->execute();
+            return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        } finally {
+            $stmt->close();
+        }
+    }
+
+    /** Exact catalog keys for the requested route and its ancestors. */
+    public function listRowsByPrefixes(int $userId, array $prefixes): array
+    {
+        $prefixes = array_values(array_unique($prefixes));
+        if ($userId <= 0 || $prefixes === []) return [];
+        $rows = [];
+        foreach (array_chunk($prefixes, 100) as $batch) {
+            $marks = implode(',', array_fill(0, count($batch), '?'));
+            $stmt = $this->db->prepare("SELECT Prefix, ParentPrefix, Nombre FROM S3Folders WHERE user_id_ = ? AND Found = 1 AND Prefix IN ({$marks})");
+            if (!$stmt) throw new RuntimeException('No se pudo consultar la ruta de carpetas.');
+            try {
+                $params = array_merge([$userId], $batch);
+                $stmt->bind_param('i' . str_repeat('s', count($batch)), ...$params);
+                $stmt->execute();
+                $result = $stmt->get_result();
+                while ($row = $result->fetch_assoc()) $rows[] = $row;
+            } finally {
+                $stmt->close();
+            }
+        }
+        return $rows;
+    }
+
     public function listPrefixesUnder(int $userId, string $basePrefix): array
     {
         $stmt = $this->db->prepare(

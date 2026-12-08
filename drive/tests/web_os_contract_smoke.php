@@ -5,6 +5,7 @@ $root = dirname(__DIR__);
 
 $paths = [
     'shell' => $root . '/so.php',
+    'profile_js' => $root . '/js/profile.js',
     'css' => $root . '/css/so.css',
     'js' => $root . '/js/so.js',
     'file_apps_js' => $root . '/js/file-applications.js',
@@ -251,6 +252,9 @@ webOsContract(
 );
 webOsContract(str_contains($paths['shell'], 'class="fas fa-gear"'), 'botón inferior izquierdo usa engranaje');
 webOsContract(str_contains($paths['shell'], 'os-launcher-profile'), 'perfil del usuario vive dentro del lanzador');
+webOsContract(str_contains($paths['shell'], 'data-os-profile-avatar data-avatar-url=') && !str_contains($paths['shell'], '<img src="<?= $e($userAvatarUrl) ?>'), 'el avatar no bloquea la carga inicial del escritorio');
+webOsContract(str_contains($paths['profile_js'], "window.addEventListener('load',") && str_contains($paths['profile_js'], 'setTimeout(() => finish(false), 2000)'), 'avatar diferido con límite de dos segundos');
+webOsContract(str_contains($paths['profile_js'], "target.textContent = initials || 'U'") && str_contains($paths['profile_js'], "image.removeAttribute('src')"), 'avatar conserva iniciales si falla o vence el plazo');
 webOsContract(str_contains($paths['shell'], 'data-task-action="minimize"'), 'barra de tareas ofrece minimizar ventana abierta');
 webOsContract(str_contains($paths['shell'], 'data-task-action="maximize"'), 'barra de tareas ofrece maximizar ventana minimizada');
 webOsContract(str_contains($paths['shell'], 'data-task-action="close"'), 'barra de tareas ofrece cerrar');

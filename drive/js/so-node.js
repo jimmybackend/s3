@@ -289,6 +289,7 @@ class ArcadeCloudOsNodeMonitor {
       this.servicesCard(node.services || []),
       this.processesCard(node.processes || []),
       this.phpNginxCard(node.php || {}, node.nginx || {}),
+      this.phpCacheCard(node.php?.caches || {}),
       this.databaseCard(node.database || {}),
       this.usersCard(node.users || {}),
       this.concurrencyCard(node),
@@ -408,7 +409,7 @@ class ArcadeCloudOsNodeMonitor {
     return item;
   }
   processesCard(processes) { const total = Number(this.node?.resources?.memory?.total_bytes || 0); const entries = processes.slice(0, 6).map((p) => [p.name, this.bytes(p.memory_bytes) + ' · ' + (total ? (Number(p.memory_bytes) * 100 / total).toFixed(1) + '% RAM · ' : '') + p.processes + ' proc.']); return this.card('Mayor consumo actual', entries.length ? entries : [['Procesos ArcadeCloud', 'No disponibles']]); }
-  phpNginxCard(php, nginx) { const fpm = php.service || {}; const ng = nginx.service || {}; const config = nginx.config_status === 'ok' ? 'Correcta' : nginx.config_status === 'permission_denied' ? 'No verificable (permisos)' : nginx.config_status === 'command_unavailable' ? 'Comando no disponible' : 'Error de configuración'; const average = Number(php.workers) > 0 ? this.bytes(Number(php.memory_bytes) / Number(php.workers)) : '—'; const card = this.card('PHP / Nginx', [['PHP', php.version || '—'], ['Estado PHP-FPM', fpm.active || 'No instalado'], ['Procesos FPM', php.workers ?? '—'], ['Activos / idle', php.pool_metrics_available ? String(php.active_processes) + ' / ' + String(php.idle_processes) : 'No disponible sin status privado'], ['RAM PHP-FPM', this.bytes(php.memory_bytes)], ['Promedio por proceso', average], ['Estado del servicio Nginx', ng.active || 'No instalado'], ['Validación de configuración', config], ['Versión Nginx', nginx.version || '—'], ['RAM Nginx', this.bytes(nginx.memory_bytes)]]); const details = this.el('details', 'os-node-details'); details.append(this.el('summary', '', 'Detalles'), this.metrics([['FPM unit', fpm.unit || '—'], ['FPM PID', fpm.pid || '—'], ['Uptime FPM desde', fpm.since || '—'], ['memory_limit', php.settings?.memory_limit || '—'], ['Pool FPM', php.pool_message || '—'], ['Nginx PID', ng.pid || '—'], ['Nginx desde', ng.since || '—'], ['Causa nginx -t', nginx.config_message || config]])); card.append(details); return card; }
+  phpNginxCard(php, nginx) { const fpm = php.service || {}; const ng = nginx.service || {}; const config = nginx.config_status === 'ok' ? 'Correcta' : nginx.config_status === 'permission_denied' ? 'No verificable (permisos)' : nginx.config_status === 'command_unavailable' ? 'Comando no disponible' : 'Error de configuración'; const average = Number(php.workers) > 0 ? this.bytes(Number(php.memory_bytes) / Number(php.workers)) : '—'; const card = this.card('PHP / Nginx', [['PHP', php.version || '—'], ['Estado PHP-FPM', fpm.active || 'No instalado'], ['Procesos FPM', php.workers ?? '—'], ['Activos / idle', php.pool_metrics_available ? String(php.active_processes) + ' / ' + String(php.idle_processes) : 'No disponible sin status privado'], ['RAM PHP-FPM · procesos visibles', this.bytes(php.memory_bytes)], ['Promedio por proceso', average], ['Estado del servicio Nginx', ng.active || 'No instalado'], ['Validación de configuración', config], ['Versión Nginx', nginx.version || '—'], ['RAM Nginx', this.bytes(nginx.memory_bytes)]]); const details = this.el('details', 'os-node-details'); details.append(this.el('summary', '', 'Detalles'), this.metrics([['FPM unit', fpm.unit || '—'], ['FPM PID', fpm.pid || '—'], ['Uptime FPM desde', fpm.since || '—'], ['memory_limit', php.settings?.memory_limit || '—'], ['Pool FPM', php.pool_message || '—'], ['Nginx PID', ng.pid || '—'], ['Nginx desde', ng.since || '—'], ['Causa nginx -t', nginx.config_message || config]])); card.append(details); return card; }
   databaseCard(db) {
     const previous = this.mysqlSnapshot;
     // Deltas are meaningful only within the same MySQL uptime/session.
@@ -527,9 +528,22 @@ class ArcadeCloudOsNodeMonitor {
     return card;
   }
 
+  phpCacheCard(c) {
+    const fmt = v => v == null ? 'No disponible' : Number(v) === 0 ? '0 B' : this.bytes(v);
+    const rows = [];
+    for (const [key,label] of [['apcu','APCu'],['opcache','OPcache']]) {
+      const m = c[key];
+      rows.push([label + ' · total', fmt(m?.total_bytes)], [label + ' · usado', fmt(m?.used_bytes)], [label + ' · libre', fmt(m?.free_bytes)]);
+      if (key === 'opcache') rows.push(['OPcache · desperdiciado', fmt(m?.wasted_bytes)]);
+    }
+    const card = this.card('Cachés PHP del runtime actual', rows);
+    card.append(this.el('p','os-node-placeholder','Memoria compartida de este runtime; no equivale a RAM residente ni debe sumarse por trabajador. No incluye otros maestros PHP-FPM.'));
+    return card;
+  }
+
   domainInventoryCard(d) {
     const rows = [['Alcance','Configuración local, no rutas activas verificadas']];
-    for (const [key,name] of Object.entries({drive:'Drive · incluye rutas FastDrive y Office según configuración local',chat:'Chat · WWW compartido',campus:'Campus Vida Plena'})) {
+    for (const [key,name] of Object.entries({drive:'Drive · incluye rutas FastDrive y Office según configuración local',chat:'Chat · WWW compartido',campus:'Campus Vida Plena',mcma:'MCMA / OpenMemory · opcional'})) {
       const p = d[key];
       rows.push([name,p ? p.mode + ' · máximo configurado ' + p.max_children + ' procesos' : 'Pool no verificado']);
     }

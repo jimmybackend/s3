@@ -231,7 +231,7 @@ final class LocalDiskAdmission
         if ($root === false || !is_array($s) || !is_array($volume) || !is_dir($root) ||
             $s['uid'] !== posix_geteuid() || ($s['mode'] & 0077) !== 0) return ['available' => false];
         try {
-            $mutex = self::openPrivate($root . '/.disk-' . $volume['dev'] . '.mutex', false);
+            $mutex = self::openPrivate($root . '/.disk-' . $volume['dev'] . '.mutex');
             try {
                 if (!flock($mutex, LOCK_EX | LOCK_NB)) return ['available' => false];
                 $r = self::readReservations($root, (string)$volume['dev'], false);

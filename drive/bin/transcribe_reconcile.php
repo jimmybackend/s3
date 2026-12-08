@@ -23,13 +23,16 @@ foreach (array_slice($argv ?? [], 1) as $arg) {
 try {
     $app = ApplicationKernel::app();
     $db = $app->db();
-    $transcribe = \Config::getTranscribe();
+    $client = null;
+    $transcribe = static function () use (&$client): \Aws\TranscribeService\TranscribeServiceClient {
+        return $client ??= \Config::getTranscribe();
+    };
 
-    $files = new TranscriptionFileService(
+    $files = static fn(): TranscriptionFileService => new TranscriptionFileService(
         new FileRecordLocator($db),
         new GeneratedFileRepository($db),
         $app->s3(),
-        $transcribe,
+        $transcribe(),
         $app->bucket()
     );
 

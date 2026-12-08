@@ -262,6 +262,7 @@ class FederationOsAdminModule {
   }
 
   async fetchJson(url, options = {}) {
+    if (/\/federationcloud\/[^/]*$/.test(this.window.location.pathname)) url = url.replace(/^federationcloud\//, '');
     const requestOptions = {
       ...options,
       credentials: 'same-origin',

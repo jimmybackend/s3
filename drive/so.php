@@ -714,6 +714,10 @@ if ($isDrive3dNativeActions) ob_start();
           <a class="os-app-card is-ready" href="ec2.php?surface=os" data-os-tool="ec2" data-tool-title="Gestión EC2"><i class="fas fa-server"></i><strong>Gestión EC2</strong><span>Instancias y bases AWS</span></a>
           <?php if ($canViewPersonalTools): ?>
           <a class="os-app-card is-ready" href="aws.php" data-os-tool="aws" data-tool-title="AWS y códigos TOTP"><i class="fab fa-aws"></i><strong>AWS y códigos TOTP</strong><span>Herramienta autorizada</span></a>
+          <?php else: ?>
+          <div class="os-app-card" aria-disabled="true" title="Inicia sesión con la cuenta propietaria del generador TOTP.">
+            <i class="fas fa-lock" aria-hidden="true"></i><strong>Generador TOTP</strong><span>Reservado a la cuenta propietaria. Cambia de cuenta para acceder.</span>
+          </div>
           <?php endif; ?>
           <button type="button" class="os-app-card is-ready" data-window-open="terminalWindow" data-open-terminal><i class="fas fa-terminal"></i><strong>Consola Servidor</strong><span>Mi nodo</span></button>
           <?php endif; ?>

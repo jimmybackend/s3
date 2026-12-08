@@ -54,7 +54,7 @@ final class NodeStorageBreakdownService
                 (getenv('ARCADECLOUD_OFFICE_WORKSPACE_ROOT') ?: '/var/lib/arcadecloud-office/phase1-workspace') => 'office',
             ];
             $session = (string)session_save_path();
-            if (session !== '' && str_contains($session, ';')) $session = substr($session, strrpos($session, ';') + 1);
+            $session = self::sessionDirectory($session);
             if (ini_get('session.save_handler') === 'files' && str_starts_with($session, '/') && $session !== $temp) $roots[$session] = 'sessions';
             $upload = ini_get('upload_tmp_dir');
             if (is_string($upload) && str_starts_with($upload, '/') && $upload !== $temp && !isset($roots[$upload])) $roots[$upload] = 'temp';
@@ -75,6 +75,15 @@ final class NodeStorageBreakdownService
             apcu_store($key, $result, self::TTL);
             return $result;
         } finally { apcu_delete($key . '.lock'); }
+    }
+
+    /** PHP files handler accepts an optional depth/mode prefix. */
+    public static function sessionDirectory(string $session): string
+    {
+        if ($session !== '' && str_contains($session, ';')) {
+            return substr($session, strrpos($session, ';') + 1);
+        }
+        return $session;
     }
 
     /** Preserve physical totals without pretending that categories were measured. */

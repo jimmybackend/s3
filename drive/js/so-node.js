@@ -403,6 +403,11 @@ class ArcadeCloudOsNodeMonitor {
     const facts = []; facts.push(['Tipo', ({ continuous: 'Servicio continuo', timer: 'Timer', oneshot: 'One-shot', 'static-helper': 'Static helper' })[s.type] || s.type]);
     if (s.timer) { facts.push(['Timer', s.timer.active === 'active' ? 'Activo' : (s.timer.enabled || s.timer.active)]); facts.push(['Última ejecución', s.timer.last_trigger || '—']); facts.push(['Próxima ejecución', s.timer.next_trigger || '—']); facts.push(['Tiempo restante', s.timer.remaining_seconds == null ? '—' : this.duration(s.timer.remaining_seconds)]); }
     else facts.push(['Inicio', s.enabled || '—']);
+    if (s.type === 'continuous') {
+      const mem = s.memory_current_bytes;
+      facts.push(['Memoria del servicio (cgroup)', mem == null ? 'No disponible' : mem === 0 ? '0 B' : this.bytes(mem)]);
+      facts.push(['Tareas del servicio', s.tasks_current == null ? 'No disponible' : String(s.tasks_current)]);
+    }
     if (s.result) facts.push(['Resultado', s.result === 'success' ? 'OK' : s.result]); item.append(this.metrics(facts));
     const actions = this.el('div', 'os-node-service-actions'); if (this.config.superadmin === true) (s.allowed_actions || []).forEach((action) => { const button = this.el('button', '', this.actionLabel(action)); button.type = 'button'; button.dataset.nodeServiceAction = action; button.dataset.nodeComponent = s.id; button.dataset.nodeServiceName = s.name || s.id; button.disabled = (action === 'start' && s.active === 'active') || (action === 'stop' && s.active !== 'active') || (action === 'enable' && ['enabled', 'static'].includes(s.enabled)) || (action === 'disable' && ['disabled', 'masked'].includes(s.enabled)); if (button.disabled) button.title = 'Acción no disponible en el estado actual'; actions.append(button); }); if (actions.childElementCount) item.append(actions);
     if (s.active === 'failed' || (s.diagnostic?.journal || []).length) { const details = this.el('details', 'os-node-details'); const entries = [['Unit', s.unit], ['Estado', (s.active || '') + ' / ' + (s.substate || '')], ['Exit code', s.exit_code], ['Última ejecución', s.last_run || '—']]; details.append(this.el('summary', '', 'Detalles'), this.metrics(entries)); (s.diagnostic?.journal || []).forEach((line) => details.append(this.el('div', 'os-node-logline', line))); item.append(details); }
@@ -549,7 +554,7 @@ class ArcadeCloudOsNodeMonitor {
     }
     const card = this.card('Infraestructura multidominio',rows);
     card.classList.add('os-node-card-wide');
-    card.append(this.el('p','os-node-placeholder','El máximo configurado no es capacidad validada ni confirma que el pool esté cargado. Nginx y MariaDB pueden ser compartidos. No sumar límites sin medir RAM y verificar rutas y pools reales.'));
+    card.append(this.el('p','os-node-placeholder','El máximo configurado no es capacidad validada ni confirma que el pool esté cargado. Nginx y MariaDB pueden ser compartidos. WWW y Campus pueden compartir un maestro: la memoria del servicio no se atribuye individualmente a cada dominio. No sumar límites sin medir RAM y verificar rutas y pools reales.'));
     return card;
   }
 

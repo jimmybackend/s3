@@ -95,6 +95,8 @@ final class BackgroundWorkerLauncher
         $command = escapeshellarg($setsid)
             . ' -f '
             . escapeshellarg($php)
+            . ' -d '
+            . escapeshellarg('sys_temp_dir=' . sys_get_temp_dir())
             . ' '
             . escapeshellarg($script);
 

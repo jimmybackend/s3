@@ -249,7 +249,7 @@ final class NodeRuntimeStatusService
         foreach (NodeServiceCatalog::COMPONENTS as $componentId => $definition) {
             if (in_array($componentId, ['mysql', 'mariadb'], true) && $this->databaseType() !== 'local') continue;
             $unit = (string)$definition['service_name'];
-            $show = $this->command(['systemctl', 'show', $unit, '--no-pager', '--property=LoadState,ActiveState,SubState,UnitFileState,MainPID,ActiveEnterTimestamp,InactiveEnterTimestamp,Result,ExecMainCode,ExecMainStatus,LastTriggerUSec,NextElapseUSecRealtime'], 1.2);
+            $show = $this->command(['systemctl', 'show', $unit, '--no-pager', '--property=LoadState,ActiveState,SubState,UnitFileState,MainPID,ActiveEnterTimestamp,InactiveEnterTimestamp,Result,ExecMainCode,ExecMainStatus,LastTriggerUSec,NextElapseUSecRealtime,MemoryCurrent,TasksCurrent'], 1.2);
             $values = [];
             foreach (explode("\n", $show['output']) as $line) {
                 if (str_contains($line, '=')) [$key, $value] = explode('=', $line, 2); else continue;
@@ -268,6 +268,8 @@ final class NodeRuntimeStatusService
                 'allowed_actions' => array_values((array)$definition['allowed_actions']), 'intent' => $intent, 'healthy_idle' => $healthyIdle,
                 'active' => (string)($values['ActiveState'] ?? 'unknown'), 'enabled' => (string)($values['UnitFileState'] ?? 'unknown'),
                 'substate' => (string)($values['SubState'] ?? ''),
+                'memory_current_bytes' => self::parseUnitCounter($values['MemoryCurrent'] ?? null),
+                'tasks_current' => self::parseUnitCounter($values['TasksCurrent'] ?? null),
                 'pid' => (int)($values['MainPID'] ?? 0), 'since' => (string)($values['ActiveEnterTimestamp'] ?? ''),
                 'result' => (string)($values['Result'] ?? ''), 'last_trigger' => (string)($values['LastTriggerUSec'] ?? ''),
                 'last_run' => (string)($values['InactiveEnterTimestamp'] ?? $values['ActiveEnterTimestamp'] ?? ''),
@@ -275,6 +277,14 @@ final class NodeRuntimeStatusService
                 'next_trigger' => (string)($values['NextElapseUSecRealtime'] ?? ''), 'timer' => $timer, 'diagnostic' => $diagnostic];
         }
         return $units;
+    }
+
+    /** systemd can report an unsigned sentinel, an empty value or [not set]. */
+    public static function parseUnitCounter(?string $value): ?int
+    {
+        if ($value === null || !preg_match('/^(?:0|[1-9][0-9]*)$/D', $value)) return null;
+        $parsed = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+        return $parsed === false ? null : $parsed;
     }
 
     private function database(): array

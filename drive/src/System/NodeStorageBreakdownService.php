@@ -22,12 +22,13 @@ final class NodeStorageBreakdownService
         if (!function_exists('apcu_fetch') || !function_exists('apcu_add') || !apcu_enabled()) {
             return ['state' => 'unavailable', 'message' => 'Se requiere APCu activo para limitar las mediciones.', 'categories' => []];
         }
-        $key = 'arcadecloud.node.storage.v2.' . hash('sha256', $diskPath);
+        $key = 'arcadecloud.node.storage.v3.' . hash('sha256', $diskPath);
         $cached = apcu_fetch($key, $hit);
         if ($hit && is_array($cached)) return $cached;
         if (!apcu_add($key . '.lock', 1, 30)) {
             return ['state' => 'unavailable', 'message' => 'Medición en curso.', 'categories' => []];
         }
+        $stage = 'roots';
         try {
             $temp = rtrim(sys_get_temp_dir(), '/');
             $roots = [
@@ -62,16 +63,38 @@ final class NodeStorageBreakdownService
                 $fields = preg_split('/\s+/', trim($line));
                 if (($fields[1] ?? '') === 'file') $roots[$fields[0]] = 'swap';
             }
+            $stage = 'measure';
             $result = self::measure($diskPath, $roots, 20000, 0.8);
+            $stage = 'cache';
             apcu_store($key, $result, self::TTL);
             return $result;
         } catch (\Throwable $error) {
             // Log only the exception type; messages can contain private paths or credentials.
-            error_log('ArcadeCloud storage measurement failed: ' . get_class($error));
-            $result = ['state' => 'unavailable', 'message' => 'No se pudo medir el almacenamiento. Consulte el registro PHP del nodo.', 'categories' => []];
+            error_log('ArcadeCloud storage measurement failed: ' . get_class($error) . ' stage=' . $stage . ' line=' . $error->getLine());
+            $result = self::physicalFallback($diskPath);
             apcu_store($key, $result, self::TTL);
             return $result;
         } finally { apcu_delete($key . '.lock'); }
+    }
+
+    /** Preserve physical totals without pretending that categories were measured. */
+    public static function physicalFallback(string $diskPath): array
+    {
+        $total = function_exists('disk_total_space') ? @disk_total_space($diskPath) : false;
+        $free = function_exists('disk_free_space') ? @disk_free_space($diskPath) : false;
+        $valid = $total !== false && $free !== false && $total > 0 && $free >= 0 && $free <= $total;
+        return [
+            'state' => $valid ? 'partial' : 'unavailable',
+            'sample_at' => gmdate('c'),
+            'ttl_seconds' => self::TTL,
+            'total_bytes' => $valid ? (int)$total : null,
+            'free_bytes' => $valid ? (int)$free : null,
+            'used_bytes' => $valid ? (int)($total - $free) : null,
+            'classified_bytes' => null,
+            'unclassified_bytes' => null,
+            'categories' => [],
+            'message' => 'Distribución por categorías no disponible. Consulte el registro PHP del nodo.',
+        ];
     }
 
     /** Trusted server-side roots only; no request parameters. Allocated blocks, not logical length. */

@@ -5,7 +5,7 @@ class ArcadeCloudOsAppearance {
     this.remote = win.ARCADECLOUD_OS_APPEARANCE || {};
     this.nodeKey = String(this.remote.nodeKey || 'default');
     this.nativeApp = /ArcadeCloudAndroidApp\/1\b/.test(win.navigator?.userAgent || '');
-    this.mobileDevice = /Android/i.test(win.navigator?.userAgent || '');
+    this.mobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(win.navigator?.userAgent || '');
     this.storageKey = 'arcadecloud-os-appearance-v2:' + this.nodeKey + (this.mobileDevice ? ':android-device' : '');
     this.defaults = { theme: 'dark', wallpaper: '', wallpaperName: '', wallpaperEnabled: true, windowOpacity: 94, menuOpacity: 98, chromeOpacity: 96, windowTitlebarColor: '' };
     this.state = this.load();
@@ -63,19 +63,32 @@ class ArcadeCloudOsAppearance {
       const saved = JSON.parse(this.window.localStorage.getItem(this.storageKey) || '{}');
       local = saved && typeof saved === 'object' ? saved : {};
     } catch (_) {}
-    // Mobile wallpaper/preferences remain device-local; never overwrite desktop settings.
-    const remote = !this.mobileDevice && this.remote.preferences && typeof this.remote.preferences === 'object' ? this.remote.preferences : {};
+    // Keep mobile appearance separate in the same account/node JSON.
+    const root = this.remote.preferences || {};
+    const remote = this.mobileDevice ? (root.mobileAppearance || {}) : root;
     const state = Object.assign({}, this.defaults, local, remote);
     // Los datos anteriores no tenían wallpaperEnabled: una URL guardada continúa activa.
     if (!Object.prototype.hasOwnProperty.call(local, 'wallpaperEnabled') && !Object.prototype.hasOwnProperty.call(remote, 'wallpaperEnabled')) {
       state.wallpaperEnabled = true;
     }
+    state.wallpaper = this.portableWallpaper(state.wallpaper);
     return state;
+  }
+
+  portableWallpaper(value) {
+    if (!value) return '';
+    try {
+      const url = new URL(String(value), this.window.location.href);
+      if (!['http:', 'https:'].includes(url.protocol)) return '';
+      const allowed = [this.window.location.hostname, 'drive.esforzados.com', 'fastdrive.esforzados.com', 'mailit.click'];
+      if (!allowed.includes(url.hostname) || !url.pathname.endsWith('/ver_archivo.php') || !url.searchParams.get('archivo')) return '';
+      return 'ver_archivo.php?' + new URLSearchParams({ archivo: url.searchParams.get('archivo') }).toString();
+    } catch (_) { return ''; }
   }
 
   save() {
     try { this.window.localStorage.setItem(this.storageKey, JSON.stringify(this.state)); } catch (_) {}
-    if (!this.mobileDevice) this.saveRemote();
+    this.saveRemote();
   }
 
   saveRemote() {
@@ -85,7 +98,7 @@ class ArcadeCloudOsAppearance {
       this.window.fetch(this.remote.endpoint, {
         method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': this.remote.csrf },
-        body: JSON.stringify(this.state)
+        body: JSON.stringify({ ...Object.fromEntries(Object.keys(this.defaults).map(key => [key, this.state[key]])), appearanceMode: this.mobileDevice ? 'mobile' : 'desktop' })
       }).catch(() => {});
     }, 250);
   }
@@ -194,7 +207,9 @@ class ArcadeCloudOsAppearance {
 
   setWallpaper(url, name) {
     if (!url) return;
-    this.state.wallpaper = String(url);
+    const portable = this.portableWallpaper(url);
+    if (!portable) return;
+    this.state.wallpaper = portable;
     this.state.wallpaperName = String(name || 'Imagen');
     this.state.wallpaperEnabled = true;
     this.commit('Fondo cambiado a "' + this.state.wallpaperName + '".');

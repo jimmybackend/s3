@@ -62,15 +62,18 @@ $currentRoute = $app->userStoragePath()->normalizeForUser(
 );
 $isDrive3dNativeActions = (string)($_GET['_drive3d_actions'] ?? '') === 'native';
 if (!$isDrive3dNativeActions) $session->set('ruta_actual', $currentRoute);
+$isExplorerFragment = (string)($_GET['_os_fragment'] ?? '') === 'explorer';
+$isDrive3dActions = in_array((string)($_GET['_drive3d_actions'] ?? ''), ['1', 'native'], true);
+$loadExplorer = $isExplorerFragment || $isDrive3dActions;
 $visibleRoute = $app->folderQueryService()->displayPathForUser($userId, $currentRoute);
-$visibleBreadcrumbs = $app->folderQueryService()->breadcrumbsForUser($userId, $currentRoute);
+$visibleBreadcrumbs = $loadExplorer ? $app->folderQueryService()->breadcrumbsForUser($userId, $currentRoute) : [];
 
 $page = max(1, (int)($_GET['pagina'] ?? 1));
-$fileState = $app->fileListService()->load($userId, $currentRoute, [
+$fileState = $loadExplorer ? $app->fileListService()->load($userId, $currentRoute, [
     'pagina' => $page,
     'limite' => FileListService::WEB_OS_PAGE_SIZE,
     'buscar' => (string)($_GET['buscar'] ?? ''),
-]);
+]) : ['rows' => []];
 $page = max(1, (int)($fileState['page'] ?? 1));
 $pages = max(1, (int)($fileState['pages'] ?? 1));
 $fileTotal = max(0, (int)($fileState['total'] ?? 0));
@@ -122,17 +125,18 @@ $normalizePrefix = static function (string $prefix): string {
 
 $rootPrefix = $normalizePrefix($userRoot);
 $currentPrefix = $normalizePrefix($currentRoute);
-$folderRows = $app->folderRepository()->listHierarchyRows($userId);
+$folderRows = $loadExplorer ? $app->folderRepository()->listDirectChildren($userId, $currentPrefix) : [];
 $folders = [];
 $parentRoute = $rootPrefix;
+if ($loadExplorer && $currentPrefix !== $rootPrefix) {
+    $currentRows = $app->folderRepository()->listRowsByPrefixes($userId, [$currentPrefix]);
+    $parent = $normalizePrefix((string)($currentRows[0]['ParentPrefix'] ?? ''));
+    if ($parent !== '') $parentRoute = $app->userStoragePath()->normalizeForUser($parent, $userId);
+}
 
 foreach ($folderRows as $row) {
     $prefix = $normalizePrefix((string)($row['Prefix'] ?? ''));
     $parent = $normalizePrefix((string)($row['ParentPrefix'] ?? ''));
-
-    if ($prefix === $currentPrefix && $currentPrefix !== $rootPrefix && $parent !== '') {
-        $parentRoute = $app->userStoragePath()->normalizeForUser($parent, $userId);
-    }
 
     if ($prefix === '' || $prefix === $rootPrefix || strpos($prefix, $rootPrefix) !== 0) {
         continue;
@@ -154,10 +158,15 @@ foreach ($folderRows as $row) {
 }
 
 usort($folders, static fn(array $a, array $b): int => strnatcasecmp((string)$a['name'], (string)$b['name']));
-$folderStats = $app->fileListService()->descendantFolderStats(
-    $userId,
-    array_column($folders, 'prefix')
-);
+// Descendant totals are calculated only on explicit request, not during navigation.
+if ($loadExplorer && (string)($_GET['_folder_stats'] ?? '') === '1') {
+    header('Content-Type: application/json; charset=UTF-8');
+    header('Cache-Control: private, no-store');
+    $stats = $app->fileListService()->descendantFolderStats($userId, [$currentPrefix]);
+    $value = $stats[$currentPrefix] ?? ['bytes' => 0, 'date' => ''];
+    echo json_encode(['bytes' => $value['bytes'], 'formatted' => FileViewHelper::formatBytes((int)$value['bytes']), 'date' => $value['date']], JSON_INVALID_UTF8_SUBSTITUTE);
+    exit;
+}
 
 
 $nodeSnapshot = (new NodeCapabilityService())->snapshot(__DIR__);
@@ -249,9 +258,6 @@ $currentIsRoot = $currentPrefix === $rootPrefix;
 $currentFolderName = $currentIsRoot
     ? rtrim($rootPrefix, '/')
     : basename(rtrim($currentPrefix, '/'));
-$isExplorerFragment = (string)($_GET['_os_fragment'] ?? '') === 'explorer';
-// The authenticated 3D action window needs its target explorer immediately.
-$isDrive3dActions = in_array((string)($_GET['_drive3d_actions'] ?? ''), ['1', 'native'], true);
 if ($isDrive3dNativeActions) ob_start();
 ?>
 <!doctype html>
@@ -482,16 +488,16 @@ if ($isDrive3dNativeActions) ob_start();
                data-folder-name="<?= $e((string)$folder['name']) ?>"
                data-folder-root="0"
                data-list-type="Carpeta"
-               data-list-size="<?= $e($formatBytes((int)($folderStats[(string)$folder['prefix']]['bytes'] ?? 0))) ?>"
-               data-list-date="<?= $e((string)($folderStats[(string)$folder['prefix']]['date'] ?? '')) ?>"
+               data-list-size="—"
+               data-list-date=""
                title="<?= $e($folder['name']) ?>">
               <span class="os-entry-menu os-folder-entry-menu" aria-hidden="true"><i class="fas fa-ellipsis-vertical"></i></span>
               <span class="os-entry-icon"><i class="fas fa-folder"></i></span>
               <span class="os-entry-name"><?= $e($folder['name']) ?></span>
               <span class="os-entry-meta">Carpeta</span>
               <span class="os-entry-list-type">Carpeta</span>
-              <span class="os-entry-list-size"><?= $e($formatBytes((int)($folderStats[(string)$folder['prefix']]['bytes'] ?? 0))) ?></span>
-              <span class="os-entry-list-date"><?= $e((string)($folderStats[(string)$folder['prefix']]['date'] ?? '') !== '' ? (string)$folderStats[(string)$folder['prefix']]['date'] : '—') ?></span>
+              <span class="os-entry-list-size">—</span>
+              <span class="os-entry-list-date">—</span>
             </a>
           <?php endforeach; ?>
 

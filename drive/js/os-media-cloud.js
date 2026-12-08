@@ -23,6 +23,7 @@ class ArcadeCloudMediaCloud {
     this.videoScreenBody = null;
     this.layoutMode = 'desktop';
     this.geometry = {};
+    this.videoScreenGeometry = {};
     this.remoteSaveTimer = 0;
     this.layoutResizeHandler = () => this.updateResponsiveLayout();
     this.eqMode = 'auto';
@@ -742,6 +743,7 @@ class ArcadeCloudMediaCloud {
     if (isVideo) {
       this.setVideoMode(this.videoMode, false);
       this.updateVideoPresentation();
+      this.applySavedVideoGeometry();
     } else {
       this.setVideoMode('cloud', false);
     }
@@ -963,6 +965,12 @@ class ArcadeCloudMediaCloud {
         handle.removeEventListener('pointermove', move);
         handle.removeEventListener('pointerup', end);
         handle.removeEventListener('pointercancel', end);
+        if (endEvent.type === 'pointerup') {
+          move(endEvent);
+          const bounds = screen.getBoundingClientRect();
+          this.videoScreenGeometry[this.layoutMode] = { left: Math.round(bounds.left), top: Math.round(bounds.top) };
+          this.persistPreferences();
+        }
         try { handle.releasePointerCapture(endEvent.pointerId); } catch (_) {}
       };
 
@@ -971,6 +979,22 @@ class ArcadeCloudMediaCloud {
       handle.addEventListener('pointercancel', end);
       try { handle.setPointerCapture(event.pointerId); } catch (_) {}
     });
+  }
+
+  applySavedVideoGeometry() {
+    const screen = this.videoScreen;
+    if (!screen || screen.hidden) return;
+    const saved = this.videoScreenGeometry?.[this.layoutMode];
+    if (!saved || this.window.innerWidth <= 700) {
+      ['left','top','right','bottom','transform'].forEach(name => screen.style.removeProperty(name));
+      return;
+    }
+    const rect = screen.getBoundingClientRect();
+    screen.style.left = Math.round(Math.max(8, Math.min(Math.max(8, this.window.innerWidth - rect.width - 8), Number(saved.left) || 8))) + 'px';
+    screen.style.top = Math.round(Math.max(8, Math.min(Math.max(8, this.window.innerHeight - rect.height - 54), Number(saved.top) || 8))) + 'px';
+    screen.style.right = 'auto';
+    screen.style.bottom = 'auto';
+    screen.style.transform = 'none';
   }
 
   updateResponsiveLayout() {
@@ -986,6 +1010,7 @@ class ArcadeCloudMediaCloud {
     if (this.videoScreen) this.videoScreen.dataset.mediaLayout = mode;
     if (changed || !this.el?.hidden) this.applySavedGeometry();
     this.updateVideoPresentation();
+    this.applySavedVideoGeometry();
   }
 
   geometryBounds() {
@@ -1035,7 +1060,8 @@ class ArcadeCloudMediaCloud {
     this.geometry[this.layoutMode || 'desktop'] = {
       left: Math.round(rect.left),
       top: Math.round(rect.top),
-      width: Math.round(rect.width)
+      width: Math.round(rect.width),
+      height: Math.round(rect.height)
     };
   }
 
@@ -1163,6 +1189,7 @@ class ArcadeCloudMediaCloud {
       pinned: this.state.pinned,
       videoMode: this.videoMode,
       geometry: this.geometry,
+      videoScreenGeometry: this.videoScreenGeometry,
       eqMode: this.eqMode,
       eqValues: this.eqValues
     };
@@ -1180,6 +1207,7 @@ class ArcadeCloudMediaCloud {
       this.window.fetch(String(remote.endpoint), {
         method: 'POST',
         credentials: 'same-origin',
+        keepalive: true,
         headers: {
           'Content-Type': 'application/json',
           'X-CSRF-Token': String(remote.csrf)
@@ -1188,7 +1216,8 @@ class ArcadeCloudMediaCloud {
           mediaPlayerPreference: {
             pinned: state.pinned !== false,
             videoMode: state.videoMode === 'screen' ? 'screen' : 'cloud',
-            geometry: state.geometry && typeof state.geometry === 'object' ? state.geometry : {}
+            geometry: state.geometry && typeof state.geometry === 'object' ? state.geometry : {},
+            videoScreenGeometry: state.videoScreenGeometry || {}
           }
         })
       }).catch(() => {});
@@ -1217,6 +1246,7 @@ class ArcadeCloudMediaCloud {
     this.state.pinned = data.pinned !== false;
     this.videoMode = data.videoMode === 'screen' ? 'screen' : 'cloud';
     this.geometry = data.geometry && typeof data.geometry === 'object' ? data.geometry : {};
+    this.videoScreenGeometry = { ...(local.videoScreenGeometry || {}), ...(remote.videoScreenGeometry || {}) };
     this.eqMode = data.eqMode === 'manual' ? 'manual' : 'auto';
     if (data.eqValues && typeof data.eqValues === 'object') {
       ['low','mid','high'].forEach(name => {

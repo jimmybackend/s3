@@ -1,9 +1,9 @@
 {
   "summary": {
-    "php_total": 637,
-    "php_class_modules": 346,
+    "php_total": 657,
+    "php_class_modules": 359,
     "php_needs_migration": 0,
-    "php_tests": 114,
+    "php_tests": 120,
     "js_total": 101,
     "js_class_modules": 93,
     "js_needs_migration": 0,
@@ -197,7 +197,7 @@
     },
     {
       "path": "drive/bin/arcadecloud-drive-admin-helper.php",
-      "lines": 1359,
+      "lines": 1344,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -448,6 +448,21 @@
       "db": false,
       "s3": false,
       "bootstrap": true,
+      "html": false,
+      "namespace": false,
+      "issues": []
+    },
+    {
+      "path": "drive/bin/node_pressure_collect.php",
+      "lines": 35,
+      "kind": "thin cli entrypoint",
+      "classes": 0,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
       "html": false,
       "namespace": false,
       "issues": []
@@ -2036,14 +2051,12 @@
     },
     {
       "path": "drive/os-preferences.php",
-      "lines": 97,
+      "lines": 7,
       "kind": "thin endpoint",
       "classes": 0,
       "functions": [],
       "session": false,
-      "superglobals": [
-        "SERVER"
-      ],
+      "superglobals": [],
       "db": false,
       "s3": false,
       "bootstrap": true,
@@ -2358,7 +2371,7 @@
     },
     {
       "path": "drive/so.php",
-      "lines": 2375,
+      "lines": 2400,
       "kind": "view/entrypoint",
       "classes": 0,
       "functions": [],
@@ -2421,7 +2434,7 @@
     },
     {
       "path": "drive/src/Activity/ActivityCostService.php",
-      "lines": 185,
+      "lines": 177,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -2637,7 +2650,7 @@
     },
     {
       "path": "drive/src/Admin/PrivilegedServerHelper.php",
-      "lines": 323,
+      "lines": 327,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -2697,7 +2710,7 @@
     },
     {
       "path": "drive/src/Admin/ServerMaintenanceService.php",
-      "lines": 119,
+      "lines": 158,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -3014,7 +3027,7 @@
     },
     {
       "path": "drive/src/Application/TemporaryZip.php",
-      "lines": 27,
+      "lines": 41,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -3059,7 +3072,7 @@
     },
     {
       "path": "drive/src/Application/ZipDownloadService.php",
-      "lines": 62,
+      "lines": 87,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -3108,7 +3121,7 @@
     },
     {
       "path": "drive/src/Aws/AwsCostService.php",
-      "lines": 115,
+      "lines": 105,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -3124,6 +3137,21 @@
     {
       "path": "drive/src/Aws/ComprehendFileService.php",
       "lines": 230,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
+      "path": "drive/src/Aws/CostCacheBudget.php",
+      "lines": 88,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -3453,7 +3481,7 @@
     },
     {
       "path": "drive/src/Book/BookLayoutStore.php",
-      "lines": 56,
+      "lines": 92,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -3498,7 +3526,7 @@
     },
     {
       "path": "drive/src/Console/MediaProcessingWorkerCommand.php",
-      "lines": 1054,
+      "lines": 1057,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -3933,7 +3961,7 @@
     },
     {
       "path": "drive/src/Federation/FederationDropIngressDownloader.php",
-      "lines": 82,
+      "lines": 86,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -3993,7 +4021,7 @@
     },
     {
       "path": "drive/src/Federation/FederationDropService.php",
-      "lines": 879,
+      "lines": 890,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -4248,7 +4276,7 @@
     },
     {
       "path": "drive/src/Federation/FederationMultiSourceDownloader.php",
-      "lines": 360,
+      "lines": 369,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -4398,7 +4426,7 @@
     },
     {
       "path": "drive/src/Federation/FederationPublicImportService.php",
-      "lines": 184,
+      "lines": 190,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -4413,7 +4441,7 @@
     },
     {
       "path": "drive/src/Federation/FederationReplicaDownloader.php",
-      "lines": 161,
+      "lines": 164,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -4488,7 +4516,7 @@
     },
     {
       "path": "drive/src/Federation/FederationReplicaService.php",
-      "lines": 366,
+      "lines": 372,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -4593,7 +4621,7 @@
     },
     {
       "path": "drive/src/Federation/FederationShareDownloader.php",
-      "lines": 188,
+      "lines": 222,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -4623,7 +4651,7 @@
     },
     {
       "path": "drive/src/Federation/FederationShareDriveService.php",
-      "lines": 255,
+      "lines": 256,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -4713,7 +4741,7 @@
     },
     {
       "path": "drive/src/Http/BinaryResponse.php",
-      "lines": 85,
+      "lines": 103,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -4863,7 +4891,7 @@
     },
     {
       "path": "drive/src/Http/Controller/BackgroundTaskController.php",
-      "lines": 1116,
+      "lines": 1135,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -5150,7 +5178,7 @@
     },
     {
       "path": "drive/src/Http/Controller/FileAccessController.php",
-      "lines": 149,
+      "lines": 153,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -5426,7 +5454,7 @@
     },
     {
       "path": "drive/src/Http/Controller/NodeStatusController.php",
-      "lines": 140,
+      "lines": 156,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -5448,6 +5476,23 @@
       "session": false,
       "superglobals": [],
       "db": true,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
+      "path": "drive/src/Http/Controller/OsPreferencesController.php",
+      "lines": 109,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [
+        "SERVER"
+      ],
+      "db": false,
       "s3": false,
       "bootstrap": false,
       "html": false,
@@ -5731,6 +5776,21 @@
       "issues": []
     },
     {
+      "path": "drive/src/Http/ZipCapacityNotice.php",
+      "lines": 22,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": true,
+      "namespace": true,
+      "issues": []
+    },
+    {
       "path": "drive/src/Integration/LegalApiConfig.php",
       "lines": 81,
       "kind": "class/module",
@@ -5926,8 +5986,23 @@
       "issues": []
     },
     {
+      "path": "drive/src/Media/ThumbnailCacheBudget.php",
+      "lines": 164,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
       "path": "drive/src/Media/ThumbnailService.php",
-      "lines": 658,
+      "lines": 654,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -6002,7 +6077,7 @@
     },
     {
       "path": "drive/src/Office/OfficeDocumentStorageService.php",
-      "lines": 606,
+      "lines": 614,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -6292,7 +6367,7 @@
     },
     {
       "path": "drive/src/Security/SessionManager.php",
-      "lines": 200,
+      "lines": 209,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -6855,7 +6930,7 @@
       "issues": []
     },
     {
-      "path": "drive/src/System/NodeCapabilityService.php",
+      "path": "drive/src/System/LocalDiskAdmission.php",
       "lines": 256,
       "kind": "class/module",
       "classes": 1,
@@ -6870,8 +6945,113 @@
       "issues": []
     },
     {
+      "path": "drive/src/System/NodeCapabilityService.php",
+      "lines": 258,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
+      "path": "drive/src/System/NodeConcurrencyService.php",
+      "lines": 113,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": true,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
+      "path": "drive/src/System/NodeDomainInventory.php",
+      "lines": 60,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
+      "path": "drive/src/System/NodeOperationCounts.php",
+      "lines": 113,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": true,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
+      "path": "drive/src/System/NodeOperationalPressure.php",
+      "lines": 66,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
+      "path": "drive/src/System/NodePresenceStore.php",
+      "lines": 54,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
+      "path": "drive/src/System/NodePressureHistory.php",
+      "lines": 146,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
       "path": "drive/src/System/NodeRuntimeStatusService.php",
-      "lines": 515,
+      "lines": 568,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -6886,7 +7066,37 @@
     },
     {
       "path": "drive/src/System/NodeServiceCatalog.php",
-      "lines": 35,
+      "lines": 38,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
+      "path": "drive/src/System/NodeStorageBreakdownService.php",
+      "lines": 156,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
+      "path": "drive/src/System/ZipWorkDirectory.php",
+      "lines": 243,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -6901,7 +7111,7 @@
     },
     {
       "path": "drive/src/Upload/AdminMultipartUploadService.php",
-      "lines": 445,
+      "lines": 501,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -6946,7 +7156,7 @@
     },
     {
       "path": "drive/src/Upload/PublicMultipartUploadService.php",
-      "lines": 266,
+      "lines": 317,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -7066,7 +7276,7 @@
     },
     {
       "path": "drive/src/Upload/UploadTaskStore.php",
-      "lines": 212,
+      "lines": 346,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -7558,7 +7768,7 @@
     },
     {
       "path": "drive/tests/book_ai_layout.php",
-      "lines": 39,
+      "lines": 46,
       "kind": "test script",
       "classes": 0,
       "functions": [
@@ -7610,6 +7820,21 @@
     {
       "path": "drive/tests/compute_admission_lock_contract_smoke.php",
       "lines": 33,
+      "kind": "test script",
+      "classes": 0,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": false,
+      "issues": []
+    },
+    {
+      "path": "drive/tests/cost_cache_budget_test.php",
+      "lines": 20,
       "kind": "test script",
       "classes": 0,
       "functions": [],
@@ -8342,6 +8567,21 @@
       "issues": []
     },
     {
+      "path": "drive/tests/local_disk_admission_test.php",
+      "lines": 86,
+      "kind": "test script",
+      "classes": 0,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": true,
+      "namespace": false,
+      "issues": []
+    },
+    {
       "path": "drive/tests/login_lockout_regression.php",
       "lines": 77,
       "kind": "test script",
@@ -8491,6 +8731,23 @@
       "issues": []
     },
     {
+      "path": "drive/tests/node_concurrency_contract.php",
+      "lines": 118,
+      "kind": "test script",
+      "classes": 0,
+      "functions": [
+        "check"
+      ],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": false,
+      "issues": []
+    },
+    {
       "path": "drive/tests/node_diagnostics_contract_smoke.php",
       "lines": 62,
       "kind": "test script",
@@ -8509,7 +8766,7 @@
     },
     {
       "path": "drive/tests/node_diagnostics_control_smoke.php",
-      "lines": 43,
+      "lines": 45,
       "kind": "test script",
       "classes": 0,
       "functions": [
@@ -8526,7 +8783,22 @@
     },
     {
       "path": "drive/tests/node_mysql_monitor_contract_smoke.php",
-      "lines": 27,
+      "lines": 49,
+      "kind": "test script",
+      "classes": 0,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": false,
+      "issues": []
+    },
+    {
+      "path": "drive/tests/node_storage_breakdown_contract.php",
+      "lines": 33,
       "kind": "test script",
       "classes": 0,
       "functions": [],
@@ -8556,7 +8828,7 @@
     },
     {
       "path": "drive/tests/office_conditional_save_regression.php",
-      "lines": 148,
+      "lines": 150,
       "kind": "test script",
       "classes": 1,
       "functions": [
@@ -8825,7 +9097,7 @@
     },
     {
       "path": "drive/tests/server_console_contract_smoke.php",
-      "lines": 146,
+      "lines": 158,
       "kind": "test script",
       "classes": 0,
       "functions": [],
@@ -8985,6 +9257,25 @@
       "issues": []
     },
     {
+      "path": "drive/tests/thumbnail_cache_budget_test.php",
+      "lines": 43,
+      "kind": "test script",
+      "classes": 0,
+      "functions": [
+        "checkCache",
+        "entry",
+        "storeEntry"
+      ],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": false,
+      "issues": []
+    },
+    {
       "path": "drive/tests/transcribe_s3_recovery_contract_smoke.php",
       "lines": 36,
       "kind": "test script",
@@ -9018,7 +9309,7 @@
     },
     {
       "path": "drive/tests/upload_task_center_contract.php",
-      "lines": 70,
+      "lines": 115,
       "kind": "test script",
       "classes": 0,
       "functions": [
@@ -9035,7 +9326,7 @@
     },
     {
       "path": "drive/tests/upload_task_reconcile_contract.php",
-      "lines": 40,
+      "lines": 72,
       "kind": "test script",
       "classes": 0,
       "functions": [],
@@ -9302,6 +9593,24 @@
       "kind": "test script",
       "classes": 0,
       "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": false,
+      "issues": []
+    },
+    {
+      "path": "drive/tests/zip_work_directory_test.php",
+      "lines": 89,
+      "kind": "test script",
+      "classes": 0,
+      "functions": [
+        "verifyZipWork",
+        "ageZipWork"
+      ],
       "session": false,
       "superglobals": [],
       "db": false,
@@ -10066,7 +10375,7 @@
     },
     {
       "path": "drive/js/background-tasks.js",
-      "lines": 1481,
+      "lines": 1534,
       "kind": "class/module",
       "classes": [
         "BackgroundTaskCenter"
@@ -10195,7 +10504,7 @@
     },
     {
       "path": "drive/js/descarga-multiple.js",
-      "lines": 114,
+      "lines": 119,
       "kind": "class/module",
       "classes": [
         "DescargaMultipleModule"
@@ -10210,7 +10519,7 @@
         "xhr": 0,
         "jquery": 0,
         "json_consumers": 0,
-        "response_checks": 2
+        "response_checks": 3
       },
       "issues": []
     },
@@ -11294,7 +11603,7 @@
     },
     {
       "path": "drive/js/so-appearance.js",
-      "lines": 168,
+      "lines": 207,
       "kind": "class/module",
       "classes": [
         "ArcadeCloudOsAppearance"
@@ -11405,7 +11714,7 @@
     },
     {
       "path": "drive/js/so-folders.js",
-      "lines": 705,
+      "lines": 712,
       "kind": "class/module",
       "classes": [
         "ArcadeCloudOsFolderActions"
@@ -11449,15 +11758,14 @@
     },
     {
       "path": "drive/js/so-node.js",
-      "lines": 563,
+      "lines": 746,
       "kind": "class/module",
       "classes": [
         "ArcadeCloudOsNodeMonitor"
       ],
       "functions": [],
       "window_assign": [
-        "setInterval",
-        "setTimeout"
+        "MutationObserver"
       ],
       "window_func": [],
       "top_vars": [],
@@ -11908,7 +12216,7 @@
     },
     {
       "path": "drive/tests/background_tasks_refresh_functional.js",
-      "lines": 79,
+      "lines": 91,
       "kind": "procedural script",
       "classes": [],
       "functions": [],
@@ -12410,7 +12718,7 @@
     },
     {
       "path": "drive/docs/runtime_endpoints.json",
-      "bytes": 151770,
+      "bytes": 151777,
       "valid": true,
       "root_type": "object",
       "keys": [

@@ -314,7 +314,7 @@ if ($isDrive3dNativeActions) ob_start();
       <span>Federation Cloud</span>
     </button>
 
-    <a class="os-desktop-icon" href="https://drive.esforzados.com/federationcloud/" target="_blank" rel="noopener noreferrer">
+    <a class="os-desktop-icon" href="federationcloud/" target="_blank" rel="noopener noreferrer">
       <span class="os-icon-tile"><i class="fas fa-link"></i></span>
       <span>ArcadeLink</span>
     </a>
@@ -1009,10 +1009,10 @@ Escribe help o usa uno de los botones disponibles.</pre>
       </div>
       <div class="os-window-body">
         <div class="os-links-grid">
-          <a href="https://drive.esforzados.com/up.php" target="_blank" rel="noopener noreferrer"><i class="fas fa-cloud-arrow-up"></i><span><strong>Subir archivos</strong><small>Subida pública a usuarios</small></span></a>
+          <a href="up.php" target="_blank" rel="noopener noreferrer"><i class="fas fa-cloud-arrow-up"></i><span><strong>Subir archivos</strong><small>Subida pública a usuarios</small></span></a>
           <a href="zoneup.php" target="_blank" rel="noopener noreferrer"><i class="fas fa-images"></i><span><strong>Subir fotos de expediente</strong><small>Carga múltiple con enlace de recepción</small></span></a>
-          <a href="https://drive.esforzados.com/federationcloud/" target="_blank" rel="noopener noreferrer"><i class="fas fa-link"></i><span><strong>ArcadeLink</strong><small>Identidad federada</small></span></a>
-          <a href="https://drive.esforzados.com/federationcloud/portal.php?view=shares" target="_blank" rel="noopener noreferrer"><i class="fas fa-globe"></i><span><strong>FederationCloud</strong><small>Portal de compartidos</small></span></a>
+          <a href="federationcloud/" target="_blank" rel="noopener noreferrer"><i class="fas fa-link"></i><span><strong>ArcadeLink</strong><small>Identidad federada</small></span></a>
+          <a href="federationcloud/portal.php?view=shares" target="_blank" rel="noopener noreferrer"><i class="fas fa-globe"></i><span><strong>FederationCloud</strong><small>Portal de compartidos</small></span></a>
           <?php if ($isSuperAdmin): ?>
           <a href="https://drive.esforzados.com/ec2.php" target="_blank" rel="noopener noreferrer"><i class="fas fa-server"></i><span><strong>Gestión EC2</strong><small>Administración AWS</small></span></a>
           <?php if ($canViewPersonalTools): ?>

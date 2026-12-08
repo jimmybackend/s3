@@ -71,6 +71,12 @@ final class ShareController extends AbstractJsonController
         $https = strtolower($this->request->serverString('HTTPS'));
         $scheme = ($forwardedProto === 'https' || $https === 'on' || $https === '1') ? 'https' : 'http';
         $scriptName = str_replace('\\', '/', $this->request->serverString('SCRIPT_NAME'));
+        // REQUEST_URI preserves the public mount when Nginx rewrites SCRIPT_NAME.
+        $publicPath = parse_url($this->request->serverString('REQUEST_URI'), PHP_URL_PATH);
+        if (is_string($publicPath) && preg_match('~\\A/(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\\.php\\z~', $publicPath)
+            && basename($publicPath) === basename($scriptName)) {
+            $scriptName = $publicPath;
+        }
         $directory = rtrim(str_replace('\\', '/', dirname($scriptName)), '/');
         if ($directory === '.' || $directory === '/') $directory = '';
         return $scheme . '://' . $host . $directory . '/';

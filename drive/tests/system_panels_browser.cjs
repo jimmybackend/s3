@@ -54,7 +54,7 @@ const views = {about:render('about'), moderation:render('moderation'), ec2:rende
   assert(calls.includes('/server-settings.php'),'admin settings loaded with preserved role');
   assert.equal(await page.locator('.os-node-card h3').first().evaluate(e=>parseFloat(getComputedStyle(e).fontSize)<18),true);
   assert.equal(await page.locator('#federationApp').evaluate(e=>e.scrollWidth<=e.clientWidth+1),true,'no mobile horizontal overflow');
-  await page.locator('a[href="/federationcloud/moderation.php?embed=1"]').click();
+  await page.locator('a[href="federationcloud/moderation.php?embed=1"]').click();
   await page.waitForSelector('[data-decision="confirm"]');
   for(const decision of ['confirm','reject']){
    await page.locator('.decision-reason').fill('fixture review reason');

@@ -55,6 +55,7 @@ const views = {about:render('about'), moderation:render('moderation'), ec2:rende
   await page.evaluate(()=>window.ArcadeCloudOsFederation.openView('about'));
   await page.waitForFunction(()=>document.querySelector('#federationAboutNodeName')?.textContent==='Drive');
   assert.equal(await page.locator('#modalServerAdmin').evaluate(e=>e.closest('#federationApp')!==null),true,'server settings stay inside Federation');
+  await page.waitForFunction(()=>!document.getElementById('modalServerAdmin')?.textContent.includes('Cargando configuración administrada…'));
   assert(calls.includes('/server-settings.php'),'admin settings loaded with preserved role');
   assert.equal(await page.locator('.os-node-card h3').first().evaluate(e=>parseFloat(getComputedStyle(e).fontSize)<18),true);
   assert.equal(await page.locator('#federationApp').evaluate(e=>e.scrollWidth<=e.clientWidth+1),true,'no mobile horizontal overflow');

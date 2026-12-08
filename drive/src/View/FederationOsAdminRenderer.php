@@ -176,7 +176,7 @@ final class FederationOsAdminRenderer
       <dt>Bloqueos activos propios</dt><dd id="federationModerationBlocks">—</dd>
     </dl>
     <p class="federation-os-help">La revisión humana, bloqueo por SHA-256 y revocación siguen usando el servicio de moderación existente.</p>
-    <a class="btn btn-outline-danger" href="federationcloud/moderation.php?embed=1">
+    <a class="btn btn-outline-danger" href="<?= $embed ? 'federationcloud/' : '' ?>moderation.php?embed=1">
       <i class="fas fa-shield-halved mr-1"></i>Abrir opciones de moderación
     </a>
   </section>

@@ -337,6 +337,18 @@ if ($isDrive3dNativeActions) ob_start();
            data-explorer-page="<?= $page ?>"
            data-explorer-pages="<?= $pages ?>">
       <div class="os-explorer-pathrow">
+        <?php if ($currentPrefix !== $rootPrefix): ?>
+          <a class="os-tool-button"
+             href="so.php?ruta=<?= rawurlencode($parentRoute) ?>"
+             data-explorer-route="<?= $e($parentRoute) ?>"
+             title="Subir una carpeta"
+             aria-label="Subir una carpeta">
+            <i class="fas fa-arrow-up"></i>
+          </a>
+        <?php else: ?>
+          <span class="os-tool-button is-disabled" aria-hidden="true"><i class="fas fa-arrow-up"></i></span>
+        <?php endif; ?>
+
         <div class="os-address" title="<?= $e($visibleRoute) ?>">
           <i class="fas fa-folder"></i>
           <span><?= $e($visibleRoute) ?></span>
@@ -353,18 +365,6 @@ if ($isDrive3dNativeActions) ob_start();
           <button type="button" data-selection-action="delete"><i class="fas fa-trash"></i> Eliminar</button>
           <button type="button" data-selection-action="more"><i class="fas fa-ellipsis"></i> Más…</button>
         </div>
-        <?php if ($currentPrefix !== $rootPrefix): ?>
-          <a class="os-tool-button"
-             href="so.php?ruta=<?= rawurlencode($parentRoute) ?>"
-             data-explorer-route="<?= $e($parentRoute) ?>"
-             title="Subir una carpeta"
-             aria-label="Subir una carpeta">
-            <i class="fas fa-arrow-up"></i>
-          </a>
-        <?php else: ?>
-          <span class="os-tool-button is-disabled" aria-hidden="true"><i class="fas fa-arrow-up"></i></span>
-        <?php endif; ?>
-
         <button type="button"
                 class="os-tool-button os-upload-launch"
                 data-drive-upload-center
@@ -387,14 +387,7 @@ if ($isDrive3dNativeActions) ob_start();
           <i class="fas fa-camera"></i>
         </button>
 
-        <button type="button"
-                class="os-tool-button"
-                data-folder-info
-                aria-expanded="false"
-                title="Información de la carpeta"
-                aria-label="Información de la carpeta">
-          <i class="fas fa-circle-info"></i>
-        </button>
+
 
         <div class="os-explorer-view-switch" role="group" aria-label="Vista de archivos">
           <button type="button" class="os-tool-button is-active" data-explorer-view="grid" title="Vista en cuadrícula" aria-label="Vista en cuadrícula" aria-pressed="true"><i class="fas fa-grip"></i></button>
@@ -452,24 +445,6 @@ if ($isDrive3dNativeActions) ob_start();
             <span class="os-page-button is-disabled" aria-hidden="true">|&gt;</span>
           <?php endif; ?>
         </nav>
-      </div>
-
-      <div class="os-folder-info-panel" data-folder-info-panel hidden>
-        <div class="os-folder-info-head">
-          <strong><i class="fas fa-circle-info"></i> Información de carpeta</strong>
-          <button type="button" data-folder-info-close aria-label="Cerrar"><i class="fas fa-xmark"></i></button>
-        </div>
-        <div class="os-folder-info-grid">
-          <div><span>Ruta</span><strong><?= $e($visibleRoute) ?></strong></div>
-          <div><span>Archivos</span><strong><?= $folderFileTotal ?></strong></div>
-          <div><span>Peso directo</span><strong><?= $e($formatBytes($folderBytes)) ?></strong></div>
-          <div><span>Peso acumulado</span><strong data-folder-total-bytes aria-live="polite">Por consultar</strong></div>
-          <div><span>Subcarpetas</span><strong><?= count($folders) ?></strong></div>
-          <div><span>Visibles (página)</span><strong><?= $pageVisibleFiles ?></strong></div>
-          <div><span>Bloqueados (página)</span><strong><?= $pageLockedFiles ?></strong></div>
-          <div><span>Protegidos abiertos</span><strong><?= $pageProtectedOpenFiles ?></strong></div>
-          <div><span>Filtrados / paginados</span><strong><?= $fileTotal ?></strong></div>
-        </div>
       </div>
 
       <div class="os-window-body os-explorer-body"
@@ -606,8 +581,38 @@ if ($isDrive3dNativeActions) ob_start();
         </div>
       </div>
 
+      <div class="os-folder-info-panel" data-folder-info-panel hidden>
+        <div class="os-folder-info-head">
+          <strong><i class="fas fa-circle-info"></i> Información de carpeta</strong>
+          <button type="button" data-folder-info-close aria-label="Cerrar"><i class="fas fa-xmark"></i></button>
+        </div>
+        <div class="os-folder-info-grid">
+          <div><span>Ruta</span><strong><?= $e($visibleRoute) ?></strong></div>
+          <div><span>Archivos</span><strong><?= $folderFileTotal ?></strong></div>
+          <div><span>Peso directo</span><strong><?= $e($formatBytes($folderBytes)) ?></strong></div>
+          <div><span>Peso acumulado</span><strong data-folder-total-bytes aria-live="polite">Por consultar</strong></div>
+          <div><span>Subcarpetas</span><strong><?= count($folders) ?></strong></div>
+          <div><span>Visibles (página)</span><strong><?= $pageVisibleFiles ?></strong></div>
+          <div><span>Bloqueados (página)</span><strong><?= $pageLockedFiles ?></strong></div>
+          <div><span>Protegidos abiertos</span><strong><?= $pageProtectedOpenFiles ?></strong></div>
+          <div><span>Filtrados / paginados</span><strong><?= $fileTotal ?></strong></div>
+        </div>
+      </div>
+
       <div class="os-statusbar os-explorer-statusbar">
-        <span><?= count($folders) ?> carpetas · <?= $fileTotal ?> archivos · Página <?= $page ?> de <?= $pages ?></span>
+        <div class="os-folder-summary" aria-label="Resumen de carpeta">
+          <span><?= count($folders) ?> carpetas · <?= $folderFileTotal ?> archivos · <?= $e($formatBytes($folderBytes)) ?> directos</span>
+          <span>Visibles <?= $pageVisibleFiles ?> · Bloqueados <?= $pageLockedFiles ?> · Protegidos abiertos <?= $pageProtectedOpenFiles ?> · Filtrados <?= $fileTotal ?> · Página <?= $page ?>/<?= $pages ?></span>
+          <span>Peso acumulado: <strong data-folder-total-summary>Consultar ⓘ</strong></span>
+        </div>
+        <button type="button"
+                class="os-tool-button"
+                data-folder-info
+                aria-expanded="false"
+                title="Información de la carpeta"
+                aria-label="Información de la carpeta">
+          <i class="fas fa-circle-info"></i>
+        </button>
         <?php if ($isSuperAdmin): ?>
         <a href="s3.php"><i class="fas fa-arrow-up-right-from-square"></i> Abrir Drive clásico</a>
         <?php endif; ?>

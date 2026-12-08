@@ -1023,7 +1023,13 @@ class ArcadeCloudOsShell {
     const route = live?.dataset.explorerRoute;
     if (!output || !route || output.dataset.loading === '1') return;
     output.dataset.loading = '1';
-    output.textContent = 'Consultando…';
+    const summary = live.querySelector('[data-folder-total-summary]');
+    const show = value => {
+      if (!live.isConnected || live.dataset.explorerRoute !== route) return;
+      output.textContent = value;
+      if (summary) summary.textContent = value;
+    };
+    show('Consultando…');
     try {
       const url = new URL('so.php', this.window.location.href);
       url.searchParams.set('ruta', route);
@@ -1032,9 +1038,9 @@ class ArcadeCloudOsShell {
       const response = await this.window.fetch(url, { credentials: 'same-origin', cache: 'no-store' });
       if (!response.ok) throw new Error('No disponible');
       const data = await response.json();
-      if (live.isConnected && live.dataset.explorerRoute === route) output.textContent = String(data.formatted || 'No disponible');
+      if (live.isConnected && live.dataset.explorerRoute === route) show(String(data.formatted || 'No disponible'));
     } catch {
-      if (live.isConnected && live.dataset.explorerRoute === route) output.textContent = 'No disponible';
+      show('No disponible');
     } finally {
       delete output.dataset.loading;
     }

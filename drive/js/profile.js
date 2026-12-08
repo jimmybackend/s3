@@ -1,6 +1,51 @@
 (() => {
   'use strict';
 
+  // Load only after the document finishes; a failed avatar must never delay load.
+  // Image requests preserve compatibility with presigned S3 URLs without CORS.
+  const avatarAttempts = new WeakMap();
+  function renderOsAvatar(target, url, initials) {
+    if (!target) return;
+    avatarAttempts.get(target)?.();
+    target.textContent = initials || 'U';
+    if (!url) return;
+    const image = new Image();
+    let finished = false;
+    let timer;
+    const finish = (success) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      image.onload = image.onerror = null;
+      avatarAttempts.delete(target);
+      if (success && target.isConnected) {
+        image.alt = 'Perfil';
+        image.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:inherit;';
+        target.replaceChildren(image);
+      } else {
+        image.removeAttribute('src');
+      }
+    };
+    avatarAttempts.set(target, () => finish(false));
+    image.onload = () => finish(true);
+    image.onerror = () => finish(false);
+    timer = setTimeout(() => finish(false), 2000);
+    image.src = url;
+  }
+
+  function initOsAvatar() {
+    document.querySelectorAll('[data-os-profile-avatar]').forEach(target => {
+      if (!Object.hasOwn(target.dataset, 'avatarUrl')) return;
+      const url = target.dataset.avatarUrl || '';
+      const initials = target.textContent.trim();
+      delete target.dataset.avatarUrl;
+      renderOsAvatar(target, url, initials);
+    });
+  }
+
+  if (document.readyState === 'complete') setTimeout(initOsAvatar, 0);
+  else window.addEventListener('load', () => setTimeout(initOsAvatar, 0), { once: true });
+
   class UserProfileModule {
     constructor() {
       this.modal = document.getElementById('modalUserProfile');
@@ -83,21 +128,14 @@
       const initials = String(profile.initials || 'U');
       if (!this.avatarPreview) return;
 
-      this.avatarPreview.replaceChildren();
-      if (url) {
-        const image = document.createElement('img');
-        image.src = url;
-        image.alt = 'Imagen de perfil';
-        image.style.width = '100%';
-        image.style.height = '100%';
-        image.style.objectFit = 'cover';
-        this.avatarPreview.appendChild(image);
-      } else {
-        this.avatarPreview.textContent = initials;
-      }
+      renderOsAvatar(this.avatarPreview, url, initials);
     }
 
     renderNavbar(profile) {
+      document.querySelectorAll('[data-os-profile-avatar]').forEach(target => {
+        delete target.dataset.avatarUrl;
+        renderOsAvatar(target, String(profile.avatar_url || ''), String(profile.initials || 'U'));
+      });
       const menu = document.getElementById('usuarioMenu');
       if (!menu) return;
 

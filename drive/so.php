@@ -2195,11 +2195,7 @@ Escribe help o usa uno de los botones disponibles.</pre>
     <div class="os-launcher-header">
       <div class="os-launcher-profile">
         <button type="button" class="os-launcher-profile-open" data-toggle="modal" data-target="#modalUserProfile" aria-label="Abrir Mi perfil" title="Mi perfil">
-        <?php if ($userAvatarUrl !== ''): ?>
-          <img src="<?= $e($userAvatarUrl) ?>" alt="Perfil">
-        <?php else: ?>
-          <span class="os-avatar"><?= $e($userInitials) ?></span>
-        <?php endif; ?>
+          <span class="os-avatar" data-os-profile-avatar data-avatar-url="<?= $e($userAvatarUrl) ?>"><?= $e($userInitials) ?></span>
         <div>
           <strong><?= $e($userAlias) ?></strong>
           <span>Mi perfil</span>

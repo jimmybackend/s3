@@ -310,7 +310,7 @@
     },
     {
       "path": "drive/bin/arcadecloud-drive-admin-helper.php",
-      "size": 54229,
+      "size": 54098,
       "active": false,
       "references": [
         "drive/tests/fastdrive_control_contract_smoke.php",
@@ -448,11 +448,18 @@
       ]
     },
     {
+      "path": "drive/bin/node_pressure_collect.php",
+      "size": 1803,
+      "active": false,
+      "references": []
+    },
+    {
       "path": "drive/bin/polly_reconcile.php",
-      "size": 1418,
+      "size": 1451,
       "active": false,
       "references": [
-        "drive/src/Application/BackgroundWorkerLauncher.php"
+        "drive/src/Application/BackgroundWorkerLauncher.php",
+        "drive/tests/transcribe_s3_recovery_contract_smoke.php"
       ]
     },
     {
@@ -493,10 +500,11 @@
     },
     {
       "path": "drive/bin/transcribe_reconcile.php",
-      "size": 1604,
+      "size": 1785,
       "active": false,
       "references": [
-        "drive/src/Application/BackgroundWorkerLauncher.php"
+        "drive/src/Application/BackgroundWorkerLauncher.php",
+        "drive/tests/transcribe_s3_recovery_contract_smoke.php"
       ]
     },
     {
@@ -1539,13 +1547,11 @@
     },
     {
       "path": "drive/os-preferences.php",
-      "size": 4550,
+      "size": 158,
       "active": true,
       "references": [
         "drive/dataword3d.php",
         "drive/so.php",
-        "drive/tests/dataword3d_contract_smoke.php",
-        "drive/tests/web_os_contract_smoke.php",
         "drive/js/dataword3d.js"
       ]
     },
@@ -1781,7 +1787,7 @@
     },
     {
       "path": "drive/so.php",
-      "size": 135448,
+      "size": 137979,
       "active": true,
       "references": [
         "drive/dataword3d.php",
@@ -1795,6 +1801,7 @@
         "drive/tests/dataword3d_contract_smoke.php",
         "drive/tests/drive3d_native_action_context_test.php",
         "drive/tests/node_diagnostics_contract_smoke.php",
+        "drive/tests/node_mysql_monitor_contract_smoke.php",
         "drive/tests/notebook_contract_smoke.php",
         "drive/tests/office_dedicated_launcher_smoke.php",
         "drive/tests/office_gateway_audio_persistence_smoke.php",
@@ -1840,7 +1847,7 @@
     },
     {
       "path": "drive/src/Activity/ActivityCostService.php",
-      "size": 7314,
+      "size": 6917,
       "active": false,
       "references": []
     },
@@ -1862,9 +1869,11 @@
     },
     {
       "path": "drive/src/Activity/PollyTaskReconciler.php",
-      "size": 11221,
+      "size": 11547,
       "active": false,
-      "references": []
+      "references": [
+        "drive/tests/transcribe_s3_recovery_contract_smoke.php"
+      ]
     },
     {
       "path": "drive/src/Activity/TranscriptionCostAttribution.php",
@@ -1874,7 +1883,7 @@
     },
     {
       "path": "drive/src/Activity/TranscriptionReconciler.php",
-      "size": 17995,
+      "size": 18594,
       "active": false,
       "references": [
         "drive/tests/transcribe_s3_recovery_contract_smoke.php"
@@ -1956,7 +1965,7 @@
     },
     {
       "path": "drive/src/Admin/PrivilegedServerHelper.php",
-      "size": 12623,
+      "size": 12935,
       "active": false,
       "references": [
         "drive/setup/api.php",
@@ -1992,7 +2001,7 @@
     },
     {
       "path": "drive/src/Admin/ServerMaintenanceService.php",
-      "size": 4408,
+      "size": 6894,
       "active": false,
       "references": [
         "drive/tests/web_os_contract_smoke.php"
@@ -2023,7 +2032,7 @@
     },
     {
       "path": "drive/src/Application/BackgroundWorkerLauncher.php",
-      "size": 3561,
+      "size": 3649,
       "active": false,
       "references": [
         "drive/tests/folder_textract_background_task_contract.php",
@@ -2154,7 +2163,7 @@
     },
     {
       "path": "drive/src/Application/TemporaryZip.php",
-      "size": 529,
+      "size": 1109,
       "active": false,
       "references": []
     },
@@ -2172,7 +2181,7 @@
     },
     {
       "path": "drive/src/Application/ZipDownloadService.php",
-      "size": 2569,
+      "size": 4200,
       "active": false,
       "references": []
     },
@@ -2198,7 +2207,7 @@
     },
     {
       "path": "drive/src/Aws/AwsCostService.php",
-      "size": 4598,
+      "size": 4108,
       "active": false,
       "references": []
     },
@@ -2207,6 +2216,14 @@
       "size": 8639,
       "active": false,
       "references": []
+    },
+    {
+      "path": "drive/src/Aws/CostCacheBudget.php",
+      "size": 4184,
+      "active": false,
+      "references": [
+        "drive/tests/cost_cache_budget_test.php"
+      ]
     },
     {
       "path": "drive/src/Aws/CostExplorerGateway.php",
@@ -2349,7 +2366,7 @@
     },
     {
       "path": "drive/src/Book/BookLayoutStore.php",
-      "size": 3199,
+      "size": 5504,
       "active": false,
       "references": [
         "drive/tests/book_ai_layout.php"
@@ -2371,7 +2388,7 @@
     },
     {
       "path": "drive/src/Console/MediaProcessingWorkerCommand.php",
-      "size": 40023,
+      "size": 40453,
       "active": false,
       "references": [
         "drive/tests/fresh_install_contract_smoke.php",
@@ -2610,7 +2627,7 @@
     },
     {
       "path": "drive/src/Federation/FederationDropIngressDownloader.php",
-      "size": 3088,
+      "size": 3242,
       "active": false,
       "references": []
     },
@@ -2640,7 +2657,7 @@
     },
     {
       "path": "drive/src/Federation/FederationDropService.php",
-      "size": 39501,
+      "size": 40185,
       "active": false,
       "references": [
         "drive/tests/federation_drop_contract_smoke.php",
@@ -2799,7 +2816,7 @@
     },
     {
       "path": "drive/src/Federation/FederationMultiSourceDownloader.php",
-      "size": 14035,
+      "size": 14456,
       "active": false,
       "references": [
         "drive/tests/federation_delivery_history_contract_smoke.php",
@@ -2882,13 +2899,13 @@
     },
     {
       "path": "drive/src/Federation/FederationPublicImportService.php",
-      "size": 7611,
+      "size": 7928,
       "active": false,
       "references": []
     },
     {
       "path": "drive/src/Federation/FederationReplicaDownloader.php",
-      "size": 7167,
+      "size": 7309,
       "active": false,
       "references": [
         "drive/tests/federation_drop_ingress_smoke.php",
@@ -2932,7 +2949,7 @@
     },
     {
       "path": "drive/src/Federation/FederationReplicaService.php",
-      "size": 18453,
+      "size": 18840,
       "active": false,
       "references": [
         "drive/tests/federation_public_download_failover_smoke.php",
@@ -2991,7 +3008,7 @@
     },
     {
       "path": "drive/src/Federation/FederationShareDownloader.php",
-      "size": 8581,
+      "size": 10691,
       "active": false,
       "references": []
     },
@@ -3003,7 +3020,7 @@
     },
     {
       "path": "drive/src/Federation/FederationShareDriveService.php",
-      "size": 10881,
+      "size": 10955,
       "active": false,
       "references": []
     },
@@ -3063,7 +3080,7 @@
     },
     {
       "path": "drive/src/Http/BinaryResponse.php",
-      "size": 3650,
+      "size": 4462,
       "active": false,
       "references": []
     },
@@ -3131,7 +3148,7 @@
     },
     {
       "path": "drive/src/Http/Controller/BackgroundTaskController.php",
-      "size": 51125,
+      "size": 52430,
       "active": false,
       "references": [
         "drive/tests/folder_textract_background_task_contract.php",
@@ -3279,7 +3296,7 @@
     },
     {
       "path": "drive/src/Http/Controller/FileAccessController.php",
-      "size": 6297,
+      "size": 6539,
       "active": false,
       "references": [
         "drive/tests/arcadelink_bulk_contract_regression.php",
@@ -3400,12 +3417,15 @@
     },
     {
       "path": "drive/src/Http/Controller/NodeStatusController.php",
-      "size": 6421,
+      "size": 7517,
       "active": false,
       "references": [
+        "drive/tests/local_disk_admission_test.php",
+        "drive/tests/node_concurrency_contract.php",
         "drive/tests/node_diagnostics_contract_smoke.php",
         "drive/tests/node_diagnostics_control_smoke.php",
         "drive/tests/node_mysql_monitor_contract_smoke.php",
+        "drive/tests/node_storage_breakdown_contract.php",
         "drive/tests/web_os_contract_smoke.php",
         "drive/tests/web_os_multiwindow_smoke.php",
         "drive/tests/web_os_pending_fixes_smoke.php"
@@ -3417,6 +3437,15 @@
       "active": false,
       "references": [
         "drive/tests/office_gateway_contract_smoke.php"
+      ]
+    },
+    {
+      "path": "drive/src/Http/Controller/OsPreferencesController.php",
+      "size": 5643,
+      "active": false,
+      "references": [
+        "drive/tests/dataword3d_contract_smoke.php",
+        "drive/tests/web_os_contract_smoke.php"
       ]
     },
     {
@@ -3545,6 +3574,14 @@
       ]
     },
     {
+      "path": "drive/src/Http/ZipCapacityNotice.php",
+      "size": 1779,
+      "active": false,
+      "references": [
+        "drive/tests/local_disk_admission_test.php"
+      ]
+    },
+    {
       "path": "drive/src/Integration/LegalApiConfig.php",
       "size": 4608,
       "active": false,
@@ -3645,8 +3682,16 @@
       ]
     },
     {
+      "path": "drive/src/Media/ThumbnailCacheBudget.php",
+      "size": 7423,
+      "active": false,
+      "references": [
+        "drive/tests/thumbnail_cache_budget_test.php"
+      ]
+    },
+    {
       "path": "drive/src/Media/ThumbnailService.php",
-      "size": 26154,
+      "size": 26659,
       "active": false,
       "references": [
         "drive/tests/web_os_contract_smoke.php"
@@ -3686,7 +3731,7 @@
     },
     {
       "path": "drive/src/Office/OfficeDocumentStorageService.php",
-      "size": 23727,
+      "size": 24309,
       "active": false,
       "references": [
         "drive/tests/office_gateway_contract_smoke.php"
@@ -3839,7 +3884,7 @@
     },
     {
       "path": "drive/src/Security/SessionManager.php",
-      "size": 6030,
+      "size": 6543,
       "active": true,
       "references": [
         "drive/src/Security/LoginPageGuard.php",
@@ -4127,8 +4172,16 @@
       ]
     },
     {
+      "path": "drive/src/System/LocalDiskAdmission.php",
+      "size": 12171,
+      "active": false,
+      "references": [
+        "drive/tests/local_disk_admission_test.php"
+      ]
+    },
+    {
       "path": "drive/src/System/NodeCapabilityService.php",
-      "size": 9004,
+      "size": 9332,
       "active": false,
       "references": [
         "drive/tests/node_diagnostics_contract_smoke.php",
@@ -4136,26 +4189,92 @@
       ]
     },
     {
-      "path": "drive/src/System/NodeRuntimeStatusService.php",
-      "size": 30429,
+      "path": "drive/src/System/NodeConcurrencyService.php",
+      "size": 6366,
       "active": false,
       "references": [
+        "drive/tests/node_concurrency_contract.php"
+      ]
+    },
+    {
+      "path": "drive/src/System/NodeDomainInventory.php",
+      "size": 2565,
+      "active": false,
+      "references": [
+        "drive/tests/node_concurrency_contract.php"
+      ]
+    },
+    {
+      "path": "drive/src/System/NodeOperationCounts.php",
+      "size": 5661,
+      "active": false,
+      "references": [
+        "drive/tests/node_concurrency_contract.php"
+      ]
+    },
+    {
+      "path": "drive/src/System/NodeOperationalPressure.php",
+      "size": 3681,
+      "active": false,
+      "references": [
+        "drive/tests/node_concurrency_contract.php"
+      ]
+    },
+    {
+      "path": "drive/src/System/NodePresenceStore.php",
+      "size": 2457,
+      "active": false,
+      "references": [
+        "drive/tests/node_concurrency_contract.php"
+      ]
+    },
+    {
+      "path": "drive/src/System/NodePressureHistory.php",
+      "size": 7813,
+      "active": false,
+      "references": [
+        "drive/tests/node_concurrency_contract.php"
+      ]
+    },
+    {
+      "path": "drive/src/System/NodeRuntimeStatusService.php",
+      "size": 34352,
+      "active": false,
+      "references": [
+        "drive/tests/local_disk_admission_test.php",
         "drive/tests/node_diagnostics_contract_smoke.php",
         "drive/tests/node_diagnostics_control_smoke.php",
-        "drive/tests/node_mysql_monitor_contract_smoke.php"
+        "drive/tests/node_mysql_monitor_contract_smoke.php",
+        "drive/tests/node_storage_breakdown_contract.php"
       ]
     },
     {
       "path": "drive/src/System/NodeServiceCatalog.php",
-      "size": 4867,
+      "size": 5824,
       "active": false,
       "references": [
         "drive/tests/node_diagnostics_control_smoke.php"
       ]
     },
     {
+      "path": "drive/src/System/NodeStorageBreakdownService.php",
+      "size": 11219,
+      "active": false,
+      "references": [
+        "drive/tests/node_storage_breakdown_contract.php"
+      ]
+    },
+    {
+      "path": "drive/src/System/ZipWorkDirectory.php",
+      "size": 11677,
+      "active": false,
+      "references": [
+        "drive/tests/zip_work_directory_test.php"
+      ]
+    },
+    {
       "path": "drive/src/Upload/AdminMultipartUploadService.php",
-      "size": 18299,
+      "size": 20735,
       "active": false,
       "references": [
         "drive/tests/federation_moderation_contract_smoke.php",
@@ -4180,7 +4299,7 @@
     },
     {
       "path": "drive/src/Upload/PublicMultipartUploadService.php",
-      "size": 10154,
+      "size": 12082,
       "active": false,
       "references": []
     },
@@ -4237,7 +4356,7 @@
     },
     {
       "path": "drive/src/Upload/UploadTaskStore.php",
-      "size": 8581,
+      "size": 15374,
       "active": false,
       "references": [
         "drive/tests/upload_task_center_contract.php",
@@ -4473,7 +4592,7 @@
     },
     {
       "path": "drive/tests/book_ai_layout.php",
-      "size": 2718,
+      "size": 3284,
       "active": false,
       "references": []
     },
@@ -4492,6 +4611,12 @@
     {
       "path": "drive/tests/compute_admission_lock_contract_smoke.php",
       "size": 2286,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/cost_cache_budget_test.php",
+      "size": 1272,
       "active": false,
       "references": []
     },
@@ -4515,7 +4640,7 @@
     },
     {
       "path": "drive/tests/dataword3d_contract_smoke.php",
-      "size": 18309,
+      "size": 18338,
       "active": false,
       "references": []
     },
@@ -4754,6 +4879,12 @@
       "references": []
     },
     {
+      "path": "drive/tests/local_disk_admission_test.php",
+      "size": 6359,
+      "active": false,
+      "references": []
+    },
+    {
       "path": "drive/tests/login_lockout_regression.php",
       "size": 4413,
       "active": false,
@@ -4808,20 +4939,32 @@
       "references": []
     },
     {
+      "path": "drive/tests/node_concurrency_contract.php",
+      "size": 8561,
+      "active": false,
+      "references": []
+    },
+    {
       "path": "drive/tests/node_diagnostics_contract_smoke.php",
-      "size": 6878,
+      "size": 6919,
       "active": false,
       "references": []
     },
     {
       "path": "drive/tests/node_diagnostics_control_smoke.php",
-      "size": 3419,
+      "size": 4225,
       "active": false,
       "references": []
     },
     {
       "path": "drive/tests/node_mysql_monitor_contract_smoke.php",
-      "size": 1265,
+      "size": 2809,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/node_storage_breakdown_contract.php",
+      "size": 3611,
       "active": false,
       "references": []
     },
@@ -4833,7 +4976,7 @@
     },
     {
       "path": "drive/tests/office_conditional_save_regression.php",
-      "size": 9554,
+      "size": 9706,
       "active": false,
       "references": []
     },
@@ -4857,7 +5000,7 @@
     },
     {
       "path": "drive/tests/office_gateway_contract_smoke.php",
-      "size": 17818,
+      "size": 17884,
       "active": false,
       "references": []
     },
@@ -4935,7 +5078,7 @@
     },
     {
       "path": "drive/tests/server_console_contract_smoke.php",
-      "size": 6537,
+      "size": 7527,
       "active": false,
       "references": []
     },
@@ -4994,8 +5137,14 @@
       "references": []
     },
     {
+      "path": "drive/tests/thumbnail_cache_budget_test.php",
+      "size": 2269,
+      "active": false,
+      "references": []
+    },
+    {
       "path": "drive/tests/transcribe_s3_recovery_contract_smoke.php",
-      "size": 2469,
+      "size": 3601,
       "active": false,
       "references": []
     },
@@ -5007,13 +5156,13 @@
     },
     {
       "path": "drive/tests/upload_task_center_contract.php",
-      "size": 3406,
+      "size": 6652,
       "active": false,
       "references": []
     },
     {
       "path": "drive/tests/upload_task_reconcile_contract.php",
-      "size": 1566,
+      "size": 3339,
       "active": false,
       "references": []
     },
@@ -5049,7 +5198,7 @@
     },
     {
       "path": "drive/tests/web_os_contract_smoke.php",
-      "size": 87484,
+      "size": 87885,
       "active": false,
       "references": []
     },
@@ -5079,7 +5228,7 @@
     },
     {
       "path": "drive/tests/web_os_pending_fixes_smoke.php",
-      "size": 6614,
+      "size": 6634,
       "active": false,
       "references": []
     },
@@ -5116,6 +5265,12 @@
     {
       "path": "drive/tests/zip_large_archive_contract_smoke.php",
       "size": 1576,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/zip_work_directory_test.php",
+      "size": 5548,
       "active": false,
       "references": []
     },

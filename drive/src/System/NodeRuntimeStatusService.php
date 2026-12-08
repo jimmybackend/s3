@@ -75,7 +75,7 @@ final class NodeRuntimeStatusService
             'services' => $services,
             'processes' => $this->processMemory(),
             'programs' => (new LocalContainerCapabilityService())->programs($this->cachedPrograms(), $services),
-            'php' => $this->php($services),
+            'php' => $this->php($services, $concurrency['fpm'] ?? null),
             'nginx' => $this->nginx($services),
             'database' => $database,
             'users' => $this->users(),
@@ -360,12 +360,13 @@ final class NodeRuntimeStatusService
         return $summary;
     }
 
-    private function php(array $services): array
+    private function php(array $services, ?array $pool): array
     {
         $service = $this->service($services, 'php-fpm-drive.service');
         $workers = $this->processStats('php-fpm');
-        return ['version' => PHP_VERSION, 'service' => $service, 'workers' => $workers['count'], 'memory_bytes' => $workers['memory_bytes'], 'pool_metrics_available' => false,
-            'pool_message' => 'Métricas del pool no disponibles sin un status FPM seguro.',
+        return ['version' => PHP_VERSION, 'service' => $service, 'workers' => $workers['count'], 'memory_bytes' => $workers['memory_bytes'], 'pool_metrics_available' => $pool !== null,
+            'active_processes' => $pool['active_processes'] ?? null, 'idle_processes' => $pool['idle_processes'] ?? null,
+            'pool_message' => $pool !== null ? 'Pool Drive · status privado' : 'Métricas del pool no disponibles sin un status FPM seguro.',
             'settings' => ['memory_limit' => ini_get('memory_limit'), 'upload_max_filesize' => ini_get('upload_max_filesize'),
                 'post_max_size' => ini_get('post_max_size'), 'max_execution_time' => ini_get('max_execution_time')]];
     }

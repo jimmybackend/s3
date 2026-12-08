@@ -22,7 +22,7 @@ final class NodeStorageBreakdownService
         if (!function_exists('apcu_fetch') || !function_exists('apcu_add') || !apcu_enabled()) {
             return ['state' => 'unavailable', 'message' => 'Se requiere APCu activo para limitar las mediciones.', 'categories' => []];
         }
-        $key = 'arcadecloud.node.storage.v1.' . hash('sha256', $diskPath);
+        $key = 'arcadecloud.node.storage.v2.' . hash('sha256', $diskPath);
         $cached = apcu_fetch($key, $hit);
         if ($hit && is_array($cached)) return $cached;
         if (!apcu_add($key . '.lock', 1, 30)) {
@@ -37,6 +37,8 @@ final class NodeStorageBreakdownService
                 '/var/log' => 'system_logs', '/var/log/nginx' => 'nginx_logs',
                 '/var/log/php-fpm' => 'php_logs', '/var/log/php-fpm-drive' => 'php_logs',
                 $temp => 'temp',
+                '/var/lib/arcadecloud-disk-admission' => 'tasks',
+                '/var/lib/arcadecloud-node-history' => 'tasks',
                 ZipWorkDirectory::storageRoot($temp) => 'zip',
                 ZipWorkDirectory::storageRoot($temp, 'federation') => 'federation',
                 $temp . '/arcadecloud-drive-thumbnails' => 'thumbnails',
@@ -53,6 +55,8 @@ final class NodeStorageBreakdownService
             $session = (string)session_save_path();
             if (session !== '' && str_contains($session, ';')) $session = substr($session, strrpos($session, ';') + 1);
             if (ini_get('session.save_handler') === 'files' && str_starts_with($session, '/') && $session !== $temp) $roots[$session] = 'sessions';
+            $upload = ini_get('upload_tmp_dir');
+            if (is_string($upload) && str_starts_with($upload, '/') && $upload !== $temp && !isset($roots[$upload])) $roots[$upload] = 'temp';
             $swaps = @file('/proc/swaps', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
             foreach (array_slice(is_array($swaps) ? $swaps : [], 1) as $line) {
                 $fields = preg_split('/\s+/', trim($line));
@@ -61,8 +65,10 @@ final class NodeStorageBreakdownService
             $result = self::measure($diskPath, $roots, 20000, 0.8);
             apcu_store($key, $result, self::TTL);
             return $result;
-        } catch (\Throwable) {
-            $result = ['state' => 'unavailable', 'message' => 'No se pudo medir el almacenamiento.', 'categories' => []];
+        } catch (\Throwable $error) {
+            // Log only the exception type; messages can contain private paths or credentials.
+            error_log('ArcadeCloud storage measurement failed: ' . get_class($error));
+            $result = ['state' => 'unavailable', 'message' => 'No se pudo medir el almacenamiento. Consulte el registro PHP del nodo.', 'categories' => []];
             apcu_store($key, $result, self::TTL);
             return $result;
         } finally { apcu_delete($key . '.lock'); }

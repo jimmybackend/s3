@@ -18,6 +18,7 @@ $helper = (string)file_get_contents(dirname(__DIR__) . '/bin/arcadecloud-drive-a
 $controller = (string)file_get_contents(dirname(__DIR__) . '/src/Http/Controller/NodeStatusController.php');
 $js = (string)file_get_contents(dirname(__DIR__) . '/js/so-node.js');
 
+nodeContract($catalog['node-pressure']['allowed_actions'] === [] && $catalog['node-pressure-timer']['allowed_actions'] === [], 'Recolector y timer solo lectura');
 nodeContract($catalog['nginx']['critical'] && $catalog['nginx']['allowed_actions'] === [], 'Nginx crítico no ofrece Stop');
 nodeContract($catalog['php-fpm']['critical'] && $catalog['php-fpm']['allowed_actions'] === [], 'PHP-FPM crítico es sólo lectura');
 nodeContract(in_array('run-now', $catalog['federation-sync']['allowed_actions'], true), 'Federation Sync permite reintento controlado');

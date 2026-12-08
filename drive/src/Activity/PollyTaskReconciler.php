@@ -47,6 +47,9 @@ final class PollyTaskReconciler
             'errors' => [],
         ];
 
+        // Infrastructure initialization failures remain fatal to the CLI.
+        if ($pending !== []) $this->files();
+
         foreach ($pending as $event) {
             try {
                 $status = $this->reconcileOne($event);

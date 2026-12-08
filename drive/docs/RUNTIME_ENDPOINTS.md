@@ -45,13 +45,13 @@
 | `drive/node-status.php` | `drive/so.php`, `drive/src/Admin/ProductionPreflightService.php`, `drive/tests/web_os_contract_smoke.php`, `drive/js/so-node.js` |
 | `drive/notebook.php` | `drive/so.php`, `drive/tests/notebook_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/js/os-window-manager.js` |
 | `drive/office-launch.php` | `drive/so.php`, `drive/tests/office_dedicated_launcher_smoke.php`, `drive/tests/office_gateway_audio_persistence_smoke.php`, `drive/tests/office_gateway_contract_smoke.php`, `drive/tests/office_kde_chrome_launch_smoke.php`, `drive/tests/office_user_container_identity_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/tests/web_os_remote_applications_smoke.php`, `drive/tests/web_os_desktop_shell_functional.js` |
-| `drive/os-preferences.php` | `drive/dataword3d.php`, `drive/so.php`, `drive/tests/dataword3d_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/js/dataword3d.js` |
+| `drive/os-preferences.php` | `drive/dataword3d.php`, `drive/so.php`, `drive/js/dataword3d.js` |
 | `drive/personal_aws_bootstrap.php` | `drive/aws.php`, `drive/ec2.php`, `drive/server-console.php`, `drive/tests/server_console_contract_smoke.php` |
 | `drive/psesion.php` | `drive/index.php`, `drive/login.php`, `drive/tests/index_federation_drop_smoke.php` |
 | `drive/s3.php` | `drive/app_bootstrap.php`, `drive/ec2.php`, `drive/fastdrive-control.php`, `drive/personal_aws_bootstrap.php`, `drive/so.php`, `drive/src/Http/Controller/AbstractJsonController.php`, `drive/src/View/ActivityCostPageRenderer.php`, `drive/src/View/FederationModerationPageRenderer.php`, `drive/src/View/FederationPortalRenderer.php`, `drive/src/View/FederationReportPageRenderer.php`, `drive/src/View/PersonalAwsPageRenderer.php`, `drive/tests/drive3d_native_action_context_test.php`, `drive/tests/index_federation_drop_smoke.php`, `drive/tests/media_processing_contract_smoke.php`, `drive/tests/web_os_clipboard_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/up.php`, `drive/js/archivos.js`, `drive/js/carpetas.js`, `drive/js/federation-share-drive.js`, `drive/js/so.js`, `drive/js/subir.js`, `drive/tests/classic_mutation_csrf_functional.js` |
 | `drive/server-console.php` | `drive/ec2.php`, `drive/so.php`, `drive/tests/server_console_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/tests/web_os_remote_applications_smoke.php` |
 | `drive/setup/index.php` | `drive/bloque_archivos.php`, `drive/bloque_carpetas.php`, `drive/dataword3d.php`, `drive/fastdrive-control.php`, `drive/folder-suggestions.php`, `drive/mobile_capture.php`, `drive/notebook-api.php`, `drive/notebook.php`, `drive/office-launch.php`, `drive/s3.php`, `drive/so.php`, `drive/src/Http/Controller/ActivityCostController.php`, `drive/src/Http/Controller/AuthController.php`, `drive/src/Http/Controller/FederationModerationController.php`, `drive/src/Http/Controller/FederationOsAdminController.php`, `drive/src/Http/Controller/LoginErrorController.php`, `drive/src/Security/SessionManager.php`, `drive/src/View/FederationReportPageRenderer.php`, `drive/tests/dataword3d_contract_smoke.php`, `drive/tests/index_federation_drop_smoke.php`, `drive/tests/mobile_capture_contract_smoke.php`, `drive/tests/office_dedicated_launcher_smoke.php`, `drive/tests/office_gateway_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/three-lab/drive3d-lab.php` |
-| `drive/so.php` | `drive/dataword3d.php`, `drive/mobile_capture.php`, `drive/s3.php`, `drive/src/Admin/ProductionPreflightService.php`, `drive/src/Http/Controller/AbstractJsonController.php`, `drive/src/Http/Controller/AuthController.php`, `drive/src/View/FederationPageRenderer.php`, `drive/tests/database_backup_contract_smoke.php`, `drive/tests/dataword3d_contract_smoke.php`, `drive/tests/drive3d_native_action_context_test.php`, `drive/tests/node_diagnostics_contract_smoke.php`, `drive/tests/notebook_contract_smoke.php`, `drive/tests/office_dedicated_launcher_smoke.php`, `drive/tests/office_gateway_audio_persistence_smoke.php`, `drive/tests/office_gateway_contract_smoke.php`, `drive/tests/office_kde_chrome_launch_smoke.php`, `drive/tests/server_console_contract_smoke.php`, `drive/tests/web_os_clipboard_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/tests/web_os_desktop_shell_smoke.php`, `drive/tests/web_os_file_applications_smoke.php`, `drive/tests/web_os_interactions_theme_smoke.php`, `drive/tests/web_os_multiwindow_smoke.php`, `drive/tests/web_os_pending_fixes_smoke.php`, `drive/tests/web_os_remote_applications_smoke.php`, `drive/tests/web_os_theme_contract_smoke.php`, `drive/js/dataword3d.js`, `drive/js/drive3d-actions.js`, `drive/js/notebook.js`, `drive/js/os-window-manager.js`, `drive/js/so.js`, `drive/tests/background_tasks_refresh_functional.js` |
+| `drive/so.php` | `drive/dataword3d.php`, `drive/mobile_capture.php`, `drive/s3.php`, `drive/src/Admin/ProductionPreflightService.php`, `drive/src/Http/Controller/AbstractJsonController.php`, `drive/src/Http/Controller/AuthController.php`, `drive/src/View/FederationPageRenderer.php`, `drive/tests/database_backup_contract_smoke.php`, `drive/tests/dataword3d_contract_smoke.php`, `drive/tests/drive3d_native_action_context_test.php`, `drive/tests/node_diagnostics_contract_smoke.php`, `drive/tests/node_mysql_monitor_contract_smoke.php`, `drive/tests/notebook_contract_smoke.php`, `drive/tests/office_dedicated_launcher_smoke.php`, `drive/tests/office_gateway_audio_persistence_smoke.php`, `drive/tests/office_gateway_contract_smoke.php`, `drive/tests/office_kde_chrome_launch_smoke.php`, `drive/tests/server_console_contract_smoke.php`, `drive/tests/web_os_clipboard_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/tests/web_os_desktop_shell_smoke.php`, `drive/tests/web_os_file_applications_smoke.php`, `drive/tests/web_os_interactions_theme_smoke.php`, `drive/tests/web_os_multiwindow_smoke.php`, `drive/tests/web_os_pending_fixes_smoke.php`, `drive/tests/web_os_remote_applications_smoke.php`, `drive/tests/web_os_theme_contract_smoke.php`, `drive/js/dataword3d.js`, `drive/js/drive3d-actions.js`, `drive/js/notebook.js`, `drive/js/os-window-manager.js`, `drive/js/so.js`, `drive/tests/background_tasks_refresh_functional.js` |
 | `drive/src/Admin/ManagedRuntimeEnvironment.php` | `drive/app_bootstrap.php`, `drive/personal_aws_bootstrap.php`, `drive/setup/api.php`, `drive/tests/fastdrive_control_contract_smoke.php`, `drive/tests/installer_service_reconcile_contract_smoke.php`, `drive/tests/server_admin_config_smoke.php` |
 | `drive/src/Http/Controller/LoginErrorController.php` | `drive/login-error.php` |
 | `drive/src/Security/LoginPageGuard.php` | `drive/index.php`, `drive/login.php`, `drive/src/Http/Controller/LoginErrorController.php` |
@@ -93,13 +93,14 @@
 | `drive/bin/folder_textract_worker.php` | `drive/src/Application/BackgroundWorkerLauncher.php`, `drive/tests/folder_textract_background_task_contract.php` |
 | `drive/bin/media_processing_worker.php` | ninguna |
 | `drive/bin/move_job_worker.php` | `drive/src/Application/BackgroundWorkerLauncher.php` |
-| `drive/bin/polly_reconcile.php` | `drive/src/Application/BackgroundWorkerLauncher.php` |
+| `drive/bin/node_pressure_collect.php` | ninguna |
+| `drive/bin/polly_reconcile.php` | `drive/src/Application/BackgroundWorkerLauncher.php`, `drive/tests/transcribe_s3_recovery_contract_smoke.php` |
 | `drive/bin/production_preflight.php` | `drive/tests/production_preflight_contract_smoke.php` |
 | `drive/bin/server_maintenance_worker.php` | `drive/src/Application/BackgroundWorkerLauncher.php` |
 | `drive/bin/sync_node_worker.php` | ninguna |
 | `drive/bin/sync_schema_migrate.php` | ninguna |
 | `drive/bin/sync_worker.php` | `drive/src/Application/BackgroundWorkerLauncher.php` |
-| `drive/bin/transcribe_reconcile.php` | `drive/src/Application/BackgroundWorkerLauncher.php` |
+| `drive/bin/transcribe_reconcile.php` | `drive/src/Application/BackgroundWorkerLauncher.php`, `drive/tests/transcribe_s3_recovery_contract_smoke.php` |
 | `drive/bin/upload_cleanup.php` | `drive/src/Http/Controller/UploadCleanupController.php` |
 | `drive/bin/upload_task_reconcile.php` | ninguna |
 | `drive/bin/workstation_health.php` | `drive/tests/workstation_phase1_contract_smoke.php` |
@@ -192,7 +193,7 @@
 | `drive/src/Activity/ActivityCostService.php` | ninguna |
 | `drive/src/Activity/ActivityRetentionService.php` | `drive/tests/activity_retention_regression.php` |
 | `drive/src/Activity/AwsUnitPriceCatalog.php` | `drive/tests/aws_cost_attribution_safety_smoke.php` |
-| `drive/src/Activity/PollyTaskReconciler.php` | ninguna |
+| `drive/src/Activity/PollyTaskReconciler.php` | `drive/tests/transcribe_s3_recovery_contract_smoke.php` |
 | `drive/src/Activity/TranscriptionCostAttribution.php` | ninguna |
 | `drive/src/Activity/TranscriptionReconciler.php` | `drive/tests/transcribe_s3_recovery_contract_smoke.php` |
 | `drive/src/Activity/UserAwsAccounting.php` | `drive/tests/user_aws_accounting_smoke.php` |
@@ -235,6 +236,7 @@
 | `drive/src/Application/ZipLambdaExplorerService.php` | `drive/tests/native_zip_json_authorization.php`, `drive/tests/zip_lambda_integration_contract_smoke.php`, `drive/tests/zip_large_archive_contract_smoke.php` |
 | `drive/src/Aws/AwsCostService.php` | ninguna |
 | `drive/src/Aws/ComprehendFileService.php` | ninguna |
+| `drive/src/Aws/CostCacheBudget.php` | `drive/tests/cost_cache_budget_test.php` |
 | `drive/src/Aws/CostExplorerGateway.php` | ninguna |
 | `drive/src/Aws/Ec2CostGuardService.php` | ninguna |
 | `drive/src/Aws/Ec2CronLogger.php` | ninguna |
@@ -386,8 +388,9 @@
 | `drive/src/Http/Controller/MoveJobController.php` | `drive/tests/web_os_clipboard_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php` |
 | `drive/src/Http/Controller/NativeDriveController.php` | ninguna |
 | `drive/src/Http/Controller/NavigationController.php` | ninguna |
-| `drive/src/Http/Controller/NodeStatusController.php` | `drive/tests/node_diagnostics_contract_smoke.php`, `drive/tests/node_diagnostics_control_smoke.php`, `drive/tests/node_mysql_monitor_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/tests/web_os_multiwindow_smoke.php`, `drive/tests/web_os_pending_fixes_smoke.php` |
+| `drive/src/Http/Controller/NodeStatusController.php` | `drive/tests/local_disk_admission_test.php`, `drive/tests/node_concurrency_contract.php`, `drive/tests/node_diagnostics_contract_smoke.php`, `drive/tests/node_diagnostics_control_smoke.php`, `drive/tests/node_mysql_monitor_contract_smoke.php`, `drive/tests/node_storage_breakdown_contract.php`, `drive/tests/web_os_contract_smoke.php`, `drive/tests/web_os_multiwindow_smoke.php`, `drive/tests/web_os_pending_fixes_smoke.php` |
 | `drive/src/Http/Controller/OfficeDocumentController.php` | `drive/tests/office_gateway_contract_smoke.php` |
+| `drive/src/Http/Controller/OsPreferencesController.php` | `drive/tests/dataword3d_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php` |
 | `drive/src/Http/Controller/PersonalAwsController.php` | `drive/tests/web_os_pending_fixes_smoke.php` |
 | `drive/src/Http/Controller/PollyTaskController.php` | ninguna |
 | `drive/src/Http/Controller/PublicShareController.php` | ninguna |
@@ -406,6 +409,7 @@
 | `drive/src/Http/Controller/UserProfileController.php` | ninguna |
 | `drive/src/Http/JsonResponse.php` | `drive/tests/native_zip_json_authorization.php` |
 | `drive/src/Http/Request.php` | `drive/tests/native_authentication_regression.php` |
+| `drive/src/Http/ZipCapacityNotice.php` | `drive/tests/local_disk_admission_test.php` |
 | `drive/src/Integration/LegalApiConfig.php` | `drive/tests/legal_api_config_test.php` |
 | `drive/src/Integration/LegalCatalogRepository.php` | ninguna |
 | `drive/src/Integration/LegalDriveService.php` | ninguna |
@@ -419,6 +423,7 @@
 | `drive/src/Media/MediaProcessingService.php` | `drive/tests/compute_admission_lock_contract_smoke.php`, `drive/tests/media_processing_contract_smoke.php` |
 | `drive/src/Media/MediaWorkerNodeService.php` | `drive/tests/compute_admission_lock_contract_smoke.php`, `drive/tests/media_processing_contract_smoke.php`, `drive/tests/office_gateway_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php` |
 | `drive/src/Media/MediaWorkerNodeSessionRepository.php` | `drive/tests/media_processing_contract_smoke.php` |
+| `drive/src/Media/ThumbnailCacheBudget.php` | `drive/tests/thumbnail_cache_budget_test.php` |
 | `drive/src/Media/ThumbnailService.php` | `drive/tests/web_os_contract_smoke.php` |
 | `drive/src/Notebook/NotebookAiImproveService.php` | `drive/tests/notebook_contract_smoke.php` |
 | `drive/src/Notebook/NotebookService.php` | `drive/tests/notebook_contract_smoke.php` |
@@ -475,9 +480,18 @@
 | `drive/src/System/ComputeNodeAdmissionLock.php` | `drive/tests/compute_admission_lock_contract_smoke.php` |
 | `drive/src/System/Ec2InstanceIdentityService.php` | `drive/tests/fastdrive_control_contract_smoke.php`, `drive/tests/media_processing_contract_smoke.php` |
 | `drive/src/System/LocalContainerCapabilityService.php` | `drive/tests/local_container_capabilities_regression.php` |
+| `drive/src/System/LocalDiskAdmission.php` | `drive/tests/local_disk_admission_test.php` |
 | `drive/src/System/NodeCapabilityService.php` | `drive/tests/node_diagnostics_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php` |
-| `drive/src/System/NodeRuntimeStatusService.php` | `drive/tests/node_diagnostics_contract_smoke.php`, `drive/tests/node_diagnostics_control_smoke.php`, `drive/tests/node_mysql_monitor_contract_smoke.php` |
+| `drive/src/System/NodeConcurrencyService.php` | `drive/tests/node_concurrency_contract.php` |
+| `drive/src/System/NodeDomainInventory.php` | `drive/tests/node_concurrency_contract.php` |
+| `drive/src/System/NodeOperationCounts.php` | `drive/tests/node_concurrency_contract.php` |
+| `drive/src/System/NodeOperationalPressure.php` | `drive/tests/node_concurrency_contract.php` |
+| `drive/src/System/NodePresenceStore.php` | `drive/tests/node_concurrency_contract.php` |
+| `drive/src/System/NodePressureHistory.php` | `drive/tests/node_concurrency_contract.php` |
+| `drive/src/System/NodeRuntimeStatusService.php` | `drive/tests/local_disk_admission_test.php`, `drive/tests/node_diagnostics_contract_smoke.php`, `drive/tests/node_diagnostics_control_smoke.php`, `drive/tests/node_mysql_monitor_contract_smoke.php`, `drive/tests/node_storage_breakdown_contract.php` |
 | `drive/src/System/NodeServiceCatalog.php` | `drive/tests/node_diagnostics_control_smoke.php` |
+| `drive/src/System/NodeStorageBreakdownService.php` | `drive/tests/node_storage_breakdown_contract.php` |
+| `drive/src/System/ZipWorkDirectory.php` | `drive/tests/zip_work_directory_test.php` |
 | `drive/src/Upload/AdminMultipartUploadService.php` | `drive/tests/federation_moderation_contract_smoke.php`, `drive/tests/upload_task_center_contract.php` |
 | `drive/src/Upload/ChunkedUploadCleanupService.php` | `drive/tests/chunked_upload_cleanup_regression.php` |
 | `drive/src/Upload/PublicDropzoneUploadService.php` | `drive/tests/federation_moderation_contract_smoke.php` |
@@ -525,6 +539,7 @@
 | `drive/tests/catalog_folder_paths_regression.php` | ninguna |
 | `drive/tests/chunked_upload_cleanup_regression.php` | ninguna |
 | `drive/tests/compute_admission_lock_contract_smoke.php` | ninguna |
+| `drive/tests/cost_cache_budget_test.php` | ninguna |
 | `drive/tests/database_backup_contract_smoke.php` | ninguna |
 | `drive/tests/database_dump_full_integration.php` | ninguna |
 | `drive/tests/database_schema_contract_smoke.php` | ninguna |
@@ -568,6 +583,7 @@
 | `drive/tests/legal_api_config_test.php` | ninguna |
 | `drive/tests/legal_timed_token_store_test.php` | ninguna |
 | `drive/tests/local_container_capabilities_regression.php` | ninguna |
+| `drive/tests/local_disk_admission_test.php` | ninguna |
 | `drive/tests/login_lockout_regression.php` | ninguna |
 | `drive/tests/media_processing_contract_smoke.php` | ninguna |
 | `drive/tests/media_worker_behavior_regression.php` | ninguna |
@@ -577,9 +593,11 @@
 | `drive/tests/native_drive_policy_regression.php` | ninguna |
 | `drive/tests/native_session_revocation_regression.php` | ninguna |
 | `drive/tests/native_zip_json_authorization.php` | ninguna |
+| `drive/tests/node_concurrency_contract.php` | ninguna |
 | `drive/tests/node_diagnostics_contract_smoke.php` | ninguna |
 | `drive/tests/node_diagnostics_control_smoke.php` | ninguna |
 | `drive/tests/node_mysql_monitor_contract_smoke.php` | ninguna |
+| `drive/tests/node_storage_breakdown_contract.php` | ninguna |
 | `drive/tests/notebook_contract_smoke.php` | ninguna |
 | `drive/tests/office_conditional_save_regression.php` | ninguna |
 | `drive/tests/office_dedicated_launcher_smoke.php` | ninguna |
@@ -608,6 +626,7 @@
 | `drive/tests/sync_repository_regression.php` | ninguna |
 | `drive/tests/sync_schema_migrator_regression.php` | ninguna |
 | `drive/tests/system_panel_fixture.php` | ninguna |
+| `drive/tests/thumbnail_cache_budget_test.php` | ninguna |
 | `drive/tests/transcribe_s3_recovery_contract_smoke.php` | ninguna |
 | `drive/tests/upload_catalog_registration_regression.php` | ninguna |
 | `drive/tests/upload_task_center_contract.php` | ninguna |
@@ -629,6 +648,7 @@
 | `drive/tests/workstation_phase1_contract_smoke.php` | ninguna |
 | `drive/tests/zip_lambda_integration_contract_smoke.php` | ninguna |
 | `drive/tests/zip_large_archive_contract_smoke.php` | ninguna |
+| `drive/tests/zip_work_directory_test.php` | ninguna |
 | `drive/three-lab/drive3d-lab.php` | ninguna |
 | `drive/token_audio.php` | `drive/src/Sharing/ShareLinkService.php`, `drive/tests/fixtures/legal_api_router.php`, `drive/js/media-processing.js` |
 | `drive/token_texto.php` | `drive/src/Sharing/ShareLinkService.php`, `drive/tests/federation_access_message_smoke.php`, `drive/tests/fixtures/legal_api_router.php` |

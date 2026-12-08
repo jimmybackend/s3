@@ -11,6 +11,15 @@ file_put_contents($root . '/apps/.git/object', str_repeat('y', 4096));
 link($root . '/apps/data', $root . '/apps/alias');
 symlink('/etc/passwd', $root . '/apps/external');
 try {
+    $fallback = NodeStorageBreakdownService::physicalFallback($root);
+    if ($fallback['state'] !== 'partial' || $fallback['total_bytes'] !== (int)disk_total_space($root) ||
+        $fallback['free_bytes'] === null || $fallback['classified_bytes'] !== null ||
+        $fallback['unclassified_bytes'] !== null || $fallback['categories'] !== [] ||
+        $fallback['used_bytes'] !== $fallback['total_bytes'] - $fallback['free_bytes']) {
+        throw new RuntimeException('Physical fallback must preserve totals without inventing categories');
+    }
+    $missing = NodeStorageBreakdownService::physicalFallback($root . '/missing');
+    if ($missing['state'] !== 'unavailable' || $missing['total_bytes'] !== null) throw new RuntimeException('Invalid filesystem fallback failed');
     $r = NodeStorageBreakdownService::measure($root, [$root . '/apps' => 'apps', $root . '/apps/.git' => 'git']);
     $rows = array_column($r['categories'], null, 'id');
     $expected = (lstat($root . '/apps')['blocks'] + lstat($root . '/apps/data')['blocks']) * 512;

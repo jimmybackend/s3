@@ -66,6 +66,33 @@ final class UserOsPreferencesRepository
         }
     }
 
+    /** Merge a partial update while holding the user row lock. */
+    public function mergePatch(int $userId, array $patch, string $nodeKey): void
+    {
+        $this->db->begin_transaction();
+        try {
+            $stored = $this->readStored($userId, true);
+            if ($nodeKey === '') {
+                $this->writeStored($userId, array_replace_recursive($stored, $patch));
+            } else {
+                $container = $this->isNodeScoped($stored) ? $stored : [
+                    '_format' => self::FORMAT,
+                    'version' => self::VERSION,
+                    'default' => $stored,
+                    'nodes' => [],
+                ];
+                if (!is_array($container['nodes'] ?? null)) $container['nodes'] = [];
+                $current = $container['nodes'][$nodeKey] ?? $container['default'] ?? [];
+                $container['nodes'][$nodeKey] = array_replace_recursive(is_array($current) ? $current : [], $patch);
+                $this->writeStored($userId, $container);
+            }
+            $this->db->commit();
+        } catch (Throwable $error) {
+            $this->db->rollback();
+            throw $error;
+        }
+    }
+
     private function readStored(int $userId, bool $forUpdate = false): array
     {
         $sql = 'SELECT os_preferences FROM Users WHERE id = ? LIMIT 1' . ($forUpdate ? ' FOR UPDATE' : '');

@@ -97,8 +97,7 @@ final class OsPreferencesController
             }
             $repository = new UserOsPreferencesRepository($app->db());
             $nodeKey = OsPreferenceNodeResolver::resolve();
-            $preferences = array_replace_recursive($repository->find($session->userId(), $nodeKey), $patch);
-            $repository->save($session->userId(), $preferences, $nodeKey);
+            $repository->mergePatch($session->userId(), $patch, $nodeKey);
             JsonResponse::send(['ok' => true]);
         } catch (Throwable $error) {
             error_log('[ArcadeCloud os-preferences] ' . $error->getMessage());

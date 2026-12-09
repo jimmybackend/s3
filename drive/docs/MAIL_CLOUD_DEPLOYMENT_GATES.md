@@ -1,0 +1,33 @@
+# Mail Cloud deployment gates
+
+The existing Drive installer remains independent. The following operations are intentionally separated. None is run automatically by GitHub Actions.
+
+| Mode | Status | Required before activation |
+| --- | --- | --- |
+| Drive only | Existing installer, unchanged | Existing Drive procedure |
+| Existing institutional server | --verify and --adopt-existing | Real host verification, operator approval |
+| Client only | --prepare-client | PHP transport, credentials, authorization, provider tests |
+| Fresh reception | Not implemented | Review AL2023 packages and exact existing configuration; test on disposable host |
+| SES outbound | Disabled | Verify SES domain, MAIL FROM, sandbox/production access, quotas and real delivery |
+| S3 backup | Disabled | Define scoped storage prefix, encryption, retention, restore tests |
+
+## Operational commands (not executed in production)
+
+```bash
+sudo bash drive/bin/install_esforzados_mail.sh --check
+sudo bash drive/bin/install_esforzados_mail.sh --verify
+# Only after explicit approval of configuration staging:
+sudo bash drive/bin/install_esforzados_mail.sh --adopt-existing
+# Alternative for a client-only node:
+sudo bash drive/bin/install_esforzados_mail.sh --prepare-client
+```
+
+The two staging modes create the same disabled root-only configuration; they do not activate a transport or record a successful live login. Do not use both as evidence of distinct runtime installations. Existing configuration is preserved.
+
+## Fresh server safety gate
+
+Do not generate or apply Postfix/Dovecot configuration from assumptions about the production host. Before implementing provisioning, obtain sanitized effective settings, package versions, service and socket bindings, file ownership and firewall policy. Never copy password hashes, TLS private keys, message contents or SES credentials into Git. Provision only on a disposable test host first; validate local delivery, unknown recipient rejection, relay denial, TLS and restart persistence. Existing hosts must use adoption, not fresh provisioning.
+
+## Rollback
+
+Repository changes are reverted via a PR. If staging created a new configuration, review and remove only that file with explicit approval; never remove a pre-existing configuration. No daemon, IAM, security group or mailbox modifications are made by the current module.

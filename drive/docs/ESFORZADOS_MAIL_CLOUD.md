@@ -50,3 +50,5 @@ This creates only /etc/arcadecloud-drive/mail-cloud.json (root-only 0600). Exist
 ## Institutional adoption and client-only preparation
 
 After explicit production authorization, --verify checks existing inventory, private path metadata, LMTP socket and local IMAPS greeting with CA and hostname validation. --adopt-existing performs the same checks before staging disabled configuration. --prepare-client stages disabled configuration without local mail services. Neither activates PHP webmail or changes services. Failed checks block adoption. Strict permissions reflect the supplied baseline; investigate differences, never automatically change them. Fresh provisioning, SMTP, backups and actual webmail activation remain pending.
+
+See [deployment gates](MAIL_CLOUD_DEPLOYMENT_GATES.md) for mode readiness and outstanding acceptance criteria. Phase 1 foundation can be merged independently of fresh provisioning and runtime activation.

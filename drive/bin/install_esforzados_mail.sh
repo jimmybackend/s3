@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
-# Optional Mail Cloud preflight. Never installs or changes services.
+# Optional Mail Cloud inventory, verification and disabled configuration staging.
 set -euo pipefail
 export LC_ALL=C
 [[ $# -le 1 ]] || exit 2
 mode="${1:---check}"
 case "$mode" in
-  --help) printf '%s\n' 'Usage: bash install_esforzados_mail.sh --check|--verify|--adopt-existing|--prepare-client' 'Read-only inventory; no activation or package changes.'; exit 0 ;;
+  --help) printf '%s\n' 'Usage: bash install_esforzados_mail.sh --check|--verify|--adopt-existing|--prepare-client' 'Read-only inventory or verification; staging creates disabled configuration only.'; exit 0 ;;
   --check|--verify|--adopt-existing) ;;
   --prepare-client) exec python3 "$(dirname -- "${BASH_SOURCE[0]}")/mail_cloud_stage.py" --stage-disabled ;;
   *) printf '%s\n' 'Unsupported operation; see --help.' >&2; exit 2 ;;
 esac
-[[ $# -le 1 ]] || exit 2
 missing=0
 for command in php openssl systemctl postfix doveadm fail2ban-client; do
   if command -v "$command" >/dev/null 2>&1; then
@@ -36,7 +35,7 @@ for path in /var/vmail /etc/dovecot/esforzados-users /etc/dovecot/conf.d/99-esfo
     missing=1
   fi
 done
-printf '%s\n' 'Mail Cloud activation: not performed' 'SMTP delivery: not tested' 'TLS/IMAP authentication: not tested'
+printf '%s\n' 'Mail Cloud activation: not performed' 'SMTP delivery: not tested' 'Mailbox authentication: not tested'
 if [[ "$missing" -ne 0 ]]; then exit 1; fi
 if [[ "$mode" != --check ]]; then
   python3 "$(dirname -- "${BASH_SOURCE[0]}")/mail_cloud_verify.py" || exit 1

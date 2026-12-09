@@ -43,3 +43,7 @@ python3 drive/bin/mail_cloud_fresh_candidate.py --hostname mail.example.com --do
 ```
 
 This renders a JSON candidate, not an installer. No files or packages are changed. The Dovecot 2.3 standalone candidate must not be appended to distribution authentication includes. Recipient and authentication maps are empty by design; quotas, Fail2ban, service listeners and actual installation remain unimplemented. The candidate is not validated against installed Postfix/Dovecot binaries. References: https://doc.dovecot.org/2.3/configuration_manual/howto/postfix_dovecot_lmtp/ and https://doc.dovecot.org/2.3/configuration_manual/howto/simple_virtual_install/. Amazon Linux 2023 package availability must be checked against the target release.
+
+## Disposable AL2023 parser validation
+
+The separate Mail Cloud AL2023 candidate validation workflow installs packages only inside a disposable GitHub-hosted container with a read-only repository mount. It generates a synthetic one-day certificate and runs postconf and doveconf against the candidate. It does not start mail daemons, use AWS credentials, contact EC2, or test delivery. The image tag is floating; RPM versions are logged, so results apply to the actual runner versions, not all AL2023 releases. Fresh installation remains gated on service integration tests and an explicit apply/rollback design.

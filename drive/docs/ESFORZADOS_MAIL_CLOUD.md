@@ -36,3 +36,13 @@ The example drive/config/mail-cloud.json.example is a proposed schema, not a run
 Implement idempotent adoption and fresh reception provisioning with validation and rollback; separate outgoing transport, client-only install and backup activation. No replacement of existing configs or mailbox contents. Verify actual configuration and ownership before any write. No changes to IAM, security groups, firewalld, or instance sizing. No new daemons in the webmail client.
 
 Rollback for phase 1a: revert the repository commit through a PR; no system state is created by the preflight. Do not run production updates without operator authorization.
+
+## Disabled configuration staging (phase 1b partial)
+
+After operator authorization and a successful preflight, run:
+
+```bash
+sudo python3 drive/bin/mail_cloud_stage.py --stage-disabled
+```
+
+This creates only /etc/arcadecloud-drive/mail-cloud.json (root-only 0600). Existing files are preserved; unsafe ownership, permissions or symlinks are refused. No PHP runtime reader exists yet. The root-only configuration is deliberate until a least-privilege runtime access model is implemented. No services, Maildir or credentials are changed. To roll back a newly staged file, an operator may remove that specific file after checking it has not been used or modified; never delete a pre-existing configuration. Fresh provisioning remains pending.

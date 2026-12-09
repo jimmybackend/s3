@@ -1,0 +1,19 @@
+name: Mail Cloud phase 1 contract
+on:
+  pull_request:
+    paths:
+      - 'drive/bin/install_esforzados_mail.sh'
+      - 'drive/bin/mail_cloud_stage.py'
+      - 'drive/config/mail-cloud.json.example'
+      - 'drive/tests/mail_cloud_phase1*'
+      - '.github/workflows/mail-cloud-phase1.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash drive/tests/mail_cloud_phase1_contract.sh
+      - run: python3 drive/tests/mail_cloud_phase1_stage.py

@@ -5,6 +5,7 @@ on:
       - 'drive/bin/install_esforzados_mail.sh'
       - 'drive/bin/mail_cloud_stage.py'
       - 'drive/bin/mail_cloud_verify.py'
+      - 'drive/bin/mail_cloud_fresh_plan.py'
       - 'drive/config/mail-cloud.json.example'
       - 'drive/tests/mail_cloud_phase1*'
       - '.github/workflows/mail-cloud-phase1.yml'
@@ -20,3 +21,4 @@ jobs:
       - run: python3 drive/tests/mail_cloud_phase1_stage.py
 
       - run: python3 drive/tests/mail_cloud_phase1_verify.py
+      - run: python3 drive/tests/mail_cloud_phase1_fresh_plan.py

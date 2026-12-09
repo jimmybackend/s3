@@ -7,7 +7,7 @@ The existing Drive installer remains independent. The following operations are i
 | Drive only | Existing installer, unchanged | Existing Drive procedure |
 | Existing institutional server | --verify and --adopt-existing | Real host verification, operator approval |
 | Client only | --prepare-client | PHP transport, credentials, authorization, provider tests |
-| Fresh reception | Not implemented | Review AL2023 packages and exact existing configuration; test on disposable host |
+| Fresh reception | Read-only plan via --plan-fresh; apply not implemented | Review AL2023 packages and exact existing configuration; test on disposable host |
 | SES outbound | Disabled | Verify SES domain, MAIL FROM, sandbox/production access, quotas and real delivery |
 | S3 backup | Disabled | Define scoped storage prefix, encryption, retention, restore tests |
 
@@ -31,3 +31,7 @@ Do not generate or apply Postfix/Dovecot configuration from assumptions about th
 ## Rollback
 
 Repository changes are reverted via a PR. If staging created a new configuration, review and remove only that file with explicit approval; never remove a pre-existing configuration. No daemon, IAM, security group or mailbox modifications are made by the current module.
+
+## Fresh reception planning command
+
+`bash drive/bin/install_esforzados_mail.sh --plan-fresh` emits a JSON checklist and detects existing mail-related paths, including dangling symlinks. It does not invoke DNF, systemctl, AWS or write files. Candidate packages are not verified package availability. An empty inventory is not proof that a host is safe to provision. No apply mode exists yet.

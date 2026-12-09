@@ -5,8 +5,9 @@ export LC_ALL=C
 [[ $# -le 1 ]] || exit 2
 mode="${1:---check}"
 case "$mode" in
-  --help) printf '%s\n' 'Usage: bash install_esforzados_mail.sh --check|--verify|--adopt-existing|--prepare-client' 'Read-only inventory or verification; staging creates disabled configuration only.'; exit 0 ;;
+  --help) printf '%s\n' 'Usage: bash install_esforzados_mail.sh --check|--verify|--adopt-existing|--prepare-client|--plan-fresh' 'Read-only inventory or verification; staging creates disabled configuration only.'; exit 0 ;;
   --check|--verify|--adopt-existing) ;;
+  --plan-fresh) exec python3 "$(dirname -- "${BASH_SOURCE[0]}")/mail_cloud_fresh_plan.py" ;;
   --prepare-client) exec python3 "$(dirname -- "${BASH_SOURCE[0]}")/mail_cloud_stage.py" --stage-disabled ;;
   *) printf '%s\n' 'Unsupported operation; see --help.' >&2; exit 2 ;;
 esac

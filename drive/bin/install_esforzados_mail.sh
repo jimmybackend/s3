@@ -2,10 +2,13 @@
 # Optional Mail Cloud preflight. Never installs or changes services.
 set -euo pipefail
 export LC_ALL=C
-case "${1:---check}" in
-  --help) printf '%s\n' 'Usage: bash install_esforzados_mail.sh --check' 'Read-only inventory; no activation or package changes.'; exit 0 ;;
-  --check) ;;
-  *) printf '%s\n' 'Unsupported operation; only --check is implemented.' >&2; exit 2 ;;
+[[ $# -le 1 ]] || exit 2
+mode="${1:---check}"
+case "$mode" in
+  --help) printf '%s\n' 'Usage: bash install_esforzados_mail.sh --check|--verify|--adopt-existing|--prepare-client' 'Read-only inventory; no activation or package changes.'; exit 0 ;;
+  --check|--verify|--adopt-existing) ;;
+  --prepare-client) exec python3 "$(dirname -- "${BASH_SOURCE[0]}")/mail_cloud_stage.py" --stage-disabled ;;
+  *) printf '%s\n' 'Unsupported operation; see --help.' >&2; exit 2 ;;
 esac
 [[ $# -le 1 ]] || exit 2
 missing=0
@@ -34,4 +37,11 @@ for path in /var/vmail /etc/dovecot/esforzados-users /etc/dovecot/conf.d/99-esfo
   fi
 done
 printf '%s\n' 'Mail Cloud activation: not performed' 'SMTP delivery: not tested' 'TLS/IMAP authentication: not tested'
-exit "$missing"
+if [[ "$missing" -ne 0 ]]; then exit 1; fi
+if [[ "$mode" != --check ]]; then
+  python3 "$(dirname -- "${BASH_SOURCE[0]}")/mail_cloud_verify.py" || exit 1
+fi
+if [[ "$mode" == --adopt-existing ]]; then
+  exec python3 "$(dirname -- "${BASH_SOURCE[0]}")/mail_cloud_stage.py" --stage-disabled
+fi
+exit 0

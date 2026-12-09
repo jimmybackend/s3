@@ -46,3 +46,7 @@ sudo python3 drive/bin/mail_cloud_stage.py --stage-disabled
 ```
 
 This creates only /etc/arcadecloud-drive/mail-cloud.json (root-only 0600). Existing files are preserved; unsafe ownership, permissions or symlinks are refused. No PHP runtime reader exists yet. The root-only configuration is deliberate until a least-privilege runtime access model is implemented. No services, Maildir or credentials are changed. To roll back a newly staged file, an operator may remove that specific file after checking it has not been used or modified; never delete a pre-existing configuration. Fresh provisioning remains pending.
+
+## Institutional adoption and client-only preparation
+
+After explicit production authorization, --verify checks existing inventory, private path metadata, LMTP socket and local IMAPS greeting with CA and hostname validation. --adopt-existing performs the same checks before staging disabled configuration. --prepare-client stages disabled configuration without local mail services. Neither activates PHP webmail or changes services. Failed checks block adoption. Strict permissions reflect the supplied baseline; investigate differences, never automatically change them. Fresh provisioning, SMTP, backups and actual webmail activation remain pending.

@@ -4,6 +4,7 @@ on:
     paths:
       - 'drive/bin/install_esforzados_mail.sh'
       - 'drive/bin/mail_cloud_stage.py'
+      - 'drive/bin/mail_cloud_verify.py'
       - 'drive/config/mail-cloud.json.example'
       - 'drive/tests/mail_cloud_phase1*'
       - '.github/workflows/mail-cloud-phase1.yml'
@@ -17,3 +18,5 @@ jobs:
       - uses: actions/checkout@v4
       - run: bash drive/tests/mail_cloud_phase1_contract.sh
       - run: python3 drive/tests/mail_cloud_phase1_stage.py
+
+      - run: python3 drive/tests/mail_cloud_phase1_verify.py

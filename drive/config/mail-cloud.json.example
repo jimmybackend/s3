@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "enabled": false,
+  "institutional": {
+    "imap": {
+      "connect_host": "127.0.0.1",
+      "tls_peer_name": "mail.mailit.click",
+      "port": 993,
+      "tls_required": true
+    },
+    "smtp": {
+      "enabled": false,
+      "provider": "ses",
+      "host": "email-smtp.us-east-1.amazonaws.com",
+      "port": 587,
+      "starttls_required": true
+    }
+  },
+  "providers": {
+    "custom": false,
+    "google_oauth": false,
+    "microsoft_oauth": false
+  },
+  "backup": {
+    "enabled": false
+  }
+}

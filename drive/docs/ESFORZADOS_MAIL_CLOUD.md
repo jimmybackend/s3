@@ -1,0 +1,38 @@
+# Esforzados Mail Cloud — roadmap and modular installation
+
+Phase 1a: repository foundation only. No application activation, package installation, AWS calls, service changes, or production deployment.
+
+## Roadmap
+
+1. Optional installation, read-only detection, adoption of existing services, external configuration and rollback.
+2. IMAP/SMTP/MIME transport interfaces; verify libraries against PHP 8.5 and TLS peer verification.
+3. Account ownership, authenticated encryption, credential rotation, quotas and per-user isolation.
+4. Account wizard: institutional, custom IMAP/SMTP, Google and Microsoft OAuth (registration and consent required).
+5. Lazy-loaded Correo app in so.php, existing windows and appearance, root and /drive mounts, responsive UI.
+6. Paginated messages, folders, search, flags, threads, favorites, bulk actions, blocked remote images.
+7. Drafts, contacts, signatures, reply/forward, attachments, sender authorization, rate limits and per-account SMTP.
+8. Authorized Drive/S3 attachment selection and saving, EML export, preview and sharing.
+9. Superadmin domains/mailboxes/quotas/service diagnostics via restricted audited helper; no unrestricted sudo.
+10. Encrypted backup/restore, DNS/DKIM/SPF/DMARC, operational docs, integration and resource tests.
+
+## Current deployment assumptions (operator supplied, not verified by this change)
+
+Amazon Linux 2023, existing Postfix/Dovecot/Fail2ban, Maildir, local IMAPS on 127.0.0.1:993 with TLS peer mail.mailit.click. SES outbound STARTTLS 587 remains disabled pending verification and real delivery tests. No public inbound 993/143/587. External accounts keep their own IMAP and SMTP/OAuth transports and MX records. Do not route external senders through SES by default.
+
+## Phase 1a: read-only preflight
+
+From the checkout, after explicit authorization to update production:
+
+```bash
+sudo bash drive/bin/install_esforzados_mail.sh --check
+```
+
+The report checks command presence, systemd active state and known institutional paths. Exit 0 means inventory present, 1 means missing/inaccessible, 2 invalid arguments. It does not prove correct TLS, mailbox permissions, SMTP delivery, IMAP authentication, firewall or DNS. Run as root for private path visibility. It never reads credential or message contents.
+
+The example drive/config/mail-cloud.json.example is a proposed schema, not a runtime config. Future adoption will store configuration under /etc/arcadecloud-drive/ outside the webroot, without overwriting existing files; no runtime reader yet. Credentials and encryption keys must be separate and never committed. Default disabled. The existing Drive installer remains unchanged.
+
+## Pending phase 1b
+
+Implement idempotent adoption and fresh reception provisioning with validation and rollback; separate outgoing transport, client-only install and backup activation. No replacement of existing configs or mailbox contents. Verify actual configuration and ownership before any write. No changes to IAM, security groups, firewalld, or instance sizing. No new daemons in the webmail client.
+
+Rollback for phase 1a: revert the repository commit through a PR; no system state is created by the preflight. Do not run production updates without operator authorization.

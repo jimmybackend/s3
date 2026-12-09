@@ -47,3 +47,7 @@ This renders a JSON candidate, not an installer. No files or packages are change
 ## Disposable AL2023 parser validation
 
 The separate Mail Cloud AL2023 candidate validation workflow installs packages only inside a disposable GitHub-hosted container with a read-only repository mount. It generates a synthetic one-day certificate and runs postconf and doveconf against the candidate. It does not start mail daemons, use AWS credentials, contact EC2, or test delivery. The image tag is floating; RPM versions are logged, so results apply to the actual runner versions, not all AL2023 releases. Fresh installation remains gated on service integration tests and an explicit apply/rollback design.
+
+## Isolated delivery integration
+
+The AL2023 workflow now builds a disposable image with packages, then runs with Docker --network none, no published ports and a read-only checkout. Synthetic mailbox credentials and a one-day TLS certificate are generated inside the container. It asserts SMTP 550 for unknown recipients and 554 for unauthorized relay, delivers a synthetic message to a known recipient, then reads the message via authenticated IMAPS with hostname and CA verification. The loopback-only SMTP override is test-specific. This does not test SES, production configuration, quota, Fail2ban, systemd persistence or a host installer. Results must be checked on the exact commit before claiming integration success.

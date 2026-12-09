@@ -4,15 +4,21 @@ on:
     paths:
       - 'drive/bin/mail_cloud_fresh_candidate.py'
       - 'drive/tests/mail_cloud_al2023_lab.sh'
+      - 'drive/tests/mail_cloud_al2023_delivery.sh'
+      - 'drive/tests/mail_cloud_al2023_delivery.py'
       - '.github/workflows/mail-cloud-al2023.yml'
 permissions:
   contents: read
 jobs:
   parse:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Parse candidate in disposable Amazon Linux container
+      - name: Parse and test delivery in disposable Amazon Linux container
         run: |
-          docker run --rm --cap-drop=NET_RAW -e MAIL_CLOUD_CI_LAB=YES -v "$GITHUB_WORKSPACE:/repo:ro" public.ecr.aws/amazonlinux/amazonlinux:2023 bash /repo/drive/tests/mail_cloud_al2023_lab.sh
+          docker build -t mail-cloud-ci - <<'DOCKERFILE'
+          FROM public.ecr.aws/amazonlinux/amazonlinux:2023
+          RUN dnf -y install postfix dovecot openssl python3 shadow-utils && dnf clean all
+          DOCKERFILE
+          docker run --rm --network none --hostname mail.example.com --add-host mail.example.com:127.0.0.1 --cap-drop=NET_RAW -e MAIL_CLOUD_CI_LAB=YES -v "$GITHUB_WORKSPACE:/repo:ro" mail-cloud-ci bash /repo/drive/tests/mail_cloud_al2023_lab.sh

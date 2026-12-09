@@ -35,3 +35,11 @@ Repository changes are reverted via a PR. If staging created a new configuration
 ## Fresh reception planning command
 
 `bash drive/bin/install_esforzados_mail.sh --plan-fresh` emits a JSON checklist and detects existing mail-related paths, including dangling symlinks. It does not invoke DNF, systemctl, AWS or write files. Candidate packages are not verified package availability. An empty inventory is not proof that a host is safe to provision. No apply mode exists yet.
+
+## Offline fresh configuration candidate
+
+```bash
+python3 drive/bin/mail_cloud_fresh_candidate.py --hostname mail.example.com --domain example.org
+```
+
+This renders a JSON candidate, not an installer. No files or packages are changed. The Dovecot 2.3 standalone candidate must not be appended to distribution authentication includes. Recipient and authentication maps are empty by design; quotas, Fail2ban, service listeners and actual installation remain unimplemented. The candidate is not validated against installed Postfix/Dovecot binaries. References: https://doc.dovecot.org/2.3/configuration_manual/howto/postfix_dovecot_lmtp/ and https://doc.dovecot.org/2.3/configuration_manual/howto/simple_virtual_install/. Amazon Linux 2023 package availability must be checked against the target release.

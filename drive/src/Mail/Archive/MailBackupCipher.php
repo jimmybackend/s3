@@ -11,6 +11,14 @@ final class MailBackupCipher
     private const CHUNK = 65536;
     private const MAX_BYTES = 26214400;
 
+    public function encodedSize(int $bytes): int
+    {
+        if ($bytes < 0 || $bytes > self::MAX_BYTES) throw new RuntimeException('Backup source exceeds bounds.');
+        $frames = intdiv($bytes + self::CHUNK - 1, self::CHUNK) + 1;
+        return strlen(self::MAGIC) + SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_HEADERBYTES + $bytes
+            + $frames * (4 + SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_ABYTES);
+    }
+
     public function encrypt(mixed $source, mixed $destination, string $identity, #[\SensitiveParameter] string $key): int
     {
         $this->validate($source, $destination, $identity, $key);

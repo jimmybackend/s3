@@ -19,32 +19,45 @@ final class MailScheduledArchiveWorker
 
     public function run(): array
     {
-        if (!self::isEnabled(MailDesktopConfig::load())) return ['state'=>'disabled', 'saved'=>0];
+        $config = MailDesktopConfig::load();
+        $automatic = self::isEnabled($config);
+        $periodic = self::backupEnabled($config);
+        if (!$automatic && !$periodic) return ['state'=>'disabled', 'saved'=>0];
 
         $db = $this->app->db();
-        $messages = new MailArchiveJobRepository($db);
-        $attachments = new MailArchiveJobRepository($db, true);
-        $messages->seed();
-        $attachments->seed();
-        $target = $messages->next();
-        $attachmentTarget = $attachments->next();
-        $saveAttachments = $attachmentTarget !== null
-            && ($target === null || $attachmentTarget['next_run_at'] < $target['next_run_at']);
-        if ($saveAttachments) $target = $attachmentTarget;
+        $queue = [];
+        if ($automatic) {
+            $queue['messages'] = new MailArchiveJobRepository($db);
+            $queue['attachments'] = new MailArchiveJobRepository($db, true);
+        }
+        if ($periodic) $queue['backup'] = new MailArchiveJobRepository($db, false, true);
+        $target = null;
+        $mode = null;
+        foreach ($queue as $kind => $repository) {
+            $repository->seed();
+            $candidate = $repository->next();
+            if ($candidate !== null && ($target === null || $candidate['next_run_at'] < $target['next_run_at'])) {
+                $mode = $kind;
+                $target = $candidate;
+            }
+        }
         if ($target === null) return ['state'=>'idle', 'saved'=>0];
-        $jobs = $saveAttachments ? $attachments : $messages;
+        $jobs = $queue[$mode];
+        $saveAttachments = $mode === 'attachments';
+        $backup = $mode === 'backup';
 
         $owner = (int)$target['owner_id'];
         $account = (int)$target['account_id'];
         $direction = $target['direction'];
         try {
-            return (new MailRuntimeCapacity($db))->run($owner, function () use ($jobs, $owner, $account, $direction, $saveAttachments): array {
+            return (new MailRuntimeCapacity($db))->run($owner, function () use ($jobs, $owner, $account, $direction, $saveAttachments, $backup): array {
                 $job = $jobs->due($owner, $account, $direction);
-                if ($job === null || !self::isEnabled(MailDesktopConfig::load())) return ['state'=>'idle', 'saved'=>0];
+                if ($job === null || !$this->jobEnabled($backup)) return ['state'=>'idle', 'saved'=>0];
 
                 $saved = 0;
                 try {
-                    $imap = new MailRuntimeImap($this->app->db(), $owner, MailCredentialKeyFile::load());
+                    $keys = MailCredentialKeyFile::load();
+                    $imap = new MailRuntimeImap($this->app->db(), $owner, $keys);
                     $revision = (int)$job['config_revision'];
                     $role = $direction === 'received' ? 'inbox' : 'sent';
                     $mailbox = $this->folder($imap->folders($account, $revision), $role);
@@ -79,21 +92,28 @@ final class MailScheduledArchiveWorker
                     }
 
                     foreach ($window['uids'] as $uid) {
-                        if (!self::isEnabled(MailDesktopConfig::load())) return ['state'=>'disabled', 'saved'=>$saved];
+                        if (!$this->jobEnabled($backup)) return ['state'=>'disabled', 'saved'=>$saved];
                         $file = $imap->exportEml($account, $revision, $mailbox, $window['validity'], $uid);
                         try {
-                            if ($file['kind'] !== $direction || !self::isEnabled(MailDesktopConfig::load())) {
+                            if ($file['kind'] !== $direction || !$this->jobEnabled($backup)) {
                                 throw new RuntimeException('Scheduled archive direction or configuration changed.');
                             }
-                            $store->save($owner, $account, $revision, [$mailbox, $window['validity'], $uid, null], $file, null);
+                            $identity = [$mailbox, $window['validity'], $uid, null];
+                            if ($backup) {
+                                $store->saveBackup($owner, $account, $revision, $identity, $file, $keys);
+                            } else {
+                                $store->save($owner, $account, $revision, $identity, $file, null);
+                            }
                         } finally {
                             fclose($file['stream']);
                         }
                         $jobs->record($owner, $account, $direction, $mailbox, $window['validity'], $uid, 0);
                         $saved++;
                     }
-                    $jobs->record($owner, $account, $direction, $mailbox, $window['validity'], $window['through'], $window['more'] ? 1 : 15, 0);
-                    return ['state'=>'processed', 'saved'=>$saved];
+                    $interval = $backup ? 60 * (int)$job['backup_interval_hours'] : 15;
+                    $jobs->record($owner, $account, $direction, $mailbox, $window['validity'], $window['through'],
+                        $window['more'] ? 1 : $interval, 0);
+                    return ['state'=>$backup ? 'processed_backup' : 'processed', 'saved'=>$saved];
                 } catch (Throwable $error) {
                     $quota = $error instanceof RuntimeException && $error->getCode() === 413;
                     $jobs->record($owner, $account, $direction, null, null, null, $quota ? 60 : 15);
@@ -137,6 +157,20 @@ final class MailScheduledArchiveWorker
             && ($config['runtime_enabled'] ?? false) === true
             && ($config['archive']['enabled'] ?? false) === true
             && ($config['archive']['automatic_enabled'] ?? false) === true;
+    }
+
+    public static function backupEnabled(array $config): bool
+    {
+        return ($config['enabled'] ?? false) === true
+            && ($config['runtime_enabled'] ?? false) === true
+            && ($config['archive']['enabled'] ?? false) === true
+            && ($config['backup']['enabled'] ?? false) === true;
+    }
+
+    private function jobEnabled(bool $backup): bool
+    {
+        $config = MailDesktopConfig::load();
+        return $backup ? self::backupEnabled($config) : self::isEnabled($config);
     }
 
     private function folder(array $folders, string $role): ?string

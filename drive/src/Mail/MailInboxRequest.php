@@ -14,7 +14,7 @@ final class MailInboxRequest
             'accounts'=>['action'],
             'archive_folders'=>['action','destination','page'],
             'archive_preferences'=>['action','account','revision'],
-            'archive_preferences_save'=>['action','account','revision','received','sent','attachments'],
+            'archive_preferences_save'=>['action','account','revision','received','sent','attachments','periodic_backup','backup_interval_hours'],
             'activate','folders'=>['action','account','revision'],
             'page'=>['action','account','revision','mailbox','before_uid','uid_validity','search','filter'],
             'preview'=>['action','account','revision','mailbox','uid','uid_validity'],
@@ -24,7 +24,7 @@ final class MailInboxRequest
             default=>throw new RuntimeException('Unknown mail action.', 400),
         };
         if ($action === 'page') $input += ['search'=>'', 'filter'=>'all'];
-        if ($action === 'archive_preferences_save') $input += ['attachments'=>null];
+        if ($action === 'archive_preferences_save') $input += ['attachments'=>null, 'periodic_backup'=>null, 'backup_interval_hours'=>null];
         if (count($input) !== count($fields) || array_diff($fields, array_keys($input))) {
             throw new RuntimeException('Invalid mail request fields.', 400);
         }
@@ -47,7 +47,11 @@ final class MailInboxRequest
                 throw new RuntimeException('Invalid mailbox or cursor.', 400);
             }
         }
-        if ($action === 'archive_preferences_save' && (!is_bool($input['received']) || !is_bool($input['sent']) || ($input['attachments'] !== null && !is_bool($input['attachments'])))) {
+        if ($action === 'archive_preferences_save'
+            && (!is_bool($input['received']) || !is_bool($input['sent'])
+                || ($input['attachments'] !== null && !is_bool($input['attachments']))
+                || ($input['periodic_backup'] !== null && !is_bool($input['periodic_backup']))
+                || !in_array($input['backup_interval_hours'], [null,24,168,720], true))) {
             throw new RuntimeException('Invalid automatic archive preferences.', 400);
         }
         if ($action === 'page') {

@@ -10,13 +10,14 @@ final class MailArchiveJobRepository
 {
     private readonly string $table;
 
-    public function __construct(private readonly mysqli $db, private readonly bool $attachments = false)
+    public function __construct(private readonly mysqli $db, private readonly bool $attachments = false, private readonly bool $backup = false)
     {
-        $this->table = $attachments ? 'MailCloudAttachmentJobs' : 'MailCloudArchiveJobs';
+        $this->table = $backup ? 'MailCloudBackupJobs' : ($attachments ? 'MailCloudAttachmentJobs' : 'MailCloudArchiveJobs');
     }
 
     private function enabled(string $direction): string
     {
+        if ($this->backup) return 'p.periodic_backup=1';
         return $this->attachments ? 'p.attachments=1'
             : "(($direction='received' AND p.received=1) OR ($direction='sent' AND p.sent=1))";
     }
@@ -60,7 +61,7 @@ final class MailArchiveJobRepository
     public function due(int $owner, int $account, string $direction): ?array
     {
         $stmt = $this->db->prepare(
-            'SELECT j.mailbox,j.uid_validity,j.last_uid,a.config_revision,'
+            'SELECT j.mailbox,j.uid_validity,j.last_uid,a.config_revision,p.backup_interval_hours,'
             . ($this->attachments ? 'j.part_offset' : '0 AS part_offset')
             . $this->eligible() . ' AND j.owner_id=? AND j.account_id=? AND j.direction=?'
         );

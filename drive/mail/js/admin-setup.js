@@ -11,6 +11,7 @@ class MailAdminSetup {
     this.archiveSettings = {
       archive_enabled: panel.querySelector('[data-mail-archive-setting]'),
       automatic_archive_enabled: panel.querySelector('[data-mail-automatic-archive-setting]'),
+      backup_enabled: panel.querySelector('[data-mail-backup-setting]'),
     };
     this.diagnosticsPanel = panel.querySelector('[data-mail-diagnostics]');
     this.flags = ['enabled', 'desktop_setup_enabled', 'institutional', 'custom', 'runtime_enabled'];

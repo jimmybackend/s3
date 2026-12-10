@@ -2,9 +2,10 @@ class MailArchivePreferencesForm {
   constructor(section) {
     this.section = section;
     this.fields = section.querySelector('fieldset');
-    this.received = section.querySelector('[name="received"]');
-    this.sent = section.querySelector('[name="sent"]');
-    this.attachments = section.querySelector('[name="attachments"]');
+    this.switches = ['received', 'sent', 'attachments', 'periodic_backup'];
+    this.interval = section.querySelector('[name="backup_interval_hours"]');
+    this.preferences = {};
+    this.inputs = Object.fromEntries(this.switches.map(key => [key, section.querySelector('[name="' + key + '"]')]));
     this.status = section.querySelector('[data-archive-preferences-status]');
   }
 
@@ -21,7 +22,10 @@ class MailArchivePreferencesForm {
     this.status.textContent = save ? 'Guardando…' : 'Consultando…';
     const {account, revision, csrf} = this.section.dataset;
     const body = {action: save ? 'archive_preferences_save' : 'archive_preferences', account, revision};
-    if (save) Object.assign(body, {received: this.received.checked, sent: this.sent.checked, attachments: this.attachments.checked});
+    if (save) {
+      for (const key of this.switches) body[key] = this.inputs[key]?.checked ?? this.preferences[key];
+      if (this.interval) body.backup_interval_hours = Number(this.interval.value);
+    }
     try {
       const response = await fetch('inbox.php', {
         method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
@@ -30,9 +34,11 @@ class MailArchivePreferencesForm {
       });
       const result = await response.json();
       if (!response.ok || !result.ok) throw new Error(result.message || 'Solicitud de archivado no disponible.');
-      this.received.checked = result.data.received;
-      this.sent.checked = result.data.sent;
-      this.attachments.checked = result.data.attachments;
+      this.preferences = result.data;
+      for (const key of this.switches) {
+        if (this.inputs[key]) this.inputs[key].checked = this.preferences[key];
+      }
+      if (this.interval) this.interval.value = String(this.preferences.backup_interval_hours);
       this.loaded = true;
       this.status.textContent = save ? 'Preferencias guardadas. Las copias se crearán en los próximos lotes.' : '';
     } catch (error) {

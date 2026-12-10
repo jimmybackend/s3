@@ -40,7 +40,7 @@ final class MailArchiveObjectRepository
                     throw new RuntimeException('Archive reference changed.');
                 }
                 if (!$this->db->commit()) throw new RuntimeException('Archive reservation unavailable.');
-                return $existing;
+                return $existing + ['new'=>false];
             }
 
             $stmt = $this->db->prepare('SELECT COUNT(*) AS objects,COALESCE(SUM(bytes),0) AS bytes FROM MailCloudArchiveObjects WHERE owner_id=?');
@@ -62,7 +62,7 @@ final class MailArchiveObjectRepository
                 $stmt->close();
             }
             if (!$this->db->commit()) throw new RuntimeException('Archive reservation unavailable.');
-            return ['route'=>$route, 'object_name'=>$object, 'bytes'=>$bytes, 'catalog_id'=>null, 'content_hash'=>$hash];
+            return ['route'=>$route, 'object_name'=>$object, 'bytes'=>$bytes, 'catalog_id'=>null, 'content_hash'=>$hash, 'new'=>true];
         } catch (\Throwable $error) {
             $this->db->rollback();
             throw $error;

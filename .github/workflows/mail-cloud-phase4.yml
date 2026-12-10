@@ -9,6 +9,7 @@ on:
       - 'drive/migrations/20261210_mail_cloud_archive.sql'
       - 'drive/migrations/20261210_mail_cloud_archive_jobs.sql'
       - 'drive/migrations/20261210_mail_cloud_attachment_jobs.sql'
+      - 'drive/migrations/20261210_mail_cloud_backup_jobs.sql'
       - 'drive/migrations/20261210_mail_cloud_submission.sql'
       - 'drive/migrations/20261210_mail_cloud_oauth.sql'
       - 'drive/src/Mail/Transport/**'

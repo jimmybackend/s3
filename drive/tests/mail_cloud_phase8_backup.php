@@ -34,6 +34,7 @@ $encrypted = stream();
 check($cipher->encrypt($source,$encrypted,$identity,$key)===strlen($plain));
 rewind($encrypted);
 $bytes = stream_get_contents($encrypted);
+check(strlen($bytes) === $cipher->encodedSize(strlen($plain)));
 check(!str_contains($bytes,'Backup validation'));
 $restored = stream();
 rewind($encrypted);

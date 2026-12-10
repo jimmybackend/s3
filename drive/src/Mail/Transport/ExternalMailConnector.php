@@ -36,9 +36,8 @@ final class ExternalMailConnector
             if (($record['type'] ?? '') === 'A') $addresses[] = $record['ip'] ?? null;
             if (($record['type'] ?? '') === 'AAAA') $addresses[] = $record['ipv6'] ?? null;
         }
-        $approved = $this->policy->approve($endpoint, $addresses);
         // Interleave families and keep a single validated DNS snapshot.
-        $candidates=$this->connectionOrder($endpoint,$approved);
+        $candidates=$this->connectionOrder($endpoint,$addresses);
         $deadline=hrtime(true)+$endpoint->timeout*1000000000;
         foreach ($candidates as $i=>$address) {
             $remaining=($deadline-hrtime(true))/1000000000;

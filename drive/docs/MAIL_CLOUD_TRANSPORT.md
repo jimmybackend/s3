@@ -65,3 +65,23 @@ Run 48461817861 and the corresponding contract workflow passed incremental MIME 
 ## Dual-stack connection establishment
 
 Run 48462442572 and transport contract 48462442400 passed bounded UID pagination. ExternalMailConnector now interleaves IPv4 and IPv6 from a single fully validated DNS snapshot, preserving the first returned family and trying at most four numeric destinations. Connection attempts share a monotonic time budget, retain the original TLS peer identity and never retry authentication or submission. STARTTLS negotiation failure is terminal, not a downgrade or retry. Offline tests cover ordering and rejection of prohibited addresses even beyond the four-candidate limit. The PHP stream timeout is best-effort for TLS handshake and DNS resolution remains outside this budget; real dual-stack connectivity, hard worker deadline and egress controls remain deployment gates. No production changes.
+
+## Phase 2 consolidation: disabled foundation versus runtime activation
+
+Commit 26bd7aef2bc4931437d0415be6d368d778670c57 passed all five workflows, including 48463267077 (transport) and 48463266767 (AL2023). The demonstrated scope is experimental native IMAP/SMTP sessions and mailparse 3.1.9 in disposable CI, not general provider compatibility. The duplicate address-policy check in the dial path is removed; connectionOrder still validates the entire original DNS address set before selecting any candidate.
+
+The following are explicit outstanding acceptance gates, not waived by passing CI:
+
+| Gate | Status | Required before |
+| --- | --- | --- |
+| Restricted native protocol adapters versus maintained libraries | Open | Production transport selection |
+| Mailparse source digest, license/security review and reproducible runtime packaging | Open | Production package install |
+| Worker process isolation, hard time/memory limits, DNS deadline and outbound network policy | Open | Untrusted message processing or external connection |
+| Resumable sparse mailbox pagination, header summaries, international folders and broader FETCH shapes | Open | General inbox activation |
+| Positive IMAP STARTTLS and actual dual-stack provider connections | Open | Corresponding external profiles |
+| Gmail/Microsoft OAuth consent, refresh and provider tests | Open | OAuth profile activation |
+| Per-owner account authorization and encrypted secret storage | Open | Any authenticated user-facing transport |
+| HTML sanitization, safe attachments and message construction | Open | Rendering or composing user messages |
+| Institutional SES verification | Open | Production institutional sending |
+
+A disabled code-only foundation can be reviewed independently from deployment, but this checklist does not declare the original phase 2 acceptance gates complete. Do not enable a route, background worker, installer package change or credential-bearing connection merely because this PR is merged. Phase 3 may design and test owner-scoped account persistence without invoking experimental transport sessions. Production changes require explicit operator approval.

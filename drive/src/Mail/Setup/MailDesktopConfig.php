@@ -33,22 +33,30 @@ final class MailDesktopConfig
             $data=json_decode($raw,true,8,JSON_THROW_ON_ERROR);
             if (!is_array($data) || ($data['schema_version']??null)!==1 || !is_bool($data['enabled']??null)) throw new RuntimeException('Mail configuration invalid.');
             $result=['schema_version'=>1,'enabled'=>$data['enabled']];
+            // Runtime remains independently opt-in; this projection does not authorize connections.
+            if (($data['runtime_enabled']??false)===true) {
+                $result['runtime_enabled']=true;
+            }
             // An explicit additional write gate, independent of read-only preview.
             if (($data['desktop_setup_enabled']??false)===true) {
                 $result['desktop_setup_enabled']=true;
+                if (($data['desktop_oauth_enabled']??false)===true) $result['desktop_oauth_enabled']=true;
+            }
+            if (isset($result['runtime_enabled']) || isset($result['desktop_oauth_enabled'])) {
+                $result['oauth_clients']=[];
+                foreach (['gmail','microsoft'] as $provider) {
+                    $p=$data['oauth_clients'][$provider]??null;
+                    if (is_array($p)) $result['oauth_clients'][$provider]=['client_id'=>$p['client_id']??null,'redirect_uri'=>$p['redirect_uri']??null];
+                }
+            }
+            if (isset($result['runtime_enabled']) || isset($result['desktop_setup_enabled'])) {
                 $result['providers']=[];
                 foreach (['custom','institutional','google_oauth','microsoft_oauth'] as $provider) {
                     if (($data['providers'][$provider]??false)===true) $result['providers'][$provider]=true;
                 }
-                if (($data['desktop_oauth_enabled']??false)===true) {
-                    $result['desktop_oauth_enabled']=true;
-                    $result['oauth_clients']=[];
-                    foreach (['gmail','microsoft'] as $provider) {
-                        $p=$data['oauth_clients'][$provider]??null;
-                        if (is_array($p)) $result['oauth_clients'][$provider]=['client_id'=>$p['client_id']??null,'redirect_uri'=>$p['redirect_uri']??null];
-                    }
+                if (($result['providers']['institutional'] ?? false) === true) {
+                    $result['institutional_entitlements'] = $data['institutional_entitlements'] ?? [];
                 }
-                if (($result['providers']['institutional']??false)===true) $result['institutional_entitlements']=$data['institutional_entitlements']??[];
             }
             return $result;
         } catch (\JsonException $e) {

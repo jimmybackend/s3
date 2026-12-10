@@ -26,7 +26,7 @@ jobs:
         run: |
           docker build -t mail-cloud-ci - <<'DOCKERFILE'
           FROM public.ecr.aws/amazonlinux/amazonlinux:2023
-          RUN dnf -y install postfix dovecot openssl python3 shadow-utils php8.5-cli php8.5-devel php8.5-mbstring gcc make autoconf curl-minimal tar gzip && dnf clean all
+          RUN dnf -y install postfix dovecot openssl python3 shadow-utils php8.5-cli php8.5-devel php8.5-mbstring php8.5-xml gcc make autoconf curl-minimal tar gzip && dnf clean all
           ARG MAILPARSE_VERSION=3.1.9
           RUN curl --fail --show-error --silent --location --proto '=https' --max-time 120 "https://pecl.php.net/get/mailparse-${MAILPARSE_VERSION}.tgz" -o /tmp/mailparse.tgz && \
               tar -xzf /tmp/mailparse.tgz -C /tmp && cd "/tmp/mailparse-${MAILPARSE_VERSION}" && \

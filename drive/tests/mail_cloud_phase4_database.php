@@ -225,6 +225,9 @@ $offRuntime=new \ArcadeCloud\Drive\Mail\Accounts\MailRuntimeAdmission(array_repl
 denied(fn()=>$offRuntime->requireImap($runtimeAccount,null,1000));
 $institutionalRuntime=array_replace($runtimeAccount,['provider'=>'institutional','email'=>'existing@example.org']);
 $admission->requireImap($institutionalRuntime,null,1000);
+(new \ArcadeCloud\Drive\Mail\Accounts\MailRuntimeAdmission(
+    array_replace($runtimeConfig, ['desktop_setup_enabled'=>false]), 1
+))->requireImap($institutionalRuntime, null, 1000);
 denied(fn()=>$admission->requireImap(array_replace($institutionalRuntime,['email'=>'unassigned@example.org']),null,1000));
 $revoked=new \ArcadeCloud\Drive\Mail\Accounts\MailRuntimeAdmission(array_replace($runtimeConfig,['institutional_entitlements'=>[]]),1);
 denied(fn()=>$revoked->requireImap($institutionalRuntime,null,1000));
@@ -236,3 +239,211 @@ foreach (['generation'=>0,'expires_at'=>1120,'granted_scope'=>'openid'] as $fiel
     denied(fn()=>$admission->requireImap($oauthRuntime,array_replace($runtimeToken,[$field=>$value]),1000));
 denied(fn()=>$admission->requireImap($runtimeAccount,$runtimeToken,1000));
 echo "Mail runtime admission policy contracts passed\n";
+
+
+// Runtime database snapshot integration. Explicit ready fixture only in disposable CI.
+require_once __DIR__.'/../src/Mail/Accounts/MailRuntimeSnapshotRepository.php';
+$db->query("INSERT INTO Users VALUES (1,'Activo'),(2,'Activo')");
+$fixture=$setup->create('runtime@example.org',$imap,'incoming','runtime-password',$smtp,'outgoing','runtime-smtp');
+$snapshot=new \ArcadeCloud\Drive\Mail\Accounts\MailRuntimeSnapshotRepository($db,1);
+$otherSnapshot=new \ArcadeCloud\Drive\Mail\Accounts\MailRuntimeSnapshotRepository($db,2);
+denied(fn()=>$snapshot->imap($fixture,1));
+// Test fixture is not an application activation path.
+$db->query("UPDATE MailCloudAccounts SET status='ready' WHERE owner_id=1 AND id=".(int)$fixture);
+$row=$snapshot->imap($fixture,1);
+check($row['id']===$fixture && $row['owner_id']===1 && $row['config_revision']===1);
+check($row['purpose']==='imap_password' && $row['host']==='imap.example.org' && $row['port']===993);
+check($row['login_identity']==='incoming' && $row['generation']===null);
+check($row['envelope']!=='runtime-password' && $cipher->decrypt(1,$fixture,'imap_password',$row['envelope'])==='runtime-password');
+$admission->requireImap($row,null,1000);
+denied(fn()=>$otherSnapshot->imap($fixture,1));
+denied(fn()=>$snapshot->imap($fixture,2));
+$db->query("UPDATE Users SET userstatus='Inactivo' WHERE id=1");
+denied(fn()=>$snapshot->imap($fixture,1));
+$db->query("UPDATE Users SET userstatus='Activo' WHERE id=1");
+check($a->disable($fixture));
+denied(fn()=>$snapshot->imap($fixture,1));
+$oauthFixture=$a->createPending('runtime-oauth@example.org','gmail');
+check($o->store($oauthFixture,'gmail',1,0,['access_token'=>'runtime-access','refresh_token'=>'runtime-refresh','expires_at'=>4600,'scope'=>'https://mail.google.com/'],1000)===1);
+denied(fn()=>$snapshot->imap($oauthFixture,1));
+$db->query("UPDATE MailCloudAccounts SET status='ready' WHERE owner_id=1 AND id=".(int)$oauthFixture);
+$row=$snapshot->imap($oauthFixture,1);
+check($row['purpose']==='oauth_access' && $row['generation']===1 && $row['expires_at']===4600 && $row['host']===null);
+check($cipher->decrypt(1,$oauthFixture,'oauth_access',$row['envelope'])==='runtime-access');
+$admission->requireImap($row,$row,1000);
+denied(fn()=>$admission->requireImap($row,$row,4500));
+$db->query("DELETE FROM MailCloudCredentials WHERE owner_id=1 AND account_id=".(int)$oauthFixture." AND purpose='oauth_access'");
+denied(fn()=>$snapshot->imap($oauthFixture,1));
+$db->query('DELETE FROM Users WHERE id IN (1,2)');
+echo "Mail runtime snapshot database contracts passed\n";
+
+
+// IMAP activation: synthetic probes and disposable database only.
+require_once __DIR__.'/../src/Mail/Setup/MailImapActivation.php';
+$db->query("INSERT INTO Users VALUES (1,'Activo'),(2,'Activo')");
+$activation=new \ArcadeCloud\Drive\Mail\Setup\MailImapActivation($db,1,$cipher);
+$foreignActivation=new \ArcadeCloud\Drive\Mail\Setup\MailImapActivation($db,2,$cipher);
+$load=static fn():array=>$runtimeConfig;
+$fixture=$setup->create('activate@example.org',$imap,'incoming','activate-password',$smtp,'outgoing','activate-smtp');
+$neverActivate=static function():void {throw new LogicException('Unexpected network probe');};
+denied(fn()=>$foreignActivation->coordinate($fixture,1,$load,$neverActivate));
+denied(fn()=>$activation->coordinate($fixture,2,$load,$neverActivate));
+denied(fn()=>$activation->coordinate($fixture,1,static fn()=>array_replace($runtimeConfig,['runtime_enabled'=>false]),$neverActivate));
+denied(fn()=>$activation->coordinate($fixture,1,$load,static function():void {throw new RuntimeException('Synthetic authentication failure');}));
+check($snapshot->pendingImap($fixture,1)['status']==='pending');
+denied(fn()=>$activation->coordinate($fixture,1,$load,function()use($c,$fixture):void {$c->store($fixture,'imap_password','changed',1);}));
+check($snapshot->pendingImap($fixture,1)['status']==='pending');
+$reads=0;
+$changingConfig=function()use(&$reads,$runtimeConfig):array {return array_replace($runtimeConfig,['runtime_enabled'=>++$reads===1]);};
+denied(fn()=>$activation->coordinate($fixture,1,$changingConfig,static function():void {}));
+check($snapshot->pendingImap($fixture,1)['status']==='pending');
+$activation->coordinate($fixture,1,$load,static function(string $provider,?MailEndpoint $endpoint,string $identity,string $secret):void {
+    check($provider==='custom' && $endpoint->host==='imap.example.org' && $identity==='incoming' && $secret==='changed');
+});
+check($snapshot->imap($fixture,1)['status']==='ready');
+denied(fn()=>$activation->coordinate($fixture,1,$load,$neverActivate));
+$race=$setup->create('activation-race@example.org',$imap,'incoming','password',$smtp,'outgoing','password');
+denied(fn()=>$activation->coordinate($race,1,$load,function()use($a,$race):void {check($a->disable($race));}));
+denied(fn()=>$snapshot->imap($race,1));
+$inst=$institutional->adopt('existing@example.org','institutional-password');
+denied(fn()=>$activation->coordinate($inst,1,static fn()=>array_replace($runtimeConfig,['institutional_entitlements'=>[]]),$neverActivate));
+$activation->coordinate($inst,1,$load,static function(string $provider,?MailEndpoint $endpoint,string $identity,string $secret):void {
+    check($provider==='institutional' && $endpoint===null && $identity==='existing@example.org' && $secret==='institutional-password');
+});
+check($snapshot->imap($inst,1)['status']==='ready');
+$db->query('DELETE FROM Users WHERE id IN (1,2)');
+echo "IMAP activation contracts passed\n";
+
+
+// OAuth activation: real database, synthetic provider probes.
+require_once __DIR__.'/../src/Mail/Setup/MailProviderCatalog.php';
+$db->query("INSERT INTO Users VALUES (1,'Activo'),(2,'Activo')");
+foreach (['gmail','microsoft'] as $provider) {
+    $id=$a->createPending('activation-'.$provider.'@example.org',$provider);
+    $now=time();
+    $scope=$provider==='gmail'?'https://mail.google.com/':'https://outlook.office.com/IMAP.AccessAsUser.All https://outlook.office.com/SMTP.Send';
+    $token=['access_token'=>'activation-access','refresh_token'=>'activation-refresh','expires_at'=>$now+3600,'scope'=>$scope];
+    check($o->store($id,$provider,1,0,$token,$now)===1);
+    $expectedHost=$provider==='gmail'?'imap.gmail.com':'outlook.office365.com';
+    denied(fn()=>$foreignActivation->coordinate($id,1,$load,$neverActivate));
+    denied(fn()=>$activation->coordinate($id,1,$load,static function():void {throw new RuntimeException('Synthetic OAuth rejection');}));
+    check($snapshot->pendingImap($id,1)['status']==='pending');
+    $activation->coordinate($id,1,$load,static function(string $actual,?MailEndpoint $endpoint,string $identity,string $secret)use($provider,$expectedHost):void {
+        check($actual===$provider && $endpoint->host===$expectedHost && $endpoint->port===993);
+        check($identity==='activation-'.$provider.'@example.org' && $secret==='activation-access');
+    });
+    check($snapshot->imap($id,1)['status']==='ready');
+    denied(fn()=>$activation->coordinate($id,1,$load,$neverActivate));
+
+    require_once __DIR__.'/../src/Mail/Setup/MailOAuthDesktopProfile.php';
+    $runtimeOAuthConfig = array_replace($runtimeConfig, [
+        'desktop_setup_enabled'=>false,
+        'oauth_clients'=>[$provider=>['client_id'=>'synthetic','redirect_uri'=>'https://example.org/mail/oauth-callback.php']],
+    ]);
+    $loadOAuth = static fn(): array => $runtimeOAuthConfig;
+    $future = $now + 3500;
+    $neverRefresh = static function (): never { throw new LogicException('Unexpected provider call'); };
+    check($refresh->coordinateRuntime($id, 1, $now, $loadOAuth, $neverRefresh) === ['status'=>'not_due']);
+    denied(fn()=>$refresh->coordinateRuntime($id, 2, $future, $loadOAuth, $neverRefresh));
+    denied(fn()=>(new MailOAuthRefreshCoordinator($db,2,$cipher))->coordinateRuntime($id,1,$future,$loadOAuth,$neverRefresh));
+    denied(fn()=>$refresh->coordinateRuntime($id, 1, $future,
+        static fn()=>array_replace($runtimeOAuthConfig,['runtime_enabled'=>false]), $neverRefresh));
+    denied(fn()=>$refresh->coordinateRuntime($id, 1, $future, $loadOAuth, static fn()=>[
+        'access_token'=>'bad-scope-access','refresh_token'=>'bad-scope-refresh','expires_at'=>$future+3600,'scope'=>'openid'
+    ]));
+    check($snapshot->imap($id,1)['generation']===1);
+
+    $result = $refresh->coordinateRuntime($id, 1, $future, $loadOAuth,
+        static function (MailOAuthRequest $profile, string $secret, int $clock) use ($provider): array {
+            check($profile->provider()===$provider && $secret==='activation-refresh');
+            return ['access_token'=>'renewed-access','refresh_token'=>'rotated-refresh','expires_at'=>$clock+3600,'scope'=>null];
+        });
+    check($result===['status'=>'refreshed','generation'=>2]);
+    $renewed = $snapshot->imap($id,1);
+    check($renewed['status']==='ready' && $renewed['granted_scope']===$scope);
+    check($cipher->decrypt(1,$id,'oauth_access',$renewed['envelope'])==='renewed-access');
+    check($refresh->coordinateRuntime($id,1,$future,$loadOAuth,$neverRefresh)===['status'=>'not_due']);
+
+    denied(fn()=>$refresh->coordinateRuntime($id, 1, $future+3500, $loadOAuth, static function () use ($a, $id, $future, $scope): array {
+        check($a->disable($id));
+        return ['access_token'=>'revoked-access','refresh_token'=>'revoked-refresh','expires_at'=>$future+7200,'scope'=>$scope];
+    }));
+    denied(fn()=>$snapshot->imap($id,1));
+}
+$id=$a->createPending('activation-expired@example.org','gmail');
+$now=time();
+check($o->store($id,'gmail',1,0,['access_token'=>'expired-soon','refresh_token'=>'refresh','expires_at'=>$now+60,'scope'=>'https://mail.google.com/'],$now)===1);
+denied(fn()=>$activation->coordinate($id,1,$load,$neverActivate));
+$id=$a->createPending('activation-scope@example.org','gmail');
+check($o->store($id,'gmail',1,0,['access_token'=>'wrong-scope','refresh_token'=>'refresh','expires_at'=>$now+3600,'scope'=>'openid'],$now)===1);
+denied(fn()=>$activation->coordinate($id,1,$load,$neverActivate));
+$db->query('DELETE FROM Users WHERE id IN (1,2)');
+echo "OAuth IMAP activation contracts passed\n";
+
+
+// Runtime reads: real database, synthetic authenticated transport; no network.
+require_once __DIR__.'/../src/Mail/Transport/ImapTransport.php';
+require_once __DIR__.'/../src/Mail/Accounts/MailRuntimeImap.php';
+$db->query("INSERT INTO Users VALUES (1,'Activo'),(2,'Activo')");
+$fixture=$setup->create('read-runtime@example.org',$imap,'incoming','runtime-password',$smtp,'outgoing','runtime-smtp');
+$runtime=new \ArcadeCloud\Drive\Mail\Accounts\MailRuntimeImap($db,1,$cipher);
+$foreignRuntime=new \ArcadeCloud\Drive\Mail\Accounts\MailRuntimeImap($db,2,$cipher);
+$transport=new class implements \ArcadeCloud\Drive\Mail\Transport\ImapTransport {
+    public int $closed=0;
+    public int $reads=0;
+    public function folders():array {$this->reads++;return [['name'=>'INBOX','flags'=>[],'delimiter'=>'/']];}
+    public function summaries(string $mailbox,?int $beforeUid,int $limit):array {$this->reads++;return [['uid'=>12,'uid_validity'=>1,'flags'=>[],'size'=>100]];}
+    public function summaryPage(string $mailbox, ?int $beforeUid, ?int $uidValidity, int $limit, string $search = '', string $filter = 'all'): array
+    {
+        return ['uid_validity'=>1,'messages'=>$this->summaries($mailbox,$beforeUid,$limit),'next_before_uid'=>null];
+    }
+    public function fetchRaw(string $mailbox,int $uidValidity,int $uid,mixed $destination,int $maxBytes):void {throw new LogicException('Unexpected body fetch');}
+    public function close():void {$this->closed++;}
+};
+$operation=static fn($session):array=>$session->folders();
+$neverConnect=static function():never {throw new LogicException('Unexpected connection');};
+denied(fn()=>$runtime->coordinate($fixture,1,$load,$neverConnect,$operation));
+$activation->coordinate($fixture,1,$load,static function():void {});
+$connect=static function(string $provider,MailEndpoint $endpoint,string $mode,string $identity,string $secret)use($transport) {
+    check($provider==='custom' && $endpoint->host==='imap.example.org' && $mode==='password' && $identity==='incoming' && $secret==='runtime-password');
+    return $transport;
+};
+denied(fn()=>$foreignRuntime->coordinate($fixture,1,$load,$neverConnect,$operation));
+denied(fn()=>$runtime->coordinate($fixture,2,$load,$neverConnect,$operation));
+denied(fn()=>$runtime->coordinate($fixture,1,static fn()=>array_replace($runtimeConfig,['runtime_enabled'=>false]),$neverConnect,$operation));
+check($runtime->coordinate($fixture,1,$load,$connect,$operation)[0]['name']==='INBOX');
+check($transport->closed===1 && $transport->reads===1);
+denied(fn()=>$runtime->coordinate($fixture,1,$load,$connect,static function():array {throw new RuntimeException('Synthetic read failure');}));
+check($transport->closed===2);
+denied(fn()=>$runtime->coordinate($fixture,1,$load,$connect,function($session)use($a,$fixture):array {
+    check($a->disable($fixture));return $session->folders();
+}));
+check($transport->closed===3 && $transport->reads===2);
+denied(fn()=>$runtime->coordinate($fixture,1,$load,$neverConnect,$operation));
+$db->query('DELETE FROM Users WHERE id IN (1,2)');
+echo "Authorized IMAP runtime contracts passed\n";
+
+
+// Per-owner exclusion across sessions and two slots shared by the Drive database.
+require_once __DIR__.'/../src/Mail/MailRuntimeCapacity.php';
+$capacity = new \ArcadeCloud\Drive\Mail\MailRuntimeCapacity($db);
+$db2 = new mysqli('127.0.0.1','mailci',getenv('MAIL_CLOUD_DB_PASSWORD'),'mailci',3306);
+$db3 = new mysqli('127.0.0.1','mailci',getenv('MAIL_CLOUD_DB_PASSWORD'),'mailci',3306);
+$otherCapacity = new \ArcadeCloud\Drive\Mail\MailRuntimeCapacity($db2);
+$thirdCapacity = new \ArcadeCloud\Drive\Mail\MailRuntimeCapacity($db3);
+$neverWork = static function (): never { throw new LogicException('Mailbox work bypassed its limit'); };
+try {
+    check($capacity->run(1, function () use ($otherCapacity,$thirdCapacity,$neverWork): array {
+        denied(fn()=>$otherCapacity->run(1,$neverWork));
+        return $otherCapacity->run(2,function () use ($thirdCapacity,$neverWork): array {
+            denied(fn()=>$thirdCapacity->run(3,$neverWork));
+            throw new RuntimeException('Simulated request failure');
+        });
+    }) === []);
+} catch (RuntimeException $error) {
+    check($error->getMessage() === 'Simulated request failure');
+}
+check($thirdCapacity->run(1,static fn():array=>['available'=>true]) === ['available'=>true]);
+$db2->close();
+$db3->close();
+echo "Mail runtime capacity contracts passed\n";

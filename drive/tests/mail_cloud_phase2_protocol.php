@@ -1,9 +1,9 @@
 <?php
 declare(strict_types=1);
-foreach (['MailEndpoint','MailWire','MailSasl','MailTlsSessionGuard','ImapTransport','SmtpTransport','ReadOnlyImapSession','SmtpSubmissionSession'] as $class) {
+foreach (['MailEndpoint','MailWire','MailSasl','MailTlsSessionGuard','ImapTransport','SmtpTransport','ReadOnlyImapSession','WritableImapSession','SmtpSubmissionSession'] as $class) {
     require_once __DIR__.'/../src/Mail/Transport/'.$class.'.php';
 }
-use ArcadeCloud\Drive\Mail\Transport\{MailEndpoint,ReadOnlyImapSession,SmtpSubmissionSession};
+use ArcadeCloud\Drive\Mail\Transport\{MailEndpoint,WritableImapSession,SmtpSubmissionSession};
 function check(bool $ok): void { if (!$ok) throw new RuntimeException('Protocol integration assertion failed'); }
 function connectLab(int $port, string $protocol, string $ca, string $peer='mail.example.org'): array {
     $ep = new MailEndpoint($peer,$protocol==='imap'?993:465,$protocol,'implicit_tls',5);
@@ -21,19 +21,64 @@ if ($mode==='bad-peer') {
 if ($mode==='imap') {
     [$socket,$ep]=connectLab((int)$port,'imap',$ca);
     check(is_resource($socket));
-    $session=new ReadOnlyImapSession($socket,$ep);
+    $session=new WritableImapSession($socket,$ep);
     $session->authenticate('password','ci@example.org','synthetic-password');
     $folders=$session->folders();
-    check($folders[0]['name']==='INBOX');
+    check($folders[0]['name']==='INBOX' && $folders[0]['role']==='inbox');
+    check($folders[1]['role']==='sent' && $folders[1]['selectable']);
+    check($folders[2]['role']===null && !$folders[2]['selectable']);
     $rows=$session->summaries('INBOX',null,10);
     check(count($rows)===1 && $rows[0]['uid']===42 && $rows[0]['uid_validity']===77);
     $large=$session->summaries('INBOX',null,2);
     check(array_column($large,'uid')===[100000,99999]);
+    $filtered = $session->summaryPage('INBOX', null, null, 5, 'teología', 'unread');
+    check(array_column($filtered['messages'], 'uid') === [42] && $filtered['next_before_uid'] === null);
+    $flagged = $session->summaryPage('INBOX', null, null, 5, '', 'flagged');
+    check($flagged['messages'] === [] && $flagged['next_before_uid'] === null);
+    $page=$session->summaryPage('INBOX',null,null,1);
+    check(array_column($page['messages'],'uid')===[10000] && $page['next_before_uid']===10000);
+    $message=$page['messages'][0];
+    check($message['from']==='ci@example.org' && $message['to']==='receiver@example.org' && $message['subject']==='test folded' && $message['has_attachments']===true && $message['seen']===false);
+    $page=$session->summaryPage('INBOX',$page['next_before_uid'],$page['uid_validity'],10);
+    check(array_column($page['messages'],'uid')===[9999] && $page['next_before_uid']===8000);
+    $message=$page['messages'][0];
+    check($message['subject']==='read' && $message['seen']===true);
+    $page=$session->summaryPage('INBOX',$page['next_before_uid'],$page['uid_validity'],10);
+    check($page['messages']===[] && $page['next_before_uid']===6000);
+    $page=$session->summaryPage('INBOX',$page['next_before_uid'],$page['uid_validity'],10);
+    check(array_column($page['messages'],'uid')===[4200] && $page['next_before_uid']===4000);
+    $message=$page['messages'][0];
+    check($message['subject']===null && $message['has_attachments']===null);
+    try {
+        $session->summaryPage('INBOX',$page['next_before_uid'],$page['uid_validity'],10);
+        throw new LogicException('Stale UIDVALIDITY accepted');
+    } catch (RuntimeException $error) {
+        check($error->getMessage()==='Mailbox UIDVALIDITY changed.');
+    }
     $out=tmpfile();
     $session->fetchRaw('INBOX',77,42,$out,4096);
     rewind($out);
     check(stream_get_contents($out)==="From: ci@example.org\r\nSubject: test\r\n\r\nhello\r\n");
     fclose($out);
+    check($session->updateMessages('INBOX',77,[42],'read',null) === ['updated'=>1]);
+    foreach ([
+        [77,[42],'flag','Mailbox UIDVALIDITY changed.'],
+        [77,[42,43],'unread','Mailbox messages changed.'],
+    ] as [$validity,$uids,$operation,$expected]) {
+        try {
+            $session->updateMessages('INBOX',$validity,$uids,$operation,null);
+            throw new LogicException('Unexpected remote IMAP write');
+        } catch (RuntimeException $error) {
+            check($error->getMessage()===$expected);
+        }
+    }
+    check($session->updateMessages('INBOX',77,[42],'archive',null) === ['updated'=>1]);
+    try {
+        $session->updateMessages('INBOX',77,[42],'trash',null);
+        throw new LogicException('Unexpected MOVE fallback');
+    } catch (RuntimeException $error) {
+        check($error->getMessage()==='IMAP MOVE unavailable.');
+    }
     $session->close();
 } else {
     [$socket,$ep]=connectLab((int)$port,'smtp',$ca);

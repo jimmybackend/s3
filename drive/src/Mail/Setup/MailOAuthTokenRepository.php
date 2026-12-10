@@ -21,6 +21,18 @@ final class MailOAuthTokenRepository
      */
     public function store(int $accountId,string $provider,int $revision,int $expectedGeneration,#[\SensitiveParameter] array $tokens,int $now):int
     {
+        return $this->storeForState($accountId, $provider, $revision, $expectedGeneration, $tokens, $now, false);
+    }
+
+    /** Runtime refresh uses UPDATE semantics enforced by the exact existing generation and ready state. */
+    public function storeRuntimeRefresh(int $accountId, string $provider, int $revision, int $expectedGeneration, #[\SensitiveParameter] array $tokens, int $now): int
+    {
+        if ($expectedGeneration < 1) throw new RuntimeException('Missing OAuth runtime generation.');
+        return $this->storeForState($accountId, $provider, $revision, $expectedGeneration, $tokens, $now, true);
+    }
+
+    private function storeForState(int $accountId, string $provider, int $revision, int $expectedGeneration, #[\SensitiveParameter] array $tokens, int $now, bool $runtime): int
+    {
         if ($accountId<1 || $revision<1 || $expectedGeneration<0 || $expectedGeneration>=2147483647 || $now<1 || $now>PHP_INT_MAX-86400 || !in_array($provider,['gmail','microsoft'],true)) throw new RuntimeException('Invalid OAuth storage context.');
         $expiry=$tokens['expires_at']??null;
         if (!is_int($expiry) || $expiry<=$now || $expiry>$now+86400) throw new RuntimeException('Invalid OAuth expiry.');
@@ -36,7 +48,8 @@ final class MailOAuthTokenRepository
         $owner=$this->ownerId;
         if (!$this->db->begin_transaction()) throw new RuntimeException('OAuth transaction unavailable.');
         try {
-            $s=$this->db->prepare("SELECT a.id FROM MailCloudAccounts a JOIN Users u ON u.id=a.owner_id WHERE a.owner_id=? AND a.id=? AND a.provider=? AND a.config_revision=? AND a.status IN ('pending','reauth_required') AND u.userstatus='Activo' FOR UPDATE");
+            $state = $runtime ? "= 'ready'" : "IN ('pending','reauth_required')";
+            $s=$this->db->prepare("SELECT a.id FROM MailCloudAccounts a JOIN Users u ON u.id=a.owner_id WHERE a.owner_id=? AND a.id=? AND a.provider=? AND a.config_revision=? AND a.status $state AND u.userstatus='Activo' FOR UPDATE");
             if (!$s) throw new RuntimeException('OAuth account lookup unavailable.');
             try {
                 $s->bind_param('iisi',$owner,$accountId,$provider,$revision);
@@ -93,13 +106,24 @@ final class MailOAuthTokenRepository
     /** Internal coherent snapshot for setup refresh. Never expose or log its result. */
     public function refreshSnapshot(int $accountId,string $provider,int $revision,int $now,int $leadSeconds=120):?array
     {
+        return $this->refreshSnapshotForState($accountId, $provider, $revision, $now, $leadSeconds, false);
+    }
+
+    public function runtimeRefreshSnapshot(int $accountId, string $provider, int $revision, int $now): ?array
+    {
+        return $this->refreshSnapshotForState($accountId, $provider, $revision, $now, 120, true);
+    }
+
+    private function refreshSnapshotForState(int $accountId, string $provider, int $revision, int $now, int $leadSeconds, bool $runtime): ?array
+    {
         if ($accountId<1 || $revision<1 || $now<1 || $now>PHP_INT_MAX-600 || $leadSeconds<0 || $leadSeconds>600 || !in_array($provider,['gmail','microsoft'],true)) throw new RuntimeException('Invalid OAuth refresh context.');
         $owner=$this->ownerId;
+        $state = $runtime ? "= 'ready'" : "IN ('pending','reauth_required')";
         $s=$this->db->prepare("SELECT m.generation,m.expires_at,m.granted_scope,c.envelope FROM MailCloudOAuthMetadata m
             JOIN MailCloudAccounts a ON a.owner_id=m.owner_id AND a.id=m.account_id
             JOIN Users u ON u.id=a.owner_id
             JOIN MailCloudCredentials c ON c.owner_id=m.owner_id AND c.account_id=m.account_id AND c.purpose='oauth_refresh'
-            WHERE m.owner_id=? AND m.account_id=? AND a.provider=? AND a.config_revision=? AND a.status IN ('pending','reauth_required') AND u.userstatus='Activo'");
+            WHERE m.owner_id=? AND m.account_id=? AND a.provider=? AND a.config_revision=? AND a.status $state AND u.userstatus='Activo'");
         if (!$s) throw new RuntimeException('OAuth refresh lookup unavailable.');
         try {
             $s->bind_param('iisi',$owner,$accountId,$provider,$revision);

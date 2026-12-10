@@ -21,3 +21,26 @@ button:focus-visible{outline:3px solid #0866ad;outline-offset:2px}
 #mail-institutional-setup{display:grid;gap:14px}#mail-institutional-setup label{display:flex;flex-direction:column;gap:5px}#mail-institutional-setup input,#mail-institutional-setup select{font:inherit;width:100%;min-width:0;border:1px solid #b8c9db;border-radius:5px;padding:9px;background:white;color:#183047}#mail-institutional-setup button:disabled{opacity:.6;cursor:default}
 
 .mail-oauth-setup{display:grid;gap:12px}.mail-oauth-setup label{display:grid;gap:5px}.mail-oauth-setup input{font:inherit;border:1px solid #b8c9db;border-radius:5px;padding:9px;width:100%}.mail-oauth-setup a{color:#07558f;font-weight:600}
+
+.mail-inbox > * { min-width: 0; overflow-wrap: anywhere; }
+.mail-inbox ul { list-style: none; margin: 0; padding: 0; }
+.mail-inbox li + li { margin-top: 6px; }
+.mail-inbox button, .mail-inbox select { font: inherit; color: inherit; background: white; border: 1px solid #b8c9db; border-radius: 6px; padding: 8px 10px; }
+.mail-inbox button:not(:disabled) { cursor: pointer; }
+.mail-inbox select { width: 100%; }
+.mail-inbox .mail-list-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.mail-inbox .mail-list-heading h2 { margin: 0; }
+.mail-inbox [data-inbox-messages] button { width: 100%; text-align: left; display: grid; gap: 4px; }
+.mail-inbox [data-inbox-messages] button.mail-unread { border-color: #0866ad; background: #eaf5ff; }
+.mail-inbox [data-inbox-messages] span { color: #40576c; font-size: 12px; }
+.mail-inbox [data-inbox-more] { margin-top: 12px; }
+.mail-inbox .mail-reader iframe { width: 100%; min-height: 440px; border: 0; }
+.mail-inbox .mail-reader pre { font: inherit; white-space: pre-wrap; }
+.mail-inbox [data-inbox-search] { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; margin: 12px 0; }
+.mail-inbox [data-inbox-search] label, .mail-inbox [data-inbox-sort-label] { display: grid; gap: 4px; }
+.mail-inbox [data-inbox-search] label:first-child { grid-column: 1 / -1; }
+.mail-inbox input[type="search"] { width: 100%; min-width: 0; font: inherit; padding: 8px 10px; border: 1px solid #b8c9db; border-radius: 6px; }
+.mail-inbox [data-inbox-actions] { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; margin: 12px 0; }
+.mail-inbox [data-inbox-actions] label { display: grid; gap: 4px; }
+.mail-inbox [data-inbox-destination] { grid-column: 1 / -1; }
+.mail-inbox .mail-selectable-message { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px; }

@@ -4,10 +4,11 @@ namespace ArcadeCloud\Drive\Mail\Setup;
 
 use ArcadeCloud\Drive\Mail\Accounts\MailCredentialCipher;
 use ArcadeCloud\Drive\Mail\Accounts\MailCredentialKeyring;
+use ArcadeCloud\Drive\Mail\Accounts\{MailRuntimeAdmission, MailRuntimeSnapshotRepository};
 use mysqli;
 use RuntimeException;
 
-/** Candidate setup refresh only. Dedicated nonpersistent DB connection, no enclosing transaction.
+/** Serialized setup and runtime refresh. Dedicated nonpersistent DB connection, no enclosing transaction.
  * All provider-side refreshes for an account must use this coordinator.
  */
 final class MailOAuthRefreshCoordinator
@@ -22,6 +23,61 @@ final class MailOAuthRefreshCoordinator
     {
         return $this->coordinate($accountId,$client->provider(),$revision,$now,
             static fn(#[\SensitiveParameter] string $token,int $clock):array=>$client->refresh($token,$clock));
+    }
+
+    public function refreshRuntimeIfDue(int $accountId, int $revision, int $now, callable $loadConfig): array
+    {
+        return $this->coordinateRuntime($accountId, $revision, $now, $loadConfig,
+            static function (MailOAuthRequest $profile, #[\SensitiveParameter] string $refreshToken, int $clock): array {
+                return MailOAuthClientSecretFile::load($profile)->refresh($refreshToken, $clock);
+            });
+    }
+
+    /** Test seam. Policy and profile are still evaluated against the current account. */
+    public function coordinateRuntime(int $accountId, int $revision, int $now, callable $loadConfig, callable $request): array
+    {
+        $lock = new MailOAuthAccountLock($this->db, $this->ownerId, $accountId);
+        if (!$lock->acquire()) return ['status'=>'busy'];
+        $snapshot = null;
+        $response = null;
+        try {
+            $snapshots = new MailRuntimeSnapshotRepository($this->db, $this->ownerId);
+            $row = $snapshots->imap($accountId, $revision);
+            $config = $loadConfig();
+            $admission = new MailRuntimeAdmission($config, $this->ownerId);
+            $admission->requireOAuthRefresh($row, $now);
+            if ($row['expires_at'] > $now + 120) return ['status'=>'not_due'];
+            $provider = $row['provider'];
+            $profile = MailOAuthDesktopProfile::runtimeRequest($config, $provider);
+            $snapshot = $this->tokens->runtimeRefreshSnapshot($accountId, $provider, $revision, $now);
+            if ($snapshot === null || $snapshot['generation'] !== $row['generation']
+                || $snapshots->imap($accountId, $revision) !== $row) {
+                throw new RuntimeException('OAuth runtime snapshot changed.');
+            }
+
+            // All provider I/O occurs under the account lock, outside a transaction.
+            $response = $request($profile, $snapshot['refresh_token'], $now);
+            if (!is_array($response)) throw new RuntimeException('Invalid OAuth refresh response.');
+            $response['scope'] ??= $snapshot['scope'];
+            $currentConfig = $loadConfig();
+            $policy = new MailRuntimeAdmission($currentConfig, $this->ownerId);
+            $refreshed = array_replace($row, [
+                'expires_at'=>$response['expires_at'] ?? null,
+                'granted_scope'=>$response['scope'],
+            ]);
+            $policy->requireImap($row, $refreshed, $now);
+            $currentProfile = MailOAuthDesktopProfile::runtimeRequest($currentConfig, $provider);
+            if ($profile->clientId() !== $currentProfile->clientId()
+                || $profile->redirectUri() !== $currentProfile->redirectUri()
+                || !$lock->held() || $snapshots->imap($accountId, $revision) !== $row) {
+                throw new RuntimeException('OAuth runtime authorization changed.');
+            }
+            $next = $this->tokens->storeRuntimeRefresh($accountId, $provider, $revision, $snapshot['generation'], $response, $now);
+            return ['status'=>'refreshed', 'generation'=>$next];
+        } finally {
+            $this->clearSecrets($snapshot, $response);
+            $lock->release();
+        }
     }
 
     /** Internal test seam. Callback is trusted server code, never a request-supplied callable. */
@@ -42,12 +98,16 @@ final class MailOAuthRefreshCoordinator
             $next=$this->tokens->store($accountId,$provider,$revision,$snapshot['generation'],$response,$now);
             return ['status'=>'refreshed','generation'=>$next];
         } finally {
-            if (is_string($snapshot['refresh_token']??null)) sodium_memzero($snapshot['refresh_token']);
-            if (is_array($response)) foreach (['access_token','refresh_token'] as $field) {
-                if (is_string($response[$field]??null)) sodium_memzero($response[$field]);
-            }
+            $this->clearSecrets($snapshot, $response);
             $lock->release();
         }
     }
 
+    private function clearSecrets(#[\SensitiveParameter] ?array &$snapshot, #[\SensitiveParameter] mixed &$response): void
+    {
+        if (is_string($snapshot['refresh_token'] ?? null)) sodium_memzero($snapshot['refresh_token']);
+        if (is_array($response)) foreach (['access_token','refresh_token'] as $field) {
+            if (is_string($response[$field] ?? null)) sodium_memzero($response[$field]);
+        }
+    }
 }

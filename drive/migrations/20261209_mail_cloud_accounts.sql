@@ -1,5 +1,5 @@
--- Optional Mail Cloud schema. Apply explicitly after checking live Users compatibility.
--- No changes to existing tables; never execute automatically on HTTP requests.
+-- Additive Mail Cloud schema for installed ArcadeCloud databases.
+-- Applied by MailCloudSchemaMigrationService. Existing tables and their rows are preserved.
 CREATE TABLE IF NOT EXISTS MailCloudAccounts (
  id BIGINT NOT NULL AUTO_INCREMENT,
  owner_id INT NOT NULL,

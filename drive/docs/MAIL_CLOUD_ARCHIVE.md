@@ -14,7 +14,7 @@ La migración 20261210_mail_cloud_archive.sql registra una reserva por mensaje o
 
 Si se interrumpe una carga antes de registrar FileS3, volver a guardar el mismo objeto y destino conserva la clave. La escritura se condiciona a que la clave no exista. Si S3 informa que ya existe, se comprueban los bytes y la huella de la reserva antes de reconciliar el catálogo. Un objeto con datos diferentes o una carpeta protegida se rechaza. Los archivos existentes no se sobrescriben.
 
-La operación usa archive.enabled y archive.quota_bytes del archivo externo de configuración. Su valor de ejemplo es false y 500 MiB por propietario. La cuota es para correo archivado en Drive y se contabiliza por separado de la cuota del buzón. backup.enabled permanece deshabilitado. La migración no se aplica desde las rutas web.
+El superusuario puede activar el guardado manual desde Herramientas → Configurar el alta de correo. La opción comienza deshabilitada. Cuando el archivo de configuración carece de una cuota, se establece un máximo de 500 MiB por propietario. La cuota del archivo en Drive se contabiliza por separado de la del buzón. Quitar una cuenta de Correo conserva las copias de Drive y sus reservas de cuota. El esquema se prepara mediante el migrador idempotente de Mail Cloud.
 
 ## Verificación y estado
 
@@ -28,7 +28,7 @@ Este trabajo no aplica migraciones, no mueve correos de producción y no desplie
 
 ### Continuación
 
-El borrador #686 conserva el guardado manual y la integración de reconciliación. La consulta del hijo por nombre visible queda dentro del archivador. Los demás consumidores conservan su repositorio de carpetas de siempre. Los resultados anteriores en 1f1780c13c22eca5f10eb25307a52a41e0bcf153 incluyeron MariaDB, S3 simulado y los contratos de almacenamiento. El filtro de Android se activó en ese commit debido al archivo compartido FolderRepository.php. El diff actualizado de este PR deja fuera ese archivo sin cambiar filtros de validación.
+El PR #686 incorpora el guardado manual y la integración de reconciliación. La consulta del hijo por nombre visible queda dentro del archivador. Los demás consumidores conservan su repositorio de carpetas de siempre. Los resultados anteriores en 1f1780c13c22eca5f10eb25307a52a41e0bcf153 incluyeron MariaDB, S3 simulado y los contratos de almacenamiento. El filtro de Android se activó en ese commit debido al archivo compartido FolderRepository.php. El diff actualizado de este PR deja fuera ese archivo sin cambiar filtros de validación.
 
 El cifrado y la restauración local por mensaje están en feature/mail-cloud-phase8-backup, commit 41d0a29be00fe73989e535cd0609c9b9a6abb21d. Sus pruebas usan claves sintéticas y son reproducibles con drive/tests/mail_cloud_phase8_backup.php. Para continuar, integrar la rama de cifrado con el trabajador de respaldo y su manifiesto, reutilizar la coordinación CLI de ArcadeCloud y guardar los puntos de avance por carpeta. Ver MAIL_CLOUD_BACKUP.md en esa rama. La prueba de restauración debe verificar tanto los bytes como el registro de identidad de cada objeto antes de habilitar la programación.
 

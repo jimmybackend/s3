@@ -18,7 +18,7 @@ check($l->resolve(1,$enabled,$never)['state']==='unavailable');
 check($l->resolve(1,$enabled,static fn()=>[])['view']==='setup');
 $row=['owner_id'=>1,'id'=>2,'email'=>'ci@example.org','provider'=>'custom','status'=>'pending','envelope'=>'must-not-leak'];
 $r=$l->resolve(1,$enabled,static fn()=>[$row]);
-check($r['view']==='accounts' && $r['accounts']===[['email'=>'ci@example.org','provider'=>'custom','status'=>'pending']]);
+check($r['view']==='accounts' && $r['accounts']===[['id'=>'2','email'=>'ci@example.org','provider'=>'custom','status'=>'pending']]);
 $row['status']='ready';check($l->resolve(1,$enabled,static fn()=>[$row])['view']==='inbox');
 $row['owner_id']=2;check($l->resolve(1,$enabled,static fn()=>[$row])['state']==='unavailable');
 $dir=getenv('HOME').'/mail-desktop-config-'.bin2hex(random_bytes(8));

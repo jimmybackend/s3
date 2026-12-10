@@ -382,9 +382,19 @@ class ReadOnlyImapSession implements ImapTransport
         try {
             $this->wire->write($tag.' UID FETCH '.$uid." (UID BODY.PEEK[])\r\n",$deadline);
             $row=$this->wire->line($deadline);
-            if (!preg_match('/^\* \d+ FETCH \(UID (\d+) BODY\[\] \{(\d+)\}$/i',$row,$m) || (int)$m[1]!==$uid || (int)$m[2]>$maxBytes) throw new RuntimeException('Unexpected or oversized IMAP message.');
-            $this->wire->literal((int)$m[2],$destination,$deadline);
-            if ($this->wire->line($deadline)!==')' || !preg_match('/^'.preg_quote($tag,'/').' OK(?: |$)/i',$this->wire->line($deadline))) throw new RuntimeException('Incomplete IMAP fetch.');
+            if (!preg_match('/^\* \d+ FETCH \((?:UID (\d+) )?BODY\[\] \{(\d+)\}$/i', $row, $matches)
+                || ($matches[1] !== '' && (int)$matches[1] !== $uid)
+                || (int)$matches[2] < 1 || (int)$matches[2] > $maxBytes) {
+                throw new RuntimeException('Unexpected or oversized IMAP message.');
+            }
+            $this->wire->literal((int)$matches[2], $destination, $deadline);
+            $closing = $this->wire->line($deadline);
+            $correctUid = $matches[1] !== ''
+                ? $closing === ')'
+                : preg_match('/^ UID (\d+)\)$/i', $closing, $tail) && (int)$tail[1] === $uid;
+            if (!$correctUid || !preg_match('/^'.preg_quote($tag, '/').' OK(?: |$)/i', $this->wire->line($deadline))) {
+                throw new RuntimeException('Incomplete IMAP fetch.');
+            }
         } catch (\Throwable $e) { $this->close(); throw $e; }
     }
 

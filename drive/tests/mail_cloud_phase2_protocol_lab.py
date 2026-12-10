@@ -112,6 +112,8 @@ def run(mode, context, ca):
                         sparse_mailbox(validity=78)
                         command(b'EXAMINE "INBOX"', b"* OK [UIDVALIDITY 77] valid\r\n")
                         command(b"UID FETCH 42 (UID BODY.PEEK[])", b"* 1 FETCH (UID 42 BODY[] {" + str(len(EML)).encode() + b"}\r\n" + EML + b")\r\n")
+                        command(b'EXAMINE "INBOX"', b"* OK [UIDVALIDITY 77] valid\r\n")
+                        command(b"UID FETCH 42 (UID BODY.PEEK[])", b"* 1 FETCH (BODY[] {" + str(len(EML)).encode() + b"}\r\n" + EML + b" UID 42)\r\n")
                         command(b'SELECT "INBOX"', single_mailbox)
                         command(b"UID FETCH 42 (UID)", b"* 1 FETCH (UID 42)\r\n")
                         command(b"UID STORE 42 +FLAGS.SILENT (\\Seen)", b"")

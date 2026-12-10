@@ -12,5 +12,5 @@ CREATE TABLE IF NOT EXISTS MailCloudArchiveObjects (
  stored_at DATETIME DEFAULT NULL,
  PRIMARY KEY (owner_id,account_id,source_id),
  KEY idx_mail_archive_pending (owner_id,stored_at),
- CONSTRAINT fk_mail_archive_object_account FOREIGN KEY (owner_id,account_id) REFERENCES MailCloudAccounts(owner_id,id) ON DELETE CASCADE
+ CONSTRAINT fk_mail_archive_object_owner FOREIGN KEY (owner_id) REFERENCES Users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

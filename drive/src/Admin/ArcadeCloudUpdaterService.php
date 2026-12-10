@@ -6,6 +6,7 @@ namespace ArcadeCloud\Drive\Admin;
 use ArcadeCloud\Drive\Core\DriveApplication;
 use ArcadeCloud\Drive\Federation\FederationSchemaMigrationService;
 use ArcadeCloud\Drive\Federation\FederationModerationSchemaService;
+use ArcadeCloud\Drive\Mail\Setup\MailCloudSchemaMigrationService;
 use ArcadeCloud\Drive\Office\OfficeSchemaMigrationService;
 use ArcadeCloud\Drive\Security\SuperAdminReauthenticationService;
 use ArcadeCloud\Drive\Security\UserOsPreferencesSchemaService;
@@ -24,7 +25,8 @@ final class ArcadeCloudUpdaterService
         $state = $this->run('check');
         $state['helper_available'] = true;
         $state = $this->withFederationSchemaState($state, true);
-        return $this->withOfficeSchemaState($state, true);
+        $state = $this->withOfficeSchemaState($state, true);
+        return $this->withMailSchemaState($state, false);
     }
 
     public function apply(string $currentPassword, bool $stashLocalChanges = false): array
@@ -34,6 +36,7 @@ final class ArcadeCloudUpdaterService
         (new UserOsPreferencesSchemaService($this->app->db()))->ensure();
         $result = $this->withFederationSchemaState($result, true);
         $result = $this->withOfficeSchemaState($result, true);
+        $result = $this->withMailSchemaState($result, true);
         $this->audit((string)($result['previous_commit'] ?? ''), (string)($result['local_commit'] ?? ''));
         return $result;
     }
@@ -92,6 +95,34 @@ final class ArcadeCloudUpdaterService
             $state['office_schema_message'] = $e->getMessage();
         }
 
+        return $state;
+    }
+
+    private function withMailSchemaState(array $state, bool $apply): array
+    {
+        try {
+            $migration = new MailCloudSchemaMigrationService($this->app->db());
+            if ($apply) {
+                $migration->reconcile();
+            }
+            $ready = $apply || $migration->isReady();
+            $message = $ready ? 'Esquema de Mail Cloud preparado.' : 'Esquema de Mail Cloud pendiente.';
+        } catch (Throwable $error) {
+            $ready = false;
+            $message = MailCloudSchemaMigrationService::failureMessage($error);
+            error_log('Mail Cloud updater schema reconciliation failed with code ' . (int)$error->getCode());
+        }
+
+        if (!$ready) {
+            $message .= ' Reintenta en Correo → Configurar el alta de correo → Guardar configuración.';
+            if ($apply && empty($state['needs_attention'])) {
+                $state['needs_attention'] = true;
+                $state['message'] = 'El código quedó actualizado. ' . $message;
+            }
+        }
+
+        $state['mail_schema_ready'] = $ready;
+        $state['mail_schema_message'] = $message;
         return $state;
     }
 

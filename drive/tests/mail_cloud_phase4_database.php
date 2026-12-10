@@ -4,6 +4,8 @@ if (getenv('MAIL_CLOUD_DB_CI')!=='YES') exit(2);
 mysqli_report(MYSQLI_REPORT_ERROR|MYSQLI_REPORT_STRICT);
 foreach (['MailCredentialCipher','MailCredentialRepository','MailAccountRepository'] as $name) require_once __DIR__.'/../src/Mail/Accounts/'.$name.'.php';
 require_once __DIR__.'/../src/Mail/Setup/MailOAuthTokenRepository.php';
+require_once __DIR__.'/../src/Mail/Setup/MailCloudSchemaMigrationService.php';
+use ArcadeCloud\Drive\Mail\Setup\MailCloudSchemaMigrationService;
 require_once __DIR__.'/../src/Mail/Accounts/MailEndpointRepository.php';
 require_once __DIR__.'/../src/Mail/Transport/MailEndpoint.php';
 require_once __DIR__.'/../src/Mail/Setup/MailSetupAvailability.php';
@@ -29,11 +31,19 @@ function denied(callable $fn):void {$ok=false;try{$fn();}catch(RuntimeException 
 $db=new mysqli('127.0.0.1','mailci',getenv('MAIL_CLOUD_DB_PASSWORD'),'mailci',3306);
 $db->query("CREATE TABLE Users(id INT NOT NULL PRIMARY KEY,userstatus ENUM('Activo','Inactivo') NOT NULL) ENGINE=InnoDB");
 $db->query("INSERT INTO Users VALUES (1,'Activo'),(2,'Activo')");
-foreach (['20261209_mail_cloud_accounts.sql','20261210_mail_cloud_oauth.sql','20261210_mail_cloud_submission.sql','20261210_mail_cloud_archive.sql'] as $file) {
- $db->multi_query(file_get_contents(__DIR__.'/../migrations/'.$file));
- do {if ($res=$db->store_result()) $res->free();} while ($db->more_results() && $db->next_result());
-}
+$migration = new MailCloudSchemaMigrationService($db);
+check(!$migration->isReady());
+$migration->reconcile();
+check($migration->isReady());
 $a=new MailAccountRepository($db,1);$id=$a->createPending('ci@example.org','gmail');
+$migration->reconcile();
+check((int) $a->listAccounts()[0]['id'] === $id);
+// Simulate a partial rollout in the disposable CI database.
+$db->query('DROP TABLE MailCloudContacts');
+check(!$migration->isReady());
+$migration->reconcile();
+check($migration->isReady());
+check(count($a->listAccounts()) === 1);
 $cipher=new MailCredentialCipher('ci',random_bytes(32));
 $o=new MailOAuthTokenRepository($db,1,$cipher);$foreign=new MailOAuthTokenRepository($db,2,$cipher);
 $c=new MailCredentialRepository($db,1,$cipher);
@@ -574,6 +584,17 @@ if (is_file(__DIR__.'/../../vendor/autoload.php')) {
 }
 check($a->disable($outboundId));
 denied(fn()=>$sender->send(str_repeat('c',32),$outboundId,1,$hash,$neverSubmit));
+$foreignAccounts = new MailAccountRepository($db2, 2);
+check(!$foreignAccounts->remove($outboundId));
+check($a->remove($outboundId) && !$a->remove($outboundId));
+check((int)$db->query('SELECT COUNT(*) FROM MailCloudArchiveObjects WHERE account_id=' . $outboundId)->fetch_row()[0] === 1);
+foreach (['MailCloudCredentials', 'MailCloudEndpoints', 'MailCloudDrafts', 'MailCloudSignatures', 'MailCloudSubmissions'] as $table) {
+    check((int)$db->query("SELECT COUNT(*) FROM $table WHERE account_id=" . $outboundId)->fetch_row()[0] === 0);
+}
+check($preferences->contacts() === [['email'=>'Profesor@example.org','display_name'=>'Profesor']]);
+$reconnected = $setup->create('sender@example.org',$imap,'incoming','imap-password',$smtp,'sender@example.org','smtp-password');
+check($reconnected !== $outboundId);
+
 $db->query('DELETE FROM Users WHERE id IN (1,2)');
 $db2->close();
 echo "Mail SMTP admission and durable deduplication contracts passed\n";

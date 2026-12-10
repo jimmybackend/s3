@@ -1,5 +1,5 @@
 -- Optional Mail Cloud SMTP submission journal. Requires the Mail Cloud accounts migration.
--- Apply only through the approved migration procedure. No live send is triggered.
+-- Applies through MailCloudSchemaMigrationService. No live send is triggered.
 CREATE TABLE IF NOT EXISTS MailCloudSubmissions (
  owner_id INT NOT NULL,
  submission_id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,

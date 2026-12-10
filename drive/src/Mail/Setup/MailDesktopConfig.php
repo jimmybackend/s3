@@ -37,19 +37,31 @@ final class MailDesktopConfig
             if (($data['runtime_enabled']??false)===true) {
                 $result['runtime_enabled']=true;
             }
+            if (($data['submission_enabled'] ?? false) === true) {
+                $result['submission_enabled'] = true;
+                $smtp = $data['institutional']['smtp'] ?? null;
+                if (is_array($smtp) && ($smtp['enabled'] ?? false) === true) {
+                    $result['institutional_submission'] = [
+                        'host'=>$smtp['host'] ?? null,
+                        'provider'=>$smtp['provider'] ?? null,
+                        'port'=>$smtp['port'] ?? null,
+                        'starttls_required'=>$smtp['starttls_required'] ?? null,
+                    ];
+                }
+            }
             // An explicit additional write gate, independent of read-only preview.
             if (($data['desktop_setup_enabled']??false)===true) {
                 $result['desktop_setup_enabled']=true;
                 if (($data['desktop_oauth_enabled']??false)===true) $result['desktop_oauth_enabled']=true;
             }
-            if (isset($result['runtime_enabled']) || isset($result['desktop_oauth_enabled'])) {
+            if (isset($result['runtime_enabled']) || isset($result['desktop_oauth_enabled']) || isset($result['submission_enabled'])) {
                 $result['oauth_clients']=[];
                 foreach (['gmail','microsoft'] as $provider) {
                     $p=$data['oauth_clients'][$provider]??null;
                     if (is_array($p)) $result['oauth_clients'][$provider]=['client_id'=>$p['client_id']??null,'redirect_uri'=>$p['redirect_uri']??null];
                 }
             }
-            if (isset($result['runtime_enabled']) || isset($result['desktop_setup_enabled'])) {
+            if (isset($result['runtime_enabled']) || isset($result['desktop_setup_enabled']) || isset($result['submission_enabled'])) {
                 $result['providers']=[];
                 foreach (['custom','institutional','google_oauth','microsoft_oauth'] as $provider) {
                     if (($data['providers'][$provider]??false)===true) $result['providers'][$provider]=true;

@@ -44,12 +44,21 @@ final class FileAccessService
         ];
     }
 
-    public function downloadStream(int $userId, string $key, string $fallbackName = ''): array
+    public function downloadStream(int $userId, string $key, string $fallbackName = '', ?int $maxBytes = null): array
     {
         $row = $this->locate($userId, $key);
         $realKey = (string)$row['_key'];
         $head = $this->s3->headObject(['Bucket'=>$this->bucket,'Key'=>$realKey]);
-        $object = $this->s3->getObject(['Bucket'=>$this->bucket,'Key'=>$realKey]);
+        $get = ['Bucket'=>$this->bucket,'Key'=>$realKey];
+        if ($maxBytes !== null) {
+            $length = isset($head['ContentLength']) ? (int)$head['ContentLength'] : -1;
+            if ($maxBytes < 0 || $length < 0 || $length > $maxBytes) throw new RuntimeException('El archivo supera el límite permitido.', 413);
+            $etag = $head['ETag'] ?? null;
+            if (!is_string($etag) || $etag === '') throw new RuntimeException('No se pudo verificar la versión del archivo.');
+            $get['IfMatch'] = $etag;
+            $get['@http'] = ['stream'=>true];
+        }
+        $object = $this->s3->getObject($get);
         return [
             'row'=>$row,
             'key'=>$realKey,

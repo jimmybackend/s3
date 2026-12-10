@@ -44,3 +44,15 @@ button:focus-visible{outline:3px solid #0866ad;outline-offset:2px}
 .mail-inbox [data-inbox-actions] label { display: grid; gap: 4px; }
 .mail-inbox [data-inbox-destination] { grid-column: 1 / -1; }
 .mail-inbox .mail-selectable-message { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px; }
+
+.mail-compose form, .mail-compose label { display: grid; gap: 8px; }
+.mail-compose form { gap: 14px; }
+.mail-compose input, .mail-compose select, .mail-compose textarea { min-width: 0; width: 100%; padding: 8px; font: inherit; border: 1px solid #b8c9db; border-radius: 6px; background: white; color: inherit; }
+.mail-compose textarea { resize: vertical; }
+.mail-compose-recipients { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.mail-compose-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.mail-compose button:disabled { opacity: .55; cursor: default; }
+@media (max-width: 520px) { .mail-compose-recipients { grid-template-columns: 1fr; } }
+.mail-compose details[open] > * { margin-bottom: 8px; }
+.mail-compose [data-compose-drive] ul { display: grid; gap: 6px; list-style: none; padding: 0; }
+.mail-compose [data-compose-drive-selected] button { overflow-wrap: anywhere; text-align: left; }

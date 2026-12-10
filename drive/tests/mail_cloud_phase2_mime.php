@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__.'/../src/Mail/Transport/MimeDecoder.php';
 require_once __DIR__.'/../src/Mail/Transport/MailparseMimeDecoder.php';
+require_once __DIR__.'/../src/Mail/Transport/MailHtmlSanitizer.php';
 require_once __DIR__.'/../src/Mail/Transport/MailMessageReader.php';
 use ArcadeCloud\Drive\Mail\Transport\{MailMessageReader, MailparseMimeDecoder};
 function check(bool $ok):void { if (!$ok) throw new RuntimeException('MIME contract assertion failed'); }
@@ -78,3 +79,51 @@ try {
     fclose($source);
 }
 echo "Mailparse MIME and safe preview contracts passed\n";
+
+require_once __DIR__.'/../src/Mail/Submission/MailMimeComposer.php';
+$composer = new \ArcadeCloud\Drive\Mail\Submission\MailMimeComposer();
+$upload = source("\x00\x01\x02\xff");
+$fields = [
+    'to'=>['recipient@EXAMPLE.org'],
+    'cc'=>['recipient@example.org','copy@example.org'],
+    'bcc'=>['private@example.org'],
+    'subject'=>str_repeat('Notificación bíblica ', 6),
+    'text'=>"Información\r\nLínea siguiente",
+    'html'=>'<p>Información</p><img src="https://example.org/beacon">',
+    'signature'=>'Campus Vida Plena',
+    'in_reply_to'=>'<source@example.org>',
+    'references'=>['<previous@example.org>'],
+];
+try {
+    $email = $composer->compose('ci@example.org',$fields,str_repeat('f',32),1765400000,
+        [['filename'=>'Lección.txt','stream'=>$upload,'bytes'=>4]]);
+    check($email['recipients']===['recipient@example.org','copy@example.org','private@example.org']);
+    $wire = stream_get_contents($email['stream']);
+    check(str_contains($wire, "From: ci@example.org\r\n") && str_contains($wire, "Cc: copy@example.org\r\n"));
+    check(!str_contains($wire,'private@example.org') && !preg_match('/[\x80-\xff]/',$wire));
+    check(str_contains($wire,"In-Reply-To: <source@example.org>\r\n"));
+    check($email['message_id']==='<'.str_repeat('f',32).'@example.org>');
+    rewind($email['stream']);
+    $message = $reader->preview($email['stream']);
+    check(str_contains($message['text'],'Campus Vida Plena'));
+    check(str_contains($message['html'],'<p>Información</p>') && !str_contains($message['html'],'example.org'));
+    check($message['headers']['subject']===rtrim($fields['subject']));
+    $download=tmpfile();
+    try {
+        rewind($email['stream']);
+        $reader->extractAttachment($email['stream'],$message['attachments'][0]['part_id'],$download);
+        check(stream_get_contents($download)==="\x00\x01\x02\xff");
+    } finally {
+        fclose($download);
+        fclose($email['stream']);
+    }
+    try {
+        $composer->compose('ci@example.org',array_replace($fields,['subject'=>"Invalid\r\nSubject"]),str_repeat('f',32),1765400000);
+        throw new LogicException('Invalid outbound header accepted');
+    } catch (RuntimeException $error) {
+        check($error->getMessage()==='Invalid message content.');
+    }
+} finally {
+    fclose($upload);
+}
+echo "Canonical MIME composition, private recipients and round trip passed\n";

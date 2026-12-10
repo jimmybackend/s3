@@ -5,6 +5,7 @@ namespace ArcadeCloud\Drive\Mail\Setup;
 use ArcadeCloud\Drive\Mail\Accounts\MailCredentialCipher;
 use ArcadeCloud\Drive\Mail\Accounts\MailCredentialKeyring;
 use ArcadeCloud\Drive\Mail\Accounts\{MailRuntimeAdmission, MailRuntimeSnapshotRepository};
+use ArcadeCloud\Drive\Mail\Submission\MailSmtpAdmission;
 use mysqli;
 use RuntimeException;
 
@@ -25,16 +26,16 @@ final class MailOAuthRefreshCoordinator
             static fn(#[\SensitiveParameter] string $token,int $clock):array=>$client->refresh($token,$clock));
     }
 
-    public function refreshRuntimeIfDue(int $accountId, int $revision, int $now, callable $loadConfig): array
+    public function refreshRuntimeIfDue(int $accountId, int $revision, int $now, callable $loadConfig, bool $forSubmission = false): array
     {
         return $this->coordinateRuntime($accountId, $revision, $now, $loadConfig,
             static function (MailOAuthRequest $profile, #[\SensitiveParameter] string $refreshToken, int $clock): array {
                 return MailOAuthClientSecretFile::load($profile)->refresh($refreshToken, $clock);
-            });
+            }, $forSubmission);
     }
 
     /** Test seam. Policy and profile are still evaluated against the current account. */
-    public function coordinateRuntime(int $accountId, int $revision, int $now, callable $loadConfig, callable $request): array
+    public function coordinateRuntime(int $accountId, int $revision, int $now, callable $loadConfig, callable $request, bool $forSubmission = false): array
     {
         $lock = new MailOAuthAccountLock($this->db, $this->ownerId, $accountId);
         if (!$lock->acquire()) return ['status'=>'busy'];
@@ -42,16 +43,18 @@ final class MailOAuthRefreshCoordinator
         $response = null;
         try {
             $snapshots = new MailRuntimeSnapshotRepository($this->db, $this->ownerId);
-            $row = $snapshots->imap($accountId, $revision);
+            $read = $forSubmission ? $snapshots->smtp(...) : $snapshots->imap(...);
+            $getProfile = $forSubmission ? MailOAuthDesktopProfile::submissionRequest(...) : MailOAuthDesktopProfile::runtimeRequest(...);
+            $row = $read($accountId, $revision);
             $config = $loadConfig();
-            $admission = new MailRuntimeAdmission($config, $this->ownerId);
-            $admission->requireOAuthRefresh($row, $now);
-            if ($row['expires_at'] > $now + 120) return ['status'=>'not_due'];
             $provider = $row['provider'];
-            $profile = MailOAuthDesktopProfile::runtimeRequest($config, $provider);
+            if (!in_array($provider, ['gmail','microsoft'], true)) throw new RuntimeException('OAuth provider unavailable.');
+            if ($forSubmission) (new MailSmtpAdmission($config, $this->ownerId))->authorize($row, $now, true);
+            else (new MailRuntimeAdmission($config, $this->ownerId))->requireOAuthRefresh($row, $now);
+            if ($row['expires_at'] > $now + 120) return ['status'=>'not_due'];
+            $profile = $getProfile($config, $provider);
             $snapshot = $this->tokens->runtimeRefreshSnapshot($accountId, $provider, $revision, $now);
-            if ($snapshot === null || $snapshot['generation'] !== $row['generation']
-                || $snapshots->imap($accountId, $revision) !== $row) {
+            if ($snapshot === null || $snapshot['generation'] !== $row['generation'] || $read($accountId, $revision) !== $row) {
                 throw new RuntimeException('OAuth runtime snapshot changed.');
             }
 
@@ -60,16 +63,16 @@ final class MailOAuthRefreshCoordinator
             if (!is_array($response)) throw new RuntimeException('Invalid OAuth refresh response.');
             $response['scope'] ??= $snapshot['scope'];
             $currentConfig = $loadConfig();
-            $policy = new MailRuntimeAdmission($currentConfig, $this->ownerId);
             $refreshed = array_replace($row, [
                 'expires_at'=>$response['expires_at'] ?? null,
                 'granted_scope'=>$response['scope'],
             ]);
-            $policy->requireImap($row, $refreshed, $now);
-            $currentProfile = MailOAuthDesktopProfile::runtimeRequest($currentConfig, $provider);
+            if ($forSubmission) (new MailSmtpAdmission($currentConfig, $this->ownerId))->authorize($refreshed, $now);
+            else (new MailRuntimeAdmission($currentConfig, $this->ownerId))->requireImap($row, $refreshed, $now);
+            $currentProfile = $getProfile($currentConfig, $provider);
             if ($profile->clientId() !== $currentProfile->clientId()
                 || $profile->redirectUri() !== $currentProfile->redirectUri()
-                || !$lock->held() || $snapshots->imap($accountId, $revision) !== $row) {
+                || !$lock->held() || $read($accountId, $revision) !== $row) {
                 throw new RuntimeException('OAuth runtime authorization changed.');
             }
             $next = $this->tokens->storeRuntimeRefresh($accountId, $provider, $revision, $snapshot['generation'], $response, $now);

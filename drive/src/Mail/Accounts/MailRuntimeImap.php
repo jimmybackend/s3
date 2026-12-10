@@ -92,6 +92,15 @@ final class MailRuntimeImap
         }, true);
     }
 
+    public function sentCopy(int $id, int $revision, mixed $source, int $bytes, string $messageId): string
+    {
+        $result = $this->run($id, $revision, static function (ImapTransport $session) use ($source, $bytes, $messageId): array {
+            if (!$session instanceof WritableImapSession) throw new RuntimeException('Writable IMAP session unavailable.');
+            return ['sent_copy'=>$session->appendSent($source, $bytes, $messageId)];
+        }, true);
+        return $result['sent_copy'];
+    }
+
     private function run(int $id, int $revision, callable $operation, bool $writable = false): array
     {
         return $this->coordinate($id,$revision,static fn():array=>MailDesktopConfig::load(),

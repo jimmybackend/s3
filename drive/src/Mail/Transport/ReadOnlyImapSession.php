@@ -12,7 +12,7 @@ class ReadOnlyImapSession implements ImapTransport
     private const SUMMARY_HEADERS = 'FROM TO SUBJECT DATE CONTENT-TYPE CONTENT-DISPOSITION';
     private const SUMMARY_HEADER_BYTES = 4096;
 
-    private MailWire $wire;
+    protected MailWire $wire;
     private int $sequence = 1;
     private bool $authenticated = false;
 
@@ -72,7 +72,7 @@ class ReadOnlyImapSession implements ImapTransport
         } catch (\Throwable $e) { $this->close(); throw $e; }
     }
 
-    private function tag(): string { return sprintf('M%08d',++$this->sequence); }
+    protected function tag(): string { return sprintf('M%08d',++$this->sequence); }
     protected function ready(): void { if (!$this->authenticated) throw new RuntimeException('IMAP authentication required.'); }
 
     protected function command(string $command, ?string $literal = null): array

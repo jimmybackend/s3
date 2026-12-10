@@ -7,6 +7,7 @@ on:
       - 'drive/so.php'
       - 'drive/js/os-window-manager.js'
       - 'drive/tests/mail_cloud_phase5*'
+      - 'drive/tests/mail_cloud_phase7_compose.js'
       - '.github/workflows/mail-cloud-phase5.yml'
 permissions:
   contents: read
@@ -24,6 +25,7 @@ jobs:
       - run: node --check drive/js/os-window-manager.js && node drive/tests/mail_cloud_phase5_desktop.js
       - run: node --check drive/mail/js/mail.js && node drive/tests/mail_cloud_phase5_preview.js
       - run: node --check drive/mail/js/inbox.js && node drive/tests/mail_cloud_phase5_inbox.js
+      - run: node --check drive/mail/js/compose.js && node drive/tests/mail_cloud_phase7_compose.js
       - run: php drive/tests/mail_cloud_phase5_launch.php
       - run: php drive/tests/mail_cloud_phase5_input.php
       - run: node --check drive/mail/js/custom-setup.js && node drive/tests/mail_cloud_phase5_custom_form.js

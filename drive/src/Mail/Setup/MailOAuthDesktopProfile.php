@@ -28,6 +28,15 @@ final class MailOAuthDesktopProfile
         return self::configuredRequest($config, $provider);
     }
 
+    public static function submissionRequest(array $config, string $provider): MailOAuthRequest
+    {
+        if (($config['enabled'] ?? false) !== true || ($config['submission_enabled'] ?? false) !== true) {
+            throw new RuntimeException('OAuth submission disabled.');
+        }
+        (new MailSetupAvailability($config))->requireAvailable($provider);
+        return self::configuredRequest($config, $provider);
+    }
+
     private static function configuredRequest(array $config, string $provider): MailOAuthRequest
     {
         $profile=$config['oauth_clients'][$provider]??null;

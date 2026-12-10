@@ -1,0 +1,408 @@
+class MailCompose {
+  constructor(root, document) {
+    this.root = root;
+    this.document = document;
+    this.form = root.querySelector('[data-compose-form]');
+    this.fields = this.form.elements;
+    this.sendButton = root.querySelector('[data-compose-send]');
+    this.saveButton = root.querySelector('[data-compose-save]');
+    this.drafts = root.querySelector('[data-compose-drafts]');
+    this.contacts = root.querySelector('[data-compose-contacts]');
+    this.preferences = root.querySelector('[data-compose-preferences]');
+    this.drive = root.querySelector('[data-compose-drive]');
+    this.driveFeedback = root.querySelector('[data-compose-drive-status]');
+    this.driveFiles = root.querySelector('[data-compose-drive-files]');
+    this.driveFolders = root.querySelector('[data-compose-drive-folders]');
+    this.driveSelected = root.querySelector('[data-compose-drive-selected]');
+    this.driveParent = root.querySelector('[data-compose-drive-parent]');
+    this.driveMore = root.querySelector('[data-compose-drive-more]');
+    this.selectedDrive = new Map();
+    this.statusButton = root.querySelector('[data-compose-status]');
+    this.resetButton = root.querySelector('[data-compose-reset]');
+    this.feedback = root.querySelector('[data-compose-feedback]');
+    this.rejections = root.querySelector('[data-compose-rejections]');
+    this.accounts = [];
+    this.thread = {};
+    this.submissionId = null;
+    this.draftVersion = 0;
+  }
+
+  bind() {
+    this.document.querySelector('[data-mail-view="compose"]').addEventListener('click', () => {
+      this.loadAccounts();
+      this.loadDrafts();
+    });
+    this.form.addEventListener('submit', event => {
+      event.preventDefault();
+      if (!this.sendButton.disabled) this.send();
+    });
+    this.drafts.addEventListener('change', () => this.openDraft());
+    this.preferences.addEventListener('toggle', () => {
+      if (this.preferences.open) {
+        this.loadContacts();
+        this.loadSignature();
+      }
+    });
+    this.fields.account.addEventListener('change', () => {
+      if (this.preferences.open) this.loadSignature();
+    });
+    this.contacts.addEventListener('change', () => {
+      if (this.contacts.value && !this.fields.to.disabled) {
+        const current = this.fields.to.value.trim();
+        this.fields.to.value = current ? current + ', ' + this.contacts.value : this.contacts.value;
+      }
+      this.contacts.value = '';
+    });
+    this.root.querySelector('[data-compose-save-contact]').addEventListener('click', () => this.saveContact());
+    this.root.querySelector('[data-compose-save-signature]').addEventListener('click', () => this.saveSignature());
+    this.saveButton.addEventListener('click', () => this.saveDraft());
+    this.drive.addEventListener('toggle', () => {
+      if (this.drive.open && !this.drivePage) this.browseDrive('', 1);
+    });
+    this.driveParent.addEventListener('click', () => this.browseDrive(this.drivePage.parent, 1));
+    this.driveMore.addEventListener('click', () => this.browseDrive(this.drivePage.folder, this.drivePage.page + 1));
+    this.statusButton.addEventListener('click', () => this.checkStatus());
+    this.resetButton.addEventListener('click', () => this.reset());
+    this.document.addEventListener('mail-compose-reply', event => this.loadReply(event.detail));
+  }
+
+  async post(body, multipart = false) {
+    const headers = {'X-Mail-CSRF': this.root.dataset.mailSubmission};
+    if (!multipart) headers['Content-Type'] = 'application/json';
+    const result = await fetch('submission.php', {
+      method: 'POST', credentials: 'same-origin', headers, body: multipart ? body : JSON.stringify(body),
+    });
+    if (!result.headers.get('Content-Type')?.includes('application/json')) throw new Error('La sesión de correo no está disponible.');
+    const response = await result.json();
+    if (!result.ok || !response.ok) throw new Error(response.message || 'No se pudo consultar el envío.');
+    return response.data;
+  }
+
+  async loadAccounts(preferred) {
+    try {
+      this.loadingAccounts ??= this.fetchAccounts();
+      await this.loadingAccounts;
+      if (preferred && this.accounts.some(account => account.id === preferred)) this.fields.account.value = preferred;
+    } catch (error) {
+      this.loadingAccounts = null;
+      this.feedback.textContent = error.message;
+    }
+  }
+
+  async fetchAccounts() {
+    this.feedback.textContent = 'Consultando cuentas…';
+    this.accounts = await this.post({action: 'accounts'});
+    this.fields.account.replaceChildren(...this.accounts.map(account => {
+      const option = this.document.createElement('option');
+      option.value = account.id;
+      option.textContent = account.email;
+      return option;
+    }));
+    this.sendButton.disabled = !this.accounts.length;
+    this.saveButton.disabled = !this.accounts.length;
+    this.feedback.textContent = this.accounts.length ? '' : 'No hay cuentas autorizadas para enviar mensajes.';
+  }
+
+  async loadDrafts() {
+    try {
+      const drafts = await this.post({action: 'drafts'});
+      const choices = [{id: '', subject: 'Elige un borrador'}, ...drafts];
+      this.drafts.replaceChildren(...choices.map(item => {
+        const option = this.document.createElement('option');
+        option.value = item.id;
+        option.textContent = item.subject || 'Sin asunto';
+        return option;
+      }));
+      if (this.submissionId && drafts.some(draft => draft.id === this.submissionId)) this.drafts.value = this.submissionId;
+    } catch {
+      this.feedback.textContent = 'No se pudieron cargar los borradores.';
+    }
+  }
+
+  async openDraft() {
+    if (!this.drafts.value || this.waiting) return;
+    try {
+      const draft = await this.post({action: 'load_draft', submission_id: this.drafts.value});
+      this.form.reset();
+      this.selectedDrive.clear();
+      this.renderDriveSelection();
+      this.setEditable(true);
+      await this.loadAccounts(draft.account);
+      this.submissionId = draft.id;
+      this.draftVersion = draft.version;
+      this.drafts.value = draft.id;
+      this.thread = {};
+      for (const name of ['in_reply_to', 'references']) if (draft.fields[name]) this.thread[name] = draft.fields[name];
+      for (const name of ['to','cc','bcc']) this.fields[name].value = (draft.fields[name] || []).join(', ');
+      for (const name of ['subject','text','html']) this.fields[name].value = draft.fields[name] || '';
+      this.sendButton.disabled = !this.accounts.length;
+      this.saveButton.disabled = !this.accounts.length;
+      this.statusButton.hidden = true;
+      this.resetButton.hidden = true;
+      this.rejections.hidden = true;
+      this.feedback.textContent = 'Borrador abierto.';
+    } catch (error) {
+      this.feedback.textContent = error.message;
+    }
+  }
+
+  editableFields() {
+    const recipients = field => this.fields[field].value.split(/[,;\n]/).map(text => text.trim()).filter(Boolean);
+    const fields = {
+      to: recipients('to'), cc: recipients('cc'), bcc: recipients('bcc'),
+      subject: this.fields.subject.value, text: this.fields.text.value,
+      ...this.thread,
+    };
+    if (this.fields.html.value.trim()) fields.html = this.fields.html.value;
+    return fields;
+  }
+
+  async saveDraft() {
+    const account = this.accounts.find(item => item.id === this.fields.account.value);
+    if (!account || this.waiting || this.sendButton.disabled) return;
+    this.submissionId ??= crypto.randomUUID().replaceAll('-', '');
+    this.saveButton.disabled = true;
+    this.sendButton.disabled = true;
+    try {
+      const draft = await this.post({
+        action: 'save_draft', submission_id: this.submissionId, account: account.id, revision: account.revision,
+        version: this.draftVersion, fields: this.editableFields(),
+      });
+      this.draftVersion = draft.version;
+      this.feedback.textContent = this.fields.attachments.files.length || this.selectedDrive.size
+        ? 'Borrador guardado. Vuelve a seleccionar los adjuntos si lo abres en otra sesión.'
+        : 'Borrador guardado.';
+      await this.loadDrafts();
+    } catch (error) {
+      this.feedback.textContent = error.message;
+    } finally {
+      this.sendButton.disabled = false;
+      this.saveButton.disabled = false;
+    }
+  }
+
+  async loadContacts() {
+    try {
+      const items = [{email: '', display_name: 'Elige un contacto'}, ...await this.post({action: 'contacts'})];
+      this.contacts.replaceChildren(...items.map(item => {
+        const option = this.document.createElement('option');
+        option.value = item.email;
+        option.textContent = item.display_name || item.email;
+        return option;
+      }));
+    } catch (error) {
+      this.feedback.textContent = error.message;
+    }
+  }
+
+  async saveContact() {
+    const email = this.fields.contact_email.value.trim();
+    if (!email) return;
+    try {
+      await this.post({action: 'save_contact', email, display_name: this.fields.contact_name.value});
+      this.fields.contact_email.value = '';
+      this.fields.contact_name.value = '';
+      this.feedback.textContent = 'Contacto guardado.';
+      await this.loadContacts();
+    } catch (error) {
+      this.feedback.textContent = error.message;
+    }
+  }
+
+  async loadSignature() {
+    const account = this.accounts.find(item => item.id === this.fields.account.value);
+    if (!account) return;
+    try {
+      const result = await this.post({action: 'signature', account: account.id, revision: account.revision});
+      if (this.fields.account.value === account.id) this.fields.signature.value = result.signature;
+    } catch (error) {
+      this.feedback.textContent = error.message;
+    }
+  }
+
+  async saveSignature() {
+    const account = this.accounts.find(item => item.id === this.fields.account.value);
+    if (!account || this.waiting) return;
+    try {
+      await this.post({
+        action: 'save_signature', account: account.id, revision: account.revision, signature: this.fields.signature.value,
+      });
+      this.feedback.textContent = 'Firma guardada para esta cuenta.';
+    } catch (error) {
+      this.feedback.textContent = error.message;
+    }
+  }
+
+  async browseDrive(folder, page) {
+    if (this.loadingDrive || this.waiting) return;
+    this.loadingDrive = true;
+    this.driveFeedback.textContent = 'Consultando archivos de Drive…';
+    try {
+      const listing = await this.post({action: 'drive_files', folder, page});
+      this.drivePage = listing;
+      this.driveParent.hidden = listing.parent === null;
+      this.driveMore.hidden = !listing.more;
+      if (page === 1) {
+        this.driveFolders.replaceChildren();
+        this.driveFiles.replaceChildren();
+      }
+      for (const folder of listing.folders) {
+        const label = this.driveButton(folder.name, () => this.browseDrive(folder.prefix, 1));
+        this.driveFolders.append(label);
+      }
+      for (const file of listing.files) {
+        this.driveFiles.append(this.driveButton(file.name, () => {
+          if (this.waiting || this.fields.account.disabled) return;
+          if (this.selectedDrive.size >= 10 && !this.selectedDrive.has(file.key)) {
+            this.driveFeedback.textContent = 'Puedes adjuntar hasta 10 archivos.';
+            return;
+          }
+          this.selectedDrive.set(file.key, file);
+          this.renderDriveSelection();
+        }));
+      }
+      this.driveFeedback.textContent = !listing.files.length && !listing.folders.length ? 'No hay archivos en esta página.' : '';
+    } catch (error) {
+      this.driveFeedback.textContent = error.message;
+    } finally {
+      this.loadingDrive = false;
+    }
+  }
+
+  driveButton(label, action) {
+    const row = this.document.createElement('li');
+    const button = this.document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.addEventListener('click', action);
+    row.append(button);
+    return row;
+  }
+
+  renderDriveSelection() {
+    this.driveSelected.replaceChildren(...[...this.selectedDrive.values()].map(file =>
+      this.driveButton('Quitar ' + file.name, () => {
+        if (this.waiting || this.fields.account.disabled) return;
+        this.selectedDrive.delete(file.key);
+        this.renderDriveSelection();
+      })
+    ));
+  }
+
+  async loadReply(reply) {
+    if (this.submissionId || this.fields.subject.value || this.fields.text.value || this.fields.to.value) {
+      this.feedback.textContent = 'Ya hay un mensaje en edición.';
+      return;
+    }
+    this.fields.to.value = reply.to.join(', ');
+    this.fields.cc.value = reply.cc.join(', ');
+    this.fields.subject.value = reply.subject;
+    this.fields.text.value = reply.text;
+    this.thread = reply.thread;
+    await this.loadAccounts(reply.account);
+  }
+
+  async send() {
+    const account = this.accounts.find(item => item.id === this.fields.account.value);
+    if (!account) return;
+    const fields = this.editableFields();
+    if (fields.to.length + fields.cc.length + fields.bcc.length < 1) {
+      this.feedback.textContent = 'Agrega un destinatario.';
+      return;
+    }
+    const attachments = [...this.fields.attachments.files];
+    const total = attachments.reduce((bytes, attachment) => bytes + attachment.size, 0)
+      + [...this.selectedDrive.values()].reduce((bytes, file) => bytes + file.bytes, 0);
+    if (attachments.length + this.selectedDrive.size > 10 || total > 18874368) {
+      this.feedback.textContent = 'Puedes adjuntar hasta 10 archivos con un total de 18 MiB.';
+      return;
+    }
+    this.submissionId ??= crypto.randomUUID().replaceAll('-', '');
+    const multipart = new FormData();
+    multipart.append('request', JSON.stringify({
+      action: 'send', submission_id: this.submissionId, account: account.id, revision: account.revision, fields,
+      drive_keys: [...this.selectedDrive.keys()],
+    }));
+    attachments.forEach(attachment => multipart.append('attachments[]', attachment));
+    this.waiting = true;
+    this.sendButton.disabled = true;
+    this.saveButton.disabled = true;
+    this.setEditable(false);
+    this.feedback.textContent = 'Enviando…';
+    try {
+      this.showReceipt(await this.post(multipart, true));
+    } catch (error) {
+      this.statusButton.hidden = false;
+      this.feedback.textContent = error.message + ' Consulta el resultado antes de volver a intentarlo.';
+    } finally {
+      this.waiting = false;
+    }
+  }
+
+  async checkStatus() {
+    if (!this.submissionId) return;
+    this.statusButton.disabled = true;
+    try {
+      this.showReceipt(await this.post({action: 'status', submission_id: this.submissionId}));
+    } catch (error) {
+      this.feedback.textContent = error.message;
+    } finally {
+      this.statusButton.disabled = false;
+    }
+  }
+
+  showReceipt(receipt) {
+    this.rejections.replaceChildren();
+    this.rejections.hidden = !receipt.rejected_recipients?.length;
+    for (const failure of receipt.rejected_recipients || []) {
+      const row = this.document.createElement('li');
+      row.textContent = failure.recipient + ' · SMTP ' + failure.code;
+      this.rejections.append(row);
+    }
+    this.statusButton.hidden = !['unknown', 'submitting'].includes(receipt.outcome);
+    this.resetButton.hidden = !['accepted', 'rejected', 'unknown'].includes(receipt.outcome);
+    const status = {
+      accepted: receipt.rejected_recipients?.length ? 'El servidor aceptó el mensaje para parte de los destinatarios.' : 'El servidor aceptó el mensaje.',
+      rejected: 'El servidor no aceptó el mensaje.',
+      unknown: 'No se pudo confirmar la aceptación. Revisa Enviados antes de iniciar otro envío.',
+      submitting: 'La operación sigue pendiente de un resultado confirmado.',
+      unrecorded: 'Aún no hay un intento registrado para este mensaje.',
+    };
+    this.feedback.textContent = status[receipt.outcome] || 'Resultado no disponible.';
+    if (receipt.sent_copy === 'stored' || receipt.sent_copy === 'already_stored') this.feedback.textContent += ' Copia registrada en Enviados.';
+    if (receipt.sent_copy === 'unavailable' || receipt.sent_copy === 'unknown') this.feedback.textContent += ' La copia en Enviados no se pudo confirmar.';
+    if (receipt.sent_copy === 'pending') this.statusButton.hidden = false;
+    if (receipt.outcome === 'unrecorded') {
+      this.setEditable(true);
+      this.sendButton.disabled = false;
+      this.saveButton.disabled = false;
+    }
+  }
+
+  setEditable(editable) {
+    for (const name of ['account', 'to', 'cc', 'bcc', 'subject', 'text', 'html', 'attachments']) {
+      this.fields[name].disabled = !editable;
+    }
+  }
+
+  reset() {
+    this.form.reset();
+    this.selectedDrive.clear();
+    this.renderDriveSelection();
+    this.setEditable(true);
+    this.submissionId = null;
+    this.draftVersion = 0;
+    this.thread = {};
+    this.drafts.value = '';
+    this.loadDrafts();
+    this.sendButton.disabled = !this.accounts.length;
+    this.saveButton.disabled = !this.accounts.length;
+    this.statusButton.hidden = true;
+    this.resetButton.hidden = true;
+    this.rejections.hidden = true;
+    this.feedback.textContent = '';
+  }
+}
+
+const composeRoot = document.querySelector('[data-mail-submission]');
+if (composeRoot) new MailCompose(composeRoot, document).bind();

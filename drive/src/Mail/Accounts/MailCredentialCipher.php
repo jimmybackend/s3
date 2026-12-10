@@ -43,6 +43,16 @@ final class MailCredentialCipher
         return $secret;
     }
 
+    public function backupKey(int $ownerId, int $accountId): string
+    {
+        if ($ownerId < 1 || $accountId < 1) throw new RuntimeException('Invalid mail backup key context.');
+        return sodium_crypto_generichash(
+            'arcadecloud-mail-backup:v1:'.$this->keyId.':'.$ownerId.':'.$accountId,
+            $this->key,
+            SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_KEYBYTES,
+        );
+    }
+
     public function __serialize(): array { throw new RuntimeException('Credential cipher cannot be serialized.'); }
     public function __unserialize(array $data): void { throw new RuntimeException('Credential cipher cannot be unserialized.'); }
     public function __debugInfo(): array { return ['keyId'=>$this->keyId]; }

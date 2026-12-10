@@ -42,6 +42,13 @@ final class MailCredentialKeyring
         finally { sodium_memzero($secret); }
     }
 
+    public function backupKey(int $ownerId, int $accountId, ?string $keyId = null): string
+    {
+        $keyId ??= $this->activeId;
+        if (!isset($this->ciphers[$keyId])) throw new RuntimeException('Unknown mail backup key.');
+        return $this->ciphers[$keyId]->backupKey($ownerId, $accountId);
+    }
+
     public function __serialize(): array { throw new RuntimeException('Credential keyring cannot be serialized.'); }
     public function __unserialize(array $data): void { throw new RuntimeException('Credential keyring cannot be unserialized.'); }
     public function __debugInfo(): array { return ['activeId'=>$this->activeId,'keyIds'=>array_keys($this->ciphers)]; }

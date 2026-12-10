@@ -341,3 +341,42 @@ check($o->store($id,'gmail',1,0,['access_token'=>'wrong-scope','refresh_token'=>
 denied(fn()=>$activation->coordinate($id,1,$load,$neverActivate));
 $db->query('DELETE FROM Users WHERE id IN (1,2)');
 echo "OAuth IMAP activation contracts passed\n";
+
+
+// Runtime reads: real database, synthetic authenticated transport; no network.
+require_once __DIR__.'/../src/Mail/Transport/ImapTransport.php';
+require_once __DIR__.'/../src/Mail/Accounts/MailRuntimeImap.php';
+$db->query("INSERT INTO Users VALUES (1,'Activo'),(2,'Activo')");
+$fixture=$setup->create('read-runtime@example.org',$imap,'incoming','runtime-password',$smtp,'outgoing','runtime-smtp');
+$runtime=new \ArcadeCloud\Drive\Mail\Accounts\MailRuntimeImap($db,1,$cipher);
+$foreignRuntime=new \ArcadeCloud\Drive\Mail\Accounts\MailRuntimeImap($db,2,$cipher);
+$transport=new class implements \ArcadeCloud\Drive\Mail\Transport\ImapTransport {
+    public int $closed=0;
+    public int $reads=0;
+    public function folders():array {$this->reads++;return [['name'=>'INBOX','flags'=>[],'delimiter'=>'/']];}
+    public function summaries(string $mailbox,?int $beforeUid,int $limit):array {$this->reads++;return [['uid'=>12,'uid_validity'=>1,'flags'=>[],'size'=>100]];}
+    public function fetchRaw(string $mailbox,int $uidValidity,int $uid,mixed $destination,int $maxBytes):void {throw new LogicException('Unexpected body fetch');}
+    public function close():void {$this->closed++;}
+};
+$operation=static fn($session):array=>$session->folders();
+$neverConnect=static function():never {throw new LogicException('Unexpected connection');};
+denied(fn()=>$runtime->coordinate($fixture,1,$load,$neverConnect,$operation));
+$activation->coordinate($fixture,1,$load,static function():void {});
+$connect=static function(string $provider,MailEndpoint $endpoint,string $mode,string $identity,string $secret)use($transport) {
+    check($provider==='custom' && $endpoint->host==='imap.example.org' && $mode==='password' && $identity==='incoming' && $secret==='runtime-password');
+    return $transport;
+};
+denied(fn()=>$foreignRuntime->coordinate($fixture,1,$load,$neverConnect,$operation));
+denied(fn()=>$runtime->coordinate($fixture,2,$load,$neverConnect,$operation));
+denied(fn()=>$runtime->coordinate($fixture,1,static fn()=>array_replace($runtimeConfig,['runtime_enabled'=>false]),$neverConnect,$operation));
+check($runtime->coordinate($fixture,1,$load,$connect,$operation)[0]['name']==='INBOX');
+check($transport->closed===1 && $transport->reads===1);
+denied(fn()=>$runtime->coordinate($fixture,1,$load,$connect,static function():array {throw new RuntimeException('Synthetic read failure');}));
+check($transport->closed===2);
+denied(fn()=>$runtime->coordinate($fixture,1,$load,$connect,function($session)use($a,$fixture):array {
+    check($a->disable($fixture));return $session->folders();
+}));
+check($transport->closed===3 && $transport->reads===2);
+denied(fn()=>$runtime->coordinate($fixture,1,$load,$neverConnect,$operation));
+$db->query('DELETE FROM Users WHERE id IN (1,2)');
+echo "Authorized IMAP runtime contracts passed\n";

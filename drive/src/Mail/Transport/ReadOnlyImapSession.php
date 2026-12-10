@@ -100,13 +100,22 @@ final class ReadOnlyImapSession implements ImapTransport
         return '"'.addcslashes($mailbox,"\\\"").'"';
     }
 
-    private function examine(string $mailbox): int
+    private function examineState(string $mailbox): array
     {
         $this->ready();
+        $validity=null; $exists=null; $next=null;
         foreach ($this->command('EXAMINE '.$this->mailbox($mailbox)) as $row) {
-            if (preg_match('/^\* OK \[UIDVALIDITY ([1-9][0-9]{0,9})\]/i',$row,$m) && (int)$m[1]<=4294967295) return (int)$m[1];
+            if (preg_match('/^\* OK \[UIDVALIDITY ([1-9][0-9]{0,9})\]/i',$row,$m) && (int)$m[1]<=4294967295) $validity=(int)$m[1];
+            if (preg_match('/^\* OK \[UIDNEXT ([1-9][0-9]{0,9})\]/i',$row,$m) && (int)$m[1]<=4294967295) $next=(int)$m[1];
+            if (preg_match('/^\* ([0-9]{1,10}) EXISTS$/i',$row,$m) && (int)$m[1]<=4294967295) $exists=(int)$m[1];
         }
-        throw new RuntimeException('Mailbox UIDVALIDITY unavailable.');
+        if ($validity===null) throw new RuntimeException('Mailbox UIDVALIDITY unavailable.');
+        return ['validity'=>$validity,'exists'=>$exists,'next'=>$next];
+    }
+
+    private function examine(string $mailbox): int
+    {
+        return $this->examineState($mailbox)['validity'];
     }
 
     public function folders(): array
@@ -128,18 +137,31 @@ final class ReadOnlyImapSession implements ImapTransport
     public function summaries(string $mailbox, ?int $beforeUid, int $limit): array
     {
         if ($limit<1 || $limit>100 || ($beforeUid!==null && ($beforeUid<1 || $beforeUid>4294967295))) throw new RuntimeException('Invalid IMAP page.');
-        $validity=$this->examine($mailbox);
-        if ($beforeUid===1) return [];
-        $rows=$this->command('UID SEARCH '.($beforeUid===null?'ALL':'UID 1:'.($beforeUid-1)));
+        $state=$this->examineState($mailbox);
+        $validity=$state['validity'];
+        if ($beforeUid===1 || $state['exists']===0) return [];
+        // Fixed-size UID windows bound each SEARCH response even for dense mailboxes.
+        // A sparse mailbox may require more work; fail explicitly rather than skip mail.
+        if ($state['next']===null) throw new RuntimeException('Mailbox UIDNEXT unavailable.');
+        $upper=min($state['next']-1,($beforeUid??4294967296)-1);
         $uids=[];
-        foreach ($rows as $row) {
-            if (preg_match('/^\* SEARCH(?: ([0-9 ]+))?$/i',$row,$m)) {
+        for ($window=0;$window<32 && $upper>0 && count($uids)<$limit;$window++) {
+            $lower=max(1,$upper-499);
+            $found=[];
+            foreach ($this->command('UID SEARCH UID '.$lower.':'.$upper) as $row) {
+                if (!preg_match('/^\* SEARCH(?: ([0-9 ]+))?$/i',$row,$m)) continue;
                 foreach (explode(' ',trim($m[1]??'')) as $uid) {
-                    if ($uid!=='' && (int)$uid>0 && (int)$uid<=4294967295) $uids[(int)$uid]=(int)$uid;
+                    if ($uid==='') continue;
+                    $id=(int)$uid;
+                    if ($id<$lower || $id>$upper) throw new RuntimeException('IMAP search returned UID outside requested range.');
+                    $found[$id]=$id;
                 }
             }
+            rsort($found,SORT_NUMERIC);
+            foreach ($found as $id) $uids[]=$id;
+            $upper=$lower-1;
         }
-        rsort($uids,SORT_NUMERIC);
+        if (count($uids)<$limit && $upper>0) throw new RuntimeException('Sparse mailbox pagination exceeds scan budget.');
         $uids=array_slice($uids,0,$limit);
         if ($uids===[]) return [];
         $out=[];

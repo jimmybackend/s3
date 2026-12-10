@@ -27,6 +27,8 @@ if ($mode==='imap') {
     check($folders[0]['name']==='INBOX');
     $rows=$session->summaries('INBOX',null,10);
     check(count($rows)===1 && $rows[0]['uid']===42 && $rows[0]['uid_validity']===77);
+    $large=$session->summaries('INBOX',null,2);
+    check(array_column($large,'uid')===[100000,99999]);
     $out=tmpfile();
     $session->fetchRaw('INBOX',77,42,$out,4096);
     rewind($out);

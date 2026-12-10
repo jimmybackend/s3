@@ -38,6 +38,27 @@ if ($mode==='imap') {
     check(is_resource($socket));
     $session=new SmtpSubmissionSession($socket,$ep,'ci@example.org');
     $session->authenticate('oauth2','ci@example.org','synthetic-token');
+    if ($mode==='smtp-spoof') {
+        foreach ([
+            "From: other@example.org\r\n",
+            "From: ci@example.org\r\nFrom: other@example.org\r\n",
+            "From: ci@example.org\r\nSender: other@example.org\r\n",
+            "From: ci@example.org\r\nBcc: hidden@example.org\r\n",
+            "From: ci@example.org\r\nResent-From: other@example.org\r\n",
+            "From: ci@example.org\r\nReturn-Path: other@example.org\r\n",
+        ] as $headers) {
+            $out=tmpfile();
+            fwrite($out,$headers."\r\nbody\r\n"); rewind($out);
+            $rejected=false;
+            try { $session->submit('ci@example.org',['ok@example.org'],$out,4096); }
+            catch (RuntimeException $e) { $rejected=true; }
+            finally { fclose($out); }
+            check($rejected);
+        }
+        fclose($socket);
+        echo "SMTP spoofed headers rejected before envelope\n";
+        exit(0);
+    }
     $out=tmpfile();
     fwrite($out,"From: ci@example.org\r\nTo: ok@example.org\r\nSubject: test\r\n\r\n.dot\r\n");
     rewind($out);

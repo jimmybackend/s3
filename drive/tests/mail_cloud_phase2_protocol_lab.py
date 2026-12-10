@@ -65,6 +65,9 @@ def run(mode, context, ca):
                         send(b"250-mail.example.org\r\n250 AUTH XOAUTH2\r\n")
                         expect(b"AUTH XOAUTH2 " + base64.b64encode(b"user=ci@example.org\x01auth=Bearer synthetic-token\x01\x01") + b"\r\n")
                         send(b"235 authenticated\r\n")
+                        if mode == "smtp-spoof":
+                            assert reader.read(1) == b"", "Envelope sent for prohibited headers"
+                            return
                         expect(b"MAIL FROM:<ci@example.org>\r\n")
                         send(b"250 OK\r\n")
                         expect(b"RCPT TO:<ok@example.org>\r\n")
@@ -95,6 +98,6 @@ with tempfile.TemporaryDirectory() as d:
     context=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.minimum_version=ssl.TLSVersion.TLSv1_2
     context.load_cert_chain(ca,key)
-    for mode in ["imap","smtp","smtp-unknown","bad-peer"]:
+    for mode in ["imap","smtp","smtp-unknown","smtp-spoof","bad-peer"]:
         run(mode,context,ca)
 print("Local TLS protocol fixtures completed")

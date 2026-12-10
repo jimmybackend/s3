@@ -72,14 +72,36 @@ final class SmtpSubmissionSession implements SmtpTransport
         if(!is_resource($source) || $maxBytes<1 || $maxBytes>26214400) throw new RuntimeException('Invalid message stream.');
         $spool=tmpfile();
         if($spool===false) throw new RuntimeException('SMTP spool unavailable.');
-        $bytes=0;$separator=false;
+        $bytes=0;$separator=false;$headers=[];$last=null;$headerBytes=0;
         try {
             while(!feof($source)) {
                 $line=fgets($source,1001);
                 if($line===false) { if(feof($source)) break; throw new RuntimeException('Message read failed.'); }
                 $bytes+=strlen($line);
                 if($bytes>$maxBytes || strlen($line)>1000 || !str_ends_with($line,"\r\n") || preg_match('/[\r\n\x00]/',substr($line,0,-2))) throw new RuntimeException('Invalid or oversized RFC message line.');
-                if($line==="\r\n") $separator=true;
+                if (!$separator) {
+                    $headerBytes+=strlen($line);
+                    if ($headerBytes>65536) throw new RuntimeException('SMTP headers too large.');
+                    if ($line==="\r\n") {
+                        $separator=true;
+                        $from=$headers['from']??[];
+                        if (count($from)!==1 || trim($from[0])!==$this->authorizedSender) throw new RuntimeException('RFC From not authorized.');
+                        if (isset($headers['sender']) && (count($headers['sender'])!==1 || trim($headers['sender'][0])!==$this->authorizedSender)) throw new RuntimeException('RFC Sender not authorized.');
+                        foreach (array_keys($headers) as $name) {
+                            if ($name==='bcc' || $name==='return-path' || str_starts_with($name,'resent-')) throw new RuntimeException('Prohibited outbound header.');
+                        }
+                    } elseif (preg_match('/^[ \t]/',$line)) {
+                        if ($last===null) throw new RuntimeException('Invalid folded header.');
+                        $index=count($headers[$last])-1;
+                        $headers[$last][$index].=' '.trim($line);
+                    } else {
+                        if (!preg_match('/\A([!-9;-~]+):([^\r\n]*)\r\n\z/D',$line,$m)) throw new RuntimeException('Malformed outbound header.');
+                        $last=strtolower($m[1]);
+                        $headers[$last][]=trim($m[2]);
+                    }
+                }
+                // Until 8BITMIME/SMTPUTF8 negotiation is implemented, require 7-bit wire encoding.
+                if (preg_match('/[\x80-\xff]/',$line)) throw new RuntimeException('Outbound message requires 7-bit MIME encoding.');
                 if(fwrite($spool,$line)!==strlen($line)) throw new RuntimeException('SMTP spool write failed.');
             }
             if(!$separator) throw new RuntimeException('RFC message header separator missing.');

@@ -11,12 +11,23 @@ header('X-Content-Type-Options: nosniff');
 header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
 require_once dirname(__DIR__).'/app_bootstrap.php';
 
+$attachmentSent = false;
 try {
     $app = ApplicationKernel::app();
     $controller = new MailInboxController($app->db());
-    $data = $controller->handle($app->session(), $_SERVER, static fn() => file_get_contents('php://input', false, null, 0, 4097));
+    $readBody = static fn() => file_get_contents('php://input', false, null, 0, 4097);
+    $sendAttachment = static function (array $attachment) use (&$attachmentSent): void {
+        $attachmentSent = true;
+        header('Content-Type: application/octet-stream');
+        header('Content-Length: '.$attachment['length']);
+        header("Content-Disposition: attachment; filename=\"adjunto\"; filename*=UTF-8''".rawurlencode($attachment['filename']));
+        fpassthru($attachment['stream']);
+    };
+    $data = $controller->handle($app->session(), $_SERVER, $readBody, $sendAttachment);
+    if ($attachmentSent) return;
     $response = ['ok'=>true, 'data'=>$data];
 } catch (Throwable $error) {
+    if ($attachmentSent) return;
     $code = $error->getCode();
     $status = $error instanceof RuntimeException && in_array($code, [400,401,403,405,413,415,429,503], true) ? $code : 503;
     http_response_code($status);

@@ -15,7 +15,7 @@ final class MailInboxController
     {
     }
 
-    public function handle(SessionManager $session, array $server, callable $readBody): array
+    public function handle(SessionManager $session, array $server, callable $readBody, callable $sendAttachment): array
     {
         $session->start();
         try {
@@ -46,7 +46,7 @@ final class MailInboxController
             $session->closeWrite();
         }
         if ($request['action'] === 'accounts') return $this->accounts($owner, $config['providers'] ?? []);
-        return (new MailRuntimeCapacity($this->db))->run($owner, function () use ($owner, $request): array {
+        return (new MailRuntimeCapacity($this->db))->run($owner, function () use ($owner, $request, $sendAttachment): array {
             $key = MailCredentialKeyFile::load();
             $account = $request['account'];
             $revision = $request['revision'];
@@ -55,10 +55,23 @@ final class MailInboxController
                 return ['status'=>'ready'];
             }
             $imap = new MailRuntimeImap($this->db, $owner, $key);
+            if ($request['action'] === 'attachment') {
+                $download = $imap->attachment($account, $revision, $request['mailbox'], $request['uid_validity'],
+                    $request['uid'], $request['part_id']);
+                try {
+                    $sendAttachment($download);
+                } finally {
+                    fclose($download['stream']);
+                }
+                return [];
+            }
             return match ($request['action']) {
                 'folders'=>$imap->folders($account, $revision),
-                'page'=>$imap->summaryPage($account, $revision, $request['mailbox'], $request['before_uid'], $request['uid_validity'], 25),
+                'page'=>$imap->summaryPage($account, $revision, $request['mailbox'], $request['before_uid'],
+                    $request['uid_validity'], 25, $request['search'], $request['filter']),
                 'preview'=>$imap->preview($account, $revision, $request['mailbox'], $request['uid_validity'], $request['uid']),
+                'update'=>$imap->updateMessages($account, $revision, $request['mailbox'], $request['uid_validity'],
+                    $request['uids'], $request['operation'], $request['destination']),
             };
         });
     }

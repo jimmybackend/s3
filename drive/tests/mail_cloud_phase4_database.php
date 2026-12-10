@@ -393,7 +393,7 @@ $transport=new class implements \ArcadeCloud\Drive\Mail\Transport\ImapTransport 
     public int $reads=0;
     public function folders():array {$this->reads++;return [['name'=>'INBOX','flags'=>[],'delimiter'=>'/']];}
     public function summaries(string $mailbox,?int $beforeUid,int $limit):array {$this->reads++;return [['uid'=>12,'uid_validity'=>1,'flags'=>[],'size'=>100]];}
-    public function summaryPage(string $mailbox, ?int $beforeUid, ?int $uidValidity, int $limit): array
+    public function summaryPage(string $mailbox, ?int $beforeUid, ?int $uidValidity, int $limit, string $search = '', string $filter = 'all'): array
     {
         return ['uid_validity'=>1,'messages'=>$this->summaries($mailbox,$beforeUid,$limit),'next_before_uid'=>null];
     }

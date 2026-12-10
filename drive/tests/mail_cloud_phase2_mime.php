@@ -45,6 +45,24 @@ try {
     fclose($source);
 }
 
+$source = source($raw);
+$out = tmpfile();
+try {
+    $reader = new MailMessageReader($d);
+    check($reader->extractAttachment($source,'1.2',$out)['length'] === 4);
+    check(stream_get_contents($out) === "\x00\x01\x02\xff");
+    rewind($source);
+    try {
+        $reader->extractAttachment($source,'1.1',$out);
+        throw new LogicException('Nonattachment MIME part downloaded');
+    } catch (RuntimeException $error) {
+        check($error->getMessage() === 'MIME attachment unavailable.');
+    }
+} finally {
+    fclose($source);
+    fclose($out);
+}
+
 $html = '<p class="preview">Hola <strong>mundo</strong> <a href="https://example.org">Enlace</a>'
     .'<img src="https://example.org/pixel.png" alt="Logo"></p>'
     .'<form action="https://example.org"><input name="example"><button>Enviar</button></form>'

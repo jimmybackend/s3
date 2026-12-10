@@ -6,7 +6,7 @@ function element() {
   return {
     children: [],
     attributes: {},
-    classList: {toggle() {}},
+    classList: {add() {}, toggle() {}},
     addEventListener() {},
     setAttribute(key, value) { this.attributes[key] = value; },
     append(...items) { this.children.push(...items); },
@@ -34,6 +34,7 @@ const responses = [
 ];
 let context = vm.createContext({
   document,
+  setTimeout: callback => callback(),
   fetch: async (url, options) => {
     requests.push([url, options]);
     return {ok: true, headers: {get: () => 'application/json'}, json: async () => ({ok: true, data: responses.shift()})};
@@ -64,7 +65,28 @@ const Inbox = vm.runInContext('MailInbox', context);
   assert.deepEqual(JSON.parse(requests[2][1].body), {
     action: 'preview', account: '9007199254740993', revision: '2', mailbox: 'INBOX', uid: 42, uid_validity: 7,
   });
-  console.log('Mail inbox cursor and sandbox rendering contracts passed');
+  inbox.unified = true;
+  inbox.accounts = [inbox.account, {id: '18', revision: '1', status: 'ready', email: 'two@example.org'}];
+  inbox.accounts[0].status = 'ready';
+  inbox.search = 'teología';
+  inbox.filter = 'unread';
+  responses.push(
+    {uid_validity: 7, next_before_uid: 60, messages: []},
+    {uid_validity: 6, next_before_uid: null, messages: [{
+      uid: 15, uid_validity: 6, subject: 'Otra cuenta', from: 'ci@example.org', seen: false, size: 80,
+    }]},
+    {uid_validity: 7, next_before_uid: null, messages: []},
+  );
+  await inbox.loadPage(true);
+  assert.equal(inbox.more.hidden, false);
+  assert.equal(inbox.messageList.childElementCount, 1);
+  await inbox.loadPage(false);
+  assert.deepEqual(JSON.parse(requests.at(-1)[1].body), {
+    action: 'page', account: '9007199254740993', revision: '2', mailbox: 'INBOX',
+    before_uid: 60, uid_validity: 7, search: 'teología', filter: 'unread',
+  });
+  assert.equal(inbox.more.hidden, true);
+  console.log('Mail inbox cursors, unified accounts and sandbox rendering contracts passed');
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;

@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace ArcadeCloud\Drive\Mail;
 
-use ArcadeCloud\Drive\Mail\Transport\ReadOnlyImapSession;
+use ArcadeCloud\Drive\Mail\Transport\{ReadOnlyImapSession, WritableImapSession};
 use RuntimeException;
 
 final class MailInboxRequest
@@ -13,10 +13,13 @@ final class MailInboxRequest
         $fields = match ($action) {
             'accounts'=>['action'],
             'activate','folders'=>['action','account','revision'],
-            'page'=>['action','account','revision','mailbox','before_uid','uid_validity'],
+            'page'=>['action','account','revision','mailbox','before_uid','uid_validity','search','filter'],
             'preview'=>['action','account','revision','mailbox','uid','uid_validity'],
+            'attachment'=>['action','account','revision','mailbox','uid','uid_validity','part_id'],
+            'update'=>['action','account','revision','mailbox','uids','uid_validity','operation','destination'],
             default=>throw new RuntimeException('Unknown mail action.', 400),
         };
+        if ($action === 'page') $input += ['search'=>'', 'filter'=>'all'];
         if (count($input) !== count($fields) || array_diff($fields, array_keys($input))) {
             throw new RuntimeException('Invalid mail request fields.', 400);
         }
@@ -29,7 +32,7 @@ final class MailInboxRequest
             if (!is_int($value) || $value < 1) throw new RuntimeException('Invalid mail identifier.', 400);
             $input[$field] = $value;
         }
-        if (in_array($action, ['page','preview'], true)) {
+        if (in_array($action, ['page','preview','attachment'], true)) {
             if (!is_string($input['mailbox'])) throw new RuntimeException('Invalid mailbox.', 400);
             try {
                 ReadOnlyImapSession::validatePage(
@@ -37,6 +40,31 @@ final class MailInboxRequest
                 );
             } catch (RuntimeException) {
                 throw new RuntimeException('Invalid mailbox or cursor.', 400);
+            }
+        }
+        if ($action === 'page') {
+            if (!is_string($input['search']) || !is_string($input['filter'])) throw new RuntimeException('Invalid search.', 400);
+            $input['search'] = trim($input['search']);
+            try {
+                ReadOnlyImapSession::validateSearch($input['search'], $input['filter']);
+            } catch (RuntimeException) {
+                throw new RuntimeException('Invalid search.', 400);
+            }
+        }
+        if ($action === 'attachment' && (!is_string($input['part_id']) || strlen($input['part_id']) > 96
+            || !preg_match('/\A1(?:\.[1-9][0-9]*){0,11}\z/D', $input['part_id']))) {
+            throw new RuntimeException('Invalid attachment.', 400);
+        }
+        if ($action === 'update') {
+            if (!is_string($input['mailbox']) || !is_string($input['operation']) || !is_array($input['uids'])
+                || ($input['destination'] !== null && !is_string($input['destination']))) {
+                throw new RuntimeException('Invalid action.', 400);
+            }
+            try {
+                WritableImapSession::validateAction($input['mailbox'], $input['uid_validity'], $input['uids'],
+                    $input['operation'], $input['destination']);
+            } catch (RuntimeException) {
+                throw new RuntimeException('Invalid action.', 400);
             }
         }
         return $input;

@@ -12,6 +12,40 @@
       <h2 data-inbox-title>Mensajes</h2>
       <button type="button" data-inbox-refresh disabled>Actualizar</button>
     </div>
+    <form data-inbox-search hidden>
+      <label>Buscar correo <input type="search" name="query" maxlength="120"></label>
+      <label>Filtro
+        <select name="filter">
+          <option value="all">Todos</option>
+          <option value="unread">Sin leer</option>
+          <option value="flagged">Marcados</option>
+        </select>
+      </label>
+      <button type="submit">Buscar</button>
+    </form>
+    <label data-inbox-sort-label hidden>Orden de mensajes cargados
+      <select data-inbox-sort>
+        <option value="newest">Más recientes</option>
+        <option value="oldest">Más antiguos</option>
+      </select>
+    </label>
+    <form data-inbox-actions hidden>
+      <label>Acción para los mensajes seleccionados
+        <select name="operation">
+          <option value="read">Marcar como leídos</option>
+          <option value="unread">Marcar como no leídos</option>
+          <option value="flag">Marcar</option>
+          <option value="unflag">Quitar marca</option>
+          <option value="archive">Archivar</option>
+          <option value="move">Mover a carpeta</option>
+          <option value="trash">Mover a papelera</option>
+        </select>
+      </label>
+      <label data-inbox-destination hidden>Carpeta de destino
+        <select name="destination"></select>
+      </label>
+      <button type="submit" data-inbox-apply disabled>Aplicar</button>
+    </form>
     <p role="status" data-inbox-status></p>
     <ul data-inbox-messages></ul>
     <button type="button" data-inbox-more hidden>Cargar más</button>

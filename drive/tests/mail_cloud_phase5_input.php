@@ -5,6 +5,7 @@ require_once __DIR__.'/../src/Mail/Setup/MailCustomSetupInput.php';
 require_once __DIR__.'/../src/Mail/Setup/MailSetupHttpGuard.php';
 require_once __DIR__.'/../src/Mail/Transport/ImapTransport.php';
 require_once __DIR__.'/../src/Mail/Transport/ReadOnlyImapSession.php';
+require_once __DIR__.'/../src/Mail/Transport/WritableImapSession.php';
 require_once __DIR__.'/../src/Mail/MailInboxRequest.php';
 use ArcadeCloud\Drive\Mail\MailInboxRequest;
 use ArcadeCloud\Drive\Mail\Setup\{MailCustomSetupInput,MailSetupHttpGuard};
@@ -30,4 +31,13 @@ foreach ([
 $page['before_uid'] = 52;
 $page['uid_validity'] = 7;
 if (MailInboxRequest::parse($page)['uid_validity'] !== 7) throw new RuntimeException('IMAP UIDVALIDITY changed.');
+$update = ['action'=>'update','account'=>'1','revision'=>'1','mailbox'=>'INBOX','uid_validity'=>77,
+    'operation'=>'move','destination'=>'Archivo','uids'=>[15,29]];
+if (MailInboxRequest::parse($update)['uids'] !== [15,29]) throw new RuntimeException('UID selection changed.');
+foreach ([['uids'=>[15,15]],['uids'=>[0]],['operation'=>'expunge'],['destination'=>null],['uids'=>[4294967296]]] as $override) {
+    denied(fn()=>MailInboxRequest::parse(array_replace($update, $override)));
+}
+$attachment = ['action'=>'attachment','account'=>'1','revision'=>'1','mailbox'=>'INBOX','uid_validity'=>77,'uid'=>15,'part_id'=>'1.2'];
+if (MailInboxRequest::parse($attachment)['part_id']!=='1.2') throw new RuntimeException('MIME identity changed.');
+denied(fn()=>MailInboxRequest::parse(array_replace($attachment,['part_id'=>'1/2'])));
 echo "Mail setup and inbox input and HTTP guard contracts passed\n";

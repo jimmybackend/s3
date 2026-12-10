@@ -36,3 +36,11 @@ button:focus-visible{outline:3px solid #0866ad;outline-offset:2px}
 .mail-inbox [data-inbox-more] { margin-top: 12px; }
 .mail-inbox .mail-reader iframe { width: 100%; min-height: 440px; border: 0; }
 .mail-inbox .mail-reader pre { font: inherit; white-space: pre-wrap; }
+.mail-inbox [data-inbox-search] { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; margin: 12px 0; }
+.mail-inbox [data-inbox-search] label, .mail-inbox [data-inbox-sort-label] { display: grid; gap: 4px; }
+.mail-inbox [data-inbox-search] label:first-child { grid-column: 1 / -1; }
+.mail-inbox input[type="search"] { width: 100%; min-width: 0; font: inherit; padding: 8px 10px; border: 1px solid #b8c9db; border-radius: 6px; }
+.mail-inbox [data-inbox-actions] { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; margin: 12px 0; }
+.mail-inbox [data-inbox-actions] label { display: grid; gap: 4px; }
+.mail-inbox [data-inbox-destination] { grid-column: 1 / -1; }
+.mail-inbox .mail-selectable-message { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px; }

@@ -31,26 +31,11 @@ final class MailMessageReader
     {
         $message = $this->decoder->inspect($source, self::RAW_LIMIT, 256);
         $result = ['text'=>null, 'html'=>null, 'attachments'=>[]];
-        $blocked = [];
-        foreach ($message['parts'] as $part) {
+        foreach ($this->visibleParts($message['parts']) as $part) {
             $id = $part['id'];
-            $parent = str_contains($id, '.') ? substr($id, 0, strrpos($id, '.')) : null;
-            if ($parent !== null && isset($blocked[$parent])) {
-                $blocked[$id] = true;
-                continue;
-            }
             $type = strtolower($part['content_type']);
-            $isAttachment = strtolower($part['disposition'] ?? '') === 'attachment'
-                || !empty($part['filename']) || $type === 'message/rfc822';
-            if ($isAttachment) {
-                $blocked[$id] = true;
-                $result['attachments'][] = [
-                    'part_id'=>$id,
-                    'filename'=>$this->headerText($part['filename'] ?? '') ?: 'Adjunto '.$id,
-                    'content_type'=>preg_match('~\A[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+\z~D', $type)
-                        ? $type : 'application/octet-stream',
-                    'encoded_bytes'=>$part['encoded_bytes'],
-                ];
+            if ($this->isAttachment($part)) {
+                $result['attachments'][] = $this->attachmentMetadata($part);
                 continue;
             }
             $format = match ($type) {
@@ -69,6 +54,52 @@ final class MailMessageReader
             $result['headers'][$name] = is_string($value) ? $this->headerText($value) : '';
         }
         return $result;
+    }
+
+    public function extractAttachment(mixed $source, string $partId, mixed $destination): array
+    {
+        $message = $this->decoder->inspect($source, self::RAW_LIMIT, 256);
+        foreach ($this->visibleParts($message['parts']) as $part) {
+            if ($part['id'] !== $partId || !$this->isAttachment($part)) continue;
+            if (!rewind($source)) throw new RuntimeException('MIME attachment source unavailable.');
+            $this->decoder->extract($source, $partId, $destination, self::RAW_LIMIT);
+            $length = ftell($destination);
+            if ($length === false || !rewind($destination)) throw new RuntimeException('MIME attachment unavailable.');
+            return $this->attachmentMetadata($part) + ['length'=>$length];
+        }
+        throw new RuntimeException('MIME attachment unavailable.');
+    }
+
+    private function visibleParts(array $parts): iterable
+    {
+        $blocked = [];
+        foreach ($parts as $part) {
+            $id = $part['id'];
+            $parent = str_contains($id, '.') ? substr($id, 0, strrpos($id, '.')) : null;
+            if ($parent !== null && isset($blocked[$parent])) {
+                $blocked[$id] = true;
+                continue;
+            }
+            if ($this->isAttachment($part)) $blocked[$id] = true;
+            yield $part;
+        }
+    }
+
+    private function isAttachment(array $part): bool
+    {
+        return strtolower($part['disposition'] ?? '') === 'attachment'
+            || !empty($part['filename']) || strtolower($part['content_type']) === 'message/rfc822';
+    }
+
+    private function attachmentMetadata(array $part): array
+    {
+        $type = strtolower($part['content_type']);
+        return [
+            'part_id'=>$part['id'],
+            'filename'=>$this->headerText($part['filename'] ?? '') ?: 'Adjunto '.$part['id'],
+            'content_type'=>preg_match('~\A[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+\z~D', $type) ? $type : 'application/octet-stream',
+            'encoded_bytes'=>$part['encoded_bytes'],
+        ];
     }
 
     private function readPart(mixed $source, string $partId, ?string $charset): string

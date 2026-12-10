@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace ArcadeCloud\Drive\Mail\Accounts;
 
 use ArcadeCloud\Drive\Mail\Setup\{MailDesktopConfig,MailOAuthRefreshCoordinator,MailProviderCatalog};
-use ArcadeCloud\Drive\Mail\Transport\{MailEndpoint,ExternalMailConnector,ExternalMailAddressPolicy,InstitutionalImapConnector,ReadOnlyImapSession,ImapTransport,MailMessageReader,MailparseMimeDecoder};
+use ArcadeCloud\Drive\Mail\Transport\{MailEndpoint,ExternalMailConnector,ExternalMailAddressPolicy,InstitutionalImapConnector,ReadOnlyImapSession,ImapTransport,MailMessageReader,MailparseMimeDecoder,WritableImapSession};
 use mysqli;
 use RuntimeException;
 
@@ -32,36 +32,70 @@ final class MailRuntimeImap
         return $this->run($id,$revision,static fn(ImapTransport $session):array=>$session->summaries($mailbox,$beforeUid,$limit));
     }
 
-    public function summaryPage(int $id, int $revision, string $mailbox, ?int $beforeUid, ?int $uidValidity, int $limit): array
+    public function summaryPage(int $id, int $revision, string $mailbox, ?int $beforeUid, ?int $uidValidity, int $limit, string $search = '', string $filter = 'all'): array
     {
         ReadOnlyImapSession::validatePage($mailbox, $beforeUid, $uidValidity, $limit);
+        ReadOnlyImapSession::validateSearch($search, $filter);
         return $this->run($id, $revision, static fn(ImapTransport $session): array =>
-            $session->summaryPage($mailbox, $beforeUid, $uidValidity, $limit));
+            $session->summaryPage($mailbox, $beforeUid, $uidValidity, $limit, $search, $filter));
     }
 
     public function preview(int $id, int $revision, string $mailbox, int $uidValidity, int $uid): array
     {
-        ReadOnlyImapSession::validatePage($mailbox, $uid, $uidValidity, 1);
-        if (!extension_loaded('mailparse') || !extension_loaded('mbstring') || !class_exists(\Dom\HTMLDocument::class)) {
-            throw new RuntimeException('Mail preview dependencies unavailable.');
+        if (!class_exists(\Dom\HTMLDocument::class)) throw new RuntimeException('Mail preview dependencies unavailable.');
+        return $this->messageOperation($id, $revision, $mailbox, $uidValidity, $uid,
+            static fn(MailMessageReader $reader, mixed $source): array => $reader->preview($source));
+    }
+
+    public function attachment(int $id, int $revision, string $mailbox, int $uidValidity, int $uid, string $partId): array
+    {
+        if (!preg_match('/\A1(?:\.[1-9][0-9]*){0,11}\z/D', $partId) || strlen($partId) > 96) {
+            throw new RuntimeException('Invalid MIME part.');
         }
-        return $this->run($id, $revision, static function (ImapTransport $session) use ($mailbox, $uidValidity, $uid): array {
+        $destination = tmpfile();
+        if ($destination === false) throw new RuntimeException('Attachment spool unavailable.');
+        try {
+            $attachment = $this->messageOperation($id, $revision, $mailbox, $uidValidity, $uid,
+                static fn(MailMessageReader $reader, mixed $source): array => $reader->extractAttachment($source, $partId, $destination));
+            return $attachment + ['stream'=>$destination];
+        } catch (\Throwable $error) {
+            fclose($destination);
+            throw $error;
+        }
+    }
+
+    private function messageOperation(int $id, int $revision, string $mailbox, int $uidValidity, int $uid, callable $read): array
+    {
+        ReadOnlyImapSession::validatePage($mailbox, $uid, $uidValidity, 1);
+        if (!extension_loaded('mailparse') || !extension_loaded('mbstring')) {
+            throw new RuntimeException('Mail MIME dependencies unavailable.');
+        }
+        return $this->run($id, $revision, static function (ImapTransport $session) use ($mailbox, $uidValidity, $uid, $read): array {
             $source = tmpfile();
-            if ($source === false) throw new RuntimeException('Mail preview spool unavailable.');
+            if ($source === false) throw new RuntimeException('Mail message spool unavailable.');
             try {
                 $session->fetchRaw($mailbox, $uidValidity, $uid, $source, MailMessageReader::RAW_LIMIT);
                 rewind($source);
-                return (new MailMessageReader(new MailparseMimeDecoder()))->preview($source);
+                return $read(new MailMessageReader(new MailparseMimeDecoder()), $source);
             } finally {
                 fclose($source);
             }
         });
     }
 
-    private function run(int $id,int $revision,callable $operation):array
+    public function updateMessages(int $id, int $revision, string $mailbox, int $uidValidity, array $uids, string $action, ?string $destination): array
+    {
+        WritableImapSession::validateAction($mailbox, $uidValidity, $uids, $action, $destination);
+        return $this->run($id, $revision, static function (ImapTransport $session) use ($mailbox, $uidValidity, $uids, $action, $destination): array {
+            if (!$session instanceof WritableImapSession) throw new RuntimeException('Writable IMAP session unavailable.');
+            return $session->updateMessages($mailbox, $uidValidity, $uids, $action, $destination);
+        }, true);
+    }
+
+    private function run(int $id, int $revision, callable $operation, bool $writable = false): array
     {
         return $this->coordinate($id,$revision,static fn():array=>MailDesktopConfig::load(),
-            static function(string $provider,MailEndpoint $endpoint,string $mode,string $identity,#[\SensitiveParameter] string $secret):ImapTransport {
+            static function(string $provider,MailEndpoint $endpoint,string $mode,string $identity,#[\SensitiveParameter] string $secret) use ($writable): ImapTransport {
                 if ($provider==='institutional') $socket=(new InstitutionalImapConnector())->connect();
                 else {
                     $connector=new ExternalMailConnector(new ExternalMailAddressPolicy());
@@ -69,7 +103,7 @@ final class MailRuntimeImap
                 }
                 $session=null;
                 try {
-                    $session=new ReadOnlyImapSession($socket,$endpoint);
+                    $session=$writable ? new WritableImapSession($socket,$endpoint) : new ReadOnlyImapSession($socket,$endpoint);
                     $session->authenticate($mode,$identity,$secret);
                     return $session;
                 } catch (\Throwable $e) {

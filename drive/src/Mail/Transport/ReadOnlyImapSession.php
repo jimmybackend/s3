@@ -7,7 +7,7 @@ use RuntimeException;
 /** Read-only subset of IMAP4. Unsupported response shapes fail closed.
  * Only create with a connector-owned TLS stream for the authorized account.
  */
-final class ReadOnlyImapSession implements ImapTransport
+class ReadOnlyImapSession implements ImapTransport
 {
     private const SUMMARY_HEADERS = 'FROM TO SUBJECT DATE CONTENT-TYPE CONTENT-DISPOSITION';
     private const SUMMARY_HEADER_BYTES = 4096;
@@ -73,21 +73,30 @@ final class ReadOnlyImapSession implements ImapTransport
     }
 
     private function tag(): string { return sprintf('M%08d',++$this->sequence); }
-    private function ready(): void { if (!$this->authenticated) throw new RuntimeException('IMAP authentication required.'); }
+    protected function ready(): void { if (!$this->authenticated) throw new RuntimeException('IMAP authentication required.'); }
 
-    private function command(string $command): array
+    protected function command(string $command, ?string $literal = null): array
     {
         $tag = $this->tag();
         $deadline = $this->wire->deadline();
         try {
-            $this->wire->write($tag.' '.$command."\r\n",$deadline);
+            $suffix = $literal === null ? '' : ' {'.strlen($literal).'}';
+            $this->wire->write($tag.' '.$command.$suffix."\r\n",$deadline);
             $rows = [];
             $bytes = 0;
             for ($i=0;$i<2048;$i++) {
                 $row = $this->wire->line($deadline);
                 $bytes += strlen($row);
                 if ($bytes > 262144 || preg_match('/\{\d+\+?\}$/',$row)) throw new RuntimeException('Unsupported IMAP response.');
-                if (preg_match('/^'.preg_quote($tag,'/').' OK(?: |$)/i',$row)) return $rows;
+                if ($literal !== null && preg_match('/^\+(?: |$)/', $row)) {
+                    $this->wire->write($literal."\r\n", $deadline);
+                    $literal = null;
+                    continue;
+                }
+                if (preg_match('/^'.preg_quote($tag,'/').' OK(?: |$)/i',$row)) {
+                    if ($literal !== null) throw new RuntimeException('IMAP command skipped its literal.');
+                    return $rows;
+                }
                 if (!str_starts_with($row,'* ') || preg_match('/^\* BYE(?: |$)/i',$row)) throw new RuntimeException('IMAP command rejected.');
                 $rows[]=$row;
             }
@@ -95,7 +104,7 @@ final class ReadOnlyImapSession implements ImapTransport
         } catch (\Throwable $e) { $this->close(); throw $e; }
     }
 
-    private function mailbox(string $mailbox): string
+    protected function mailbox(string $mailbox): string
     {
         if ($mailbox === '' || strlen($mailbox)>512 || preg_match('/[^\x20-\x7e]/',$mailbox)) {
             throw new RuntimeException('Unsupported mailbox name encoding.');
@@ -103,11 +112,11 @@ final class ReadOnlyImapSession implements ImapTransport
         return '"'.addcslashes($mailbox,"\\\"").'"';
     }
 
-    private function examineState(string $mailbox): array
+    protected function mailboxState(string $mailbox, bool $write = false): array
     {
         $this->ready();
         $validity=null; $exists=null; $next=null;
-        foreach ($this->command('EXAMINE '.$this->mailbox($mailbox)) as $row) {
+        foreach ($this->command(($write ? 'SELECT ' : 'EXAMINE ').$this->mailbox($mailbox)) as $row) {
             if (preg_match('/^\* OK \[UIDVALIDITY ([1-9][0-9]{0,9})\]/i',$row,$m) && (int)$m[1]<=4294967295) $validity=(int)$m[1];
             if (preg_match('/^\* OK \[UIDNEXT ([1-9][0-9]{0,9})\]/i',$row,$m) && (int)$m[1]<=4294967295) $next=(int)$m[1];
             if (preg_match('/^\* ([0-9]{1,10}) EXISTS$/i',$row,$m) && (int)$m[1]<=4294967295) $exists=(int)$m[1];
@@ -118,7 +127,7 @@ final class ReadOnlyImapSession implements ImapTransport
 
     private function examine(string $mailbox): int
     {
-        return $this->examineState($mailbox)['validity'];
+        return $this->mailboxState($mailbox)['validity'];
     }
 
     /** Verify read-only INBOX access without fetching messages or marking them read. */
@@ -161,7 +170,7 @@ final class ReadOnlyImapSession implements ImapTransport
     public function summaries(string $mailbox, ?int $beforeUid, int $limit): array
     {
         if ($limit<1 || $limit>100 || ($beforeUid!==null && ($beforeUid<1 || $beforeUid>4294967295))) throw new RuntimeException('Invalid IMAP page.');
-        $state=$this->examineState($mailbox);
+        $state=$this->mailboxState($mailbox);
         $validity=$state['validity'];
         if ($beforeUid===1 || $state['exists']===0) return [];
         // Fixed-size UID windows bound each SEARCH response even for dense mailboxes.
@@ -202,10 +211,18 @@ final class ReadOnlyImapSession implements ImapTransport
     /** Resumable bounded UID scan. Cursor is exclusive and must be paired with UIDVALIDITY.
      * An empty page may have a continuation in a sparse mailbox.
      */
-    public function summaryPage(string $mailbox, ?int $beforeUid, ?int $uidValidity, int $limit): array
+    public function summaryPage(string $mailbox, ?int $beforeUid, ?int $uidValidity, int $limit, string $search = '', string $filter = 'all'): array
     {
         self::validatePage($mailbox, $beforeUid, $uidValidity, $limit);
-        $state=$this->examineState($mailbox);
+        self::validateSearch($search, $filter);
+        $criteria = match ($filter) {
+            'unread'=>' UNSEEN',
+            'flagged'=>' FLAGGED',
+            default=>'',
+        };
+        $searchPrefix = $search === '' ? 'UID SEARCH UID ' : 'UID SEARCH CHARSET UTF-8 UID ';
+        $literal = $search === '' ? null : $search;
+        $state=$this->mailboxState($mailbox);
         $validity=$state['validity'];
         if ($uidValidity!==null && $uidValidity!==$validity) throw new RuntimeException('Mailbox UIDVALIDITY changed.');
         if ($state['next']===null && $state['exists']!==0) throw new RuntimeException('Mailbox UIDNEXT unavailable.');
@@ -216,7 +233,8 @@ final class ReadOnlyImapSession implements ImapTransport
             $lower=max(1,$upper-499);
             $found=[];
             $searchSeen=false;
-            foreach ($this->command('UID SEARCH UID '.$lower.':'.$upper) as $row) {
+            $command = $searchPrefix.$lower.':'.$upper.$criteria.($literal === null ? '' : ' TEXT');
+            foreach ($this->command($command, $literal) as $row) {
                 if (!preg_match('/^\* SEARCH(?: ([0-9 ]+))?$/i',$row,$m)) continue;
                 if ($searchSeen) throw new RuntimeException('Duplicate IMAP search response.');
                 $searchSeen=true;
@@ -334,6 +352,14 @@ final class ReadOnlyImapSession implements ImapTransport
             }
         }
         return $fields;
+    }
+
+    public static function validateSearch(string $search, string $filter): void
+    {
+        if (strlen($search) > 240 || !preg_match('//u', $search) || preg_match('/[\x00-\x1f\x7f]/', $search)
+            || !in_array($filter, ['all', 'unread', 'flagged'], true)) {
+            throw new RuntimeException('Invalid IMAP mailbox search.');
+        }
     }
 
     public static function validatePage(string $mailbox, ?int $beforeUid, ?int $uidValidity, int $limit): void

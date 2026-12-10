@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace ArcadeCloud\Drive\Mail\Archive;
 
 use ArcadeCloud\Drive\Core\DriveApplication;
+use ArcadeCloud\Drive\Mail\Accounts\MailCredentialKeyring;
 use ArcadeCloud\Drive\Mail\MailArchiveLayout;
 use ArcadeCloud\Drive\Mail\Setup\MailDesktopConfig;
 use ArcadeCloud\Drive\View\FileViewHelper;
@@ -43,6 +44,81 @@ final class MailArchiveStore
         $repo->complete($account, $sourceId, $result['id']);
         $this->app->storageUsageService()->invalidate($owner);
         return ['id'=>(string)$result['id'], 'name'=>$name, 'stored'=>true];
+    }
+
+    public function saveBackup(int $owner, int $account, int $revision, array $messageIdentity, array $source, MailCredentialKeyring $keys): array
+    {
+        $quota = $this->requireEnabled();
+        $config = MailDesktopConfig::load();
+        if (($config['backup']['enabled'] ?? false) !== true) throw new RuntimeException('Scheduled backup disabled.');
+        $rawPath = stream_get_meta_data($source['stream'])['uri'] ?? null;
+        $rawBytes = $source['length'] ?? null;
+        if (!is_string($rawPath) || !is_int($rawBytes) || $rawBytes < 1 || filesize($rawPath) !== $rawBytes) {
+            throw new RuntimeException('Mail backup source unavailable.');
+        }
+        $plainHash = hash_file('sha256', $rawPath, true);
+        if (!is_string($plainHash)) throw new RuntimeException('Mail backup integrity unavailable.');
+
+        $cipher = new MailBackupCipher();
+        $size = $cipher->encodedSize($rawBytes);
+        if ($size > $quota) throw new RuntimeException('La cuota de archivos de correo se agotó.', 413);
+        $route = $this->destination($owner, $account, 'backup', null);
+        $identity = hash('sha256', json_encode([$owner,$account,$messageIdentity], JSON_THROW_ON_ERROR), true);
+        $identityHex = bin2hex($identity);
+        $sourceId = hash('sha256', "backup\0" . $identity . $route, true);
+        $codec = $this->app->storageObjectNameCodec();
+        $name = 'Respaldo-' . $identityHex . '-' . $keys->activeKeyId() . '.acmail';
+        $repo = new MailArchiveObjectRepository($this->app->db(), $owner);
+        $reservation = $repo->reserve($account, $revision, $sourceId, $plainHash, $route,
+            $codec->createFileObjectName($name), $size, $quota);
+        $object = $reservation['object_name'];
+        $name = $codec->recoverFileVisibleName($object);
+        if ($name === null || !preg_match('/\ARespaldo-' . $identityHex . '-([A-Za-z0-9_-]{1,32})\.acmail\z/D', $name, $match)) {
+            throw new RuntimeException('Reserved backup identity unavailable.');
+        }
+        if ($reservation['catalog_id'] !== null) {
+            $row = $this->app->uploadCatalogRepository()->findActiveObject($owner, $route, $object);
+            if ($row === null || (int)$row['id_'] !== (int)$reservation['catalog_id']) {
+                throw new RuntimeException('El respaldo archivado cambió de ubicación.');
+            }
+            return ['id'=>(string)$row['id_'], 'name'=>$name];
+        }
+
+        $encoded = tmpfile();
+        if ($encoded === false) throw new RuntimeException('Backup spool unavailable.');
+        $key = null;
+        try {
+            $key = $keys->backupKey($owner, $account, $match[1]);
+            $file = stream_get_meta_data($encoded)['uri'];
+            if (!$reservation['new'] && (new MailBackupObjectReader($this->app->s3(), $this->app->bucket()))->read($route.$object, $encoded, $size)) {
+                $verified = tmpfile();
+                if ($verified === false) throw new RuntimeException('Backup verification spool unavailable.');
+                try {
+                    rewind($encoded);
+                    if ($cipher->restore($encoded, $verified, $identity, $key) !== $rawBytes
+                        || !fflush($verified)
+                        || !hash_equals($plainHash, (string)hash_file('sha256', stream_get_meta_data($verified)['uri'], true))) {
+                        throw new RuntimeException('Unconfirmed backup bytes do not match.');
+                    }
+                } finally {
+                    fclose($verified);
+                }
+            } else {
+                if (!rewind($source['stream']) || $cipher->encrypt($source['stream'], $encoded, $identity, $key) !== $rawBytes) {
+                    throw new RuntimeException('Mail backup bytes changed.');
+                }
+            }
+            if (!fflush($encoded) || fstat($encoded)['size'] !== $size) throw new RuntimeException('Backup size changed.');
+            $result = $this->app->singleUploadService()->upload(
+                $file, $name, $route, $owner, 'application/octet-stream', $size, 'mail-cloud', 'encrypted-backup', $object
+            );
+            $repo->complete($account, $sourceId, $result['id']);
+            $this->app->storageUsageService()->invalidate($owner);
+            return ['id'=>(string)$result['id'], 'name'=>$name];
+        } finally {
+            fclose($encoded);
+            if (is_string($key)) sodium_memzero($key);
+        }
     }
 
     public function directories(int $owner, ?string $requested, int $page): array

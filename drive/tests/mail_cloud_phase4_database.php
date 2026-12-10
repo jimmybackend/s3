@@ -535,8 +535,9 @@ $archiveHash = hash('sha256','message bytes',true);
 $route = 'Data/Email/';
 $firstName = 'f_0000000000000001-Correo.eml';
 $secondName = 'f_0000000000000002-Correo.eml';
-check($archive->reserve($outboundId,1,$archiveId,$archiveHash,$route,$firstName,8,12)['object_name']===$firstName);
+check($archive->reserve($outboundId,1,$archiveId,$archiveHash,$route,$firstName,8,12)['new']===true);
 check($concurrentArchive->reserve($outboundId,1,$archiveId,$archiveHash,$route,$secondName,8,12)['object_name']===$firstName);
+check($concurrentArchive->reserve($outboundId,1,$archiveId,$archiveHash,$route,$secondName,8,12)['new']===false);
 denied(fn()=>$foreignArchive->reserve($outboundId,1,$archiveId,$archiveHash,$route,$firstName,8,12));
 denied(fn()=>$archive->reserve($outboundId,1,hash('sha256','other identity',true),$archiveHash,$route,$secondName,5,12));
 denied(fn()=>$archive->reserve($outboundId,1,$archiveId,hash('sha256','different bytes',true),$route,$firstName,8,12));
@@ -580,6 +581,26 @@ if (is_file(__DIR__.'/../../vendor/autoload.php')) {
     } finally {
         fclose($eml);
     }
+    require_once __DIR__.'/../src/Mail/Archive/MailBackupObjectReader.php';
+    $pending = new \ArcadeCloud\Drive\Mail\Archive\MailBackupObjectReader($s3, 'isolated-mail-fixture');
+    $copyStream = tmpfile();
+    try {
+        $mock->append(
+            new \Aws\S3\Exception\S3Exception('Missing', new \Aws\Command('GetObject'), [
+                'response'=>new \GuzzleHttp\Psr7\Response(404),
+            ]),
+            new \Aws\Result(['ContentLength'=>3, 'Body'=>\GuzzleHttp\Psr7\Utils::streamFor('abc')]),
+            new \Aws\Result(['ContentLength'=>4, 'Body'=>\GuzzleHttp\Psr7\Utils::streamFor('abcd')])
+        );
+        check(!$pending->read('fixture', $copyStream, 3));
+        check($pending->read('fixture', $copyStream, 3));
+        check($mock->getLastCommand()['Range'] === 'bytes=0-3');
+        rewind($copyStream);
+        check(stream_get_contents($copyStream) === 'abc');
+        denied(fn()=>$pending->read('fixture', $copyStream, 3));
+    } finally {
+        fclose($copyStream);
+    }
     echo "Archive upload and reconciliation passed with MariaDB and a simulated S3 service\n";
 }
 require_once __DIR__.'/../src/Mail/Archive/MailScheduledArchivePreferences.php';
@@ -587,12 +608,12 @@ require_once __DIR__.'/../src/Mail/Archive/MailArchiveJobRepository.php';
 $automatic = new \ArcadeCloud\Drive\Mail\Archive\MailScheduledArchivePreferences($db, 1);
 $foreignAutomatic = new \ArcadeCloud\Drive\Mail\Archive\MailScheduledArchivePreferences($db2, 2);
 $jobs = new \ArcadeCloud\Drive\Mail\Archive\MailArchiveJobRepository($db);
-check($automatic->read($outboundId, 1) === ['received'=>false, 'sent'=>false, 'attachments'=>false]);
+check($automatic->read($outboundId, 1) === ['received'=>false, 'sent'=>false, 'attachments'=>false, 'periodic_backup'=>false, 'backup_interval_hours'=>168]);
 $jobs->seed();
 check($jobs->next() === null);
 denied(fn()=>$foreignAutomatic->save($outboundId, 1, true, true));
 denied(fn()=>$automatic->save($outboundId, 2, true, true));
-check($automatic->save($outboundId, 1, true, true) === ['received'=>true, 'sent'=>true, 'attachments'=>false]);
+check($automatic->save($outboundId, 1, true, true) === ['received'=>true, 'sent'=>true, 'attachments'=>false, 'periodic_backup'=>false, 'backup_interval_hours'=>168]);
 $jobs->seed();
 check($jobs->next()['direction'] === 'received');
 check((int)$jobs->due(1, $outboundId, 'received')['last_uid'] === 0);
@@ -608,7 +629,7 @@ check($jobs->next() === null);
 $attachmentJobs = new \ArcadeCloud\Drive\Mail\Archive\MailArchiveJobRepository($db, true);
 $attachmentJobs->seed();
 check($attachmentJobs->next() === null);
-check($automatic->save($outboundId, 1, false, false, true) === ['received'=>false, 'sent'=>false, 'attachments'=>true]);
+check($automatic->save($outboundId, 1, false, false, true) === ['received'=>false, 'sent'=>false, 'attachments'=>true, 'periodic_backup'=>false, 'backup_interval_hours'=>168]);
 check($automatic->save($outboundId, 1, false, false)['attachments'] === true);
 $attachmentJobs->seed();
 check($jobs->next() === null);
@@ -618,6 +639,21 @@ check((int)$attachmentJobs->due(1, $outboundId, 'received')['part_offset'] === 3
 check((int)$attachmentJobs->due(1, $outboundId, 'received')['last_uid'] === 41);
 $automatic->save($outboundId, 1, false, false, false);
 check($attachmentJobs->next() === null);
+$backupJobs = new \ArcadeCloud\Drive\Mail\Archive\MailArchiveJobRepository($db, false, true);
+$backupJobs->seed();
+check($backupJobs->next() === null);
+denied(fn()=>$automatic->save($outboundId, 1, false, false, false, true, 25));
+check($automatic->save($outboundId, 1, false, false, false, true, 24)['periodic_backup']);
+$backupJobs->seed();
+check((int)$backupJobs->due(1, $outboundId, 'received')['backup_interval_hours'] === 24);
+$backupJobs->record(1, $outboundId, 'received', 'INBOX', 77, 91, 1440);
+check($backupJobs->due(1, $outboundId, 'received') === null);
+check($automatic->save($outboundId, 1, false, false, null, null, 168)['periodic_backup']);
+check((int)$backupJobs->due(1, $outboundId, 'received')['last_uid'] === 91);
+check((int)$backupJobs->due(1, $outboundId, 'received')['backup_interval_hours'] === 168);
+$automatic->save($outboundId, 1, false, false, null, false, null);
+check($backupJobs->next() === null);
+
 
 
 check($a->disable($outboundId));
@@ -626,7 +662,7 @@ $foreignAccounts = new MailAccountRepository($db2, 2);
 check(!$foreignAccounts->remove($outboundId));
 check($a->remove($outboundId) && !$a->remove($outboundId));
 check((int)$db->query('SELECT COUNT(*) FROM MailCloudArchiveObjects WHERE account_id=' . $outboundId)->fetch_row()[0] === 1);
-foreach (['MailCloudCredentials', 'MailCloudEndpoints', 'MailCloudDrafts', 'MailCloudSignatures', 'MailCloudSubmissions', 'MailCloudArchiveJobs', 'MailCloudAttachmentJobs'] as $table) {
+foreach (['MailCloudCredentials', 'MailCloudEndpoints', 'MailCloudDrafts', 'MailCloudSignatures', 'MailCloudSubmissions', 'MailCloudArchiveJobs', 'MailCloudAttachmentJobs', 'MailCloudBackupJobs'] as $table) {
     check((int)$db->query("SELECT COUNT(*) FROM $table WHERE account_id=" . $outboundId)->fetch_row()[0] === 0);
 }
 check($preferences->contacts() === [['email'=>'Profesor@example.org','display_name'=>'Profesor']]);

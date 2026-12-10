@@ -30,6 +30,7 @@ if ($session->isSuperAdmin()) {
 $runtimeCsrf='';
 $mailArchiveEnabled=false;
 $mailAutomaticArchive=false;
+$mailPeriodicBackup=false;
 $submissionCsrf='';
 $launch=(new \ArcadeCloud\Drive\Mail\MailDesktopLaunch())->load($app->db(),$owner);
 $initialView = ($_GET['vista'] ?? '') === 'cuentas' ? 'accounts' : $launch['view'];
@@ -66,6 +67,7 @@ if ($state==='available') {
         }
         $mailArchiveEnabled=($settings['archive']['enabled'] ?? false) === true;
         $mailAutomaticArchive=\ArcadeCloud\Drive\Mail\Archive\MailScheduledArchiveWorker::isEnabled($settings);
+        $mailPeriodicBackup=\ArcadeCloud\Drive\Mail\Archive\MailScheduledArchiveWorker::backupEnabled($settings);
         $customSetup=($settings['enabled']??false)===true && ($settings['desktop_setup_enabled']??false)===true && ($settings['providers']['custom']??false)===true;
         $institutionalMailboxes=\ArcadeCloud\Drive\Mail\Setup\MailInstitutionalEntitlements::forOwner($settings,$owner);
         foreach (['gmail','microsoft'] as $candidate) {
@@ -167,7 +169,7 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
           'ready'=>'Configurada', 'pending'=>'Pendiente de verificación', 'reauth_required'=>'Requiere autorización', 'disabled'=>'Deshabilitada',
       }) ?></span>
     </div>
-    <?php if ($mailAutomaticArchive && $runtimeCsrf !== '' && $account['status'] !== 'disabled') require __DIR__ . '/archive-preferences-view.php'; ?>
+    <?php if (($mailAutomaticArchive || $mailPeriodicBackup) && $runtimeCsrf !== '' && $account['status'] !== 'disabled') require __DIR__ . '/archive-preferences-view.php'; ?>
     <button type="button" class="mail-remove-button" data-mail-remove="<?= $e($account['id']) ?>"
       data-mail-address="<?= $e($account['email']) ?>" aria-label="Eliminar cuenta <?= $e($account['email']) ?>">Eliminar cuenta</button>
   </li>
@@ -180,7 +182,7 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
   <p data-mail-remove-status role="status"></p>
   <div class="mail-remove-actions">
     <button type="button" data-mail-remove-cancel autofocus>Cancelar</button>
-    <?php if ($mailAutomaticArchive && $runtimeCsrf !== '' && $account['status'] !== 'disabled') require __DIR__ . '/archive-preferences-view.php'; ?>
+    <?php if (($mailAutomaticArchive || $mailPeriodicBackup) && $runtimeCsrf !== '' && $account['status'] !== 'disabled') require __DIR__ . '/archive-preferences-view.php'; ?>
     <button type="button" class="mail-remove-button" data-mail-remove-confirm>Eliminar cuenta</button>
   </div>
 </dialog>
@@ -188,7 +190,7 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
 </section>
 <?php if ($submissionCsrf !== '') require __DIR__ . '/compose-view.php'; ?>
 <script src="js/mail.js?v=<?= (int)filemtime(__DIR__ . '/js/mail.js') ?>"></script>
-<?php if ($mailAutomaticArchive && $runtimeCsrf !== ''): ?><script src="js/archive-preferences.js?v=<?= (int)filemtime(__DIR__ . '/js/archive-preferences.js') ?>"></script><?php endif; ?>
+<?php if (($mailAutomaticArchive || $mailPeriodicBackup) && $runtimeCsrf !== ''): ?><script src="js/archive-preferences.js?v=<?= (int)filemtime(__DIR__ . '/js/archive-preferences.js') ?>"></script><?php endif; ?>
 <?php if ($adminSetupCsrf !== ''): ?><script src="js/admin-setup.js?v=<?= (int)filemtime(__DIR__ . '/js/admin-setup.js') ?>"></script><?php endif; ?>
 <?php if ($submissionCsrf !== ''): ?><script src="js/compose.js"></script><?php endif; ?>
 <?php if ($runtimeCsrf !== ''): ?><script src="js/inbox.js?v=<?= (int)filemtime(__DIR__ . '/js/inbox.js') ?>"></script><?php endif; ?>

@@ -16,6 +16,7 @@ if (!defined('APP_BOOTSTRAP_LOADED') || empty($adminSetupCsrf) || !isset($e, $ow
       <label><input type="checkbox" name="runtime_enabled"> Habilitar verificación IMAP y bandeja</label>
       <label data-mail-archive-setting hidden><input type="checkbox" name="archive_enabled" disabled> Permitir guardar correos y adjuntos en Drive</label>
       <label data-mail-automatic-archive-setting hidden><input type="checkbox" name="automatic_archive_enabled" disabled> Permitir que cada usuario programe copias de recibidos y enviados</label>
+      <label data-mail-backup-setting hidden><input type="checkbox" name="backup_enabled" disabled> Permitir respaldos cifrados periódicos</label>
       <label>ID del usuario de ArcadeCloud
         <input name="owner_id" type="number" min="1" max="2147483647" step="1" required value="<?= $e((string)$owner) ?>">
       </label>

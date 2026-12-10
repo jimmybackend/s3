@@ -1395,19 +1395,20 @@ final class ArcadeCloudMailSetupFiles
             'custom' => ($config->providers->custom ?? false) === true,
             'archive_enabled' => ($config->archive->enabled ?? false) === true,
             'automatic_archive_enabled' => ($config->archive->automatic_enabled ?? false) === true,
+            'backup_enabled' => ($config->backup->enabled ?? false) === true,
             'assignments' => $config->institutional_entitlements ?? new stdClass(),
         ];
     }
 
     public function save(array $request): array
     {
-        if (array_diff(array_keys($request), ['revision', 'owner_id', 'mailboxes', 'initialize_keys', 'archive_enabled', 'automatic_archive_enabled', ...self::FLAGS]) !== []
+        if (array_diff(array_keys($request), ['revision', 'owner_id', 'mailboxes', 'initialize_keys', 'archive_enabled', 'automatic_archive_enabled', 'backup_enabled', ...self::FLAGS]) !== []
             || !is_string($request['revision'] ?? null) || !is_bool($request['initialize_keys'] ?? null)
             || !is_int($request['owner_id'] ?? null) || $request['owner_id'] < 1 || $request['owner_id'] > 2147483647
             || !is_array($request['mailboxes'] ?? null) || !array_is_list($request['mailboxes'])) {
             throw new RuntimeException('Solicitud de correo inválida.');
         }
-        foreach (['archive_enabled', 'automatic_archive_enabled'] as $flag) {
+        foreach (['archive_enabled', 'automatic_archive_enabled', 'backup_enabled'] as $flag) {
             if (array_key_exists($flag, $request) && !is_bool($request[$flag])) {
                 throw new RuntimeException('Interruptor de archivo de correo inválido.');
             }
@@ -1438,6 +1439,12 @@ final class ArcadeCloudMailSetupFiles
                 if (!$config->archive instanceof stdClass) throw new RuntimeException('Configuración de archivo de correo inválida.');
                 $config->archive->$field = $request[$flag];
                 $config->archive->quota_bytes ??= 524288000;
+            }
+
+            if (array_key_exists('backup_enabled', $request)) {
+                $config->backup ??= new stdClass();
+                if (!$config->backup instanceof stdClass) throw new RuntimeException('Configuración de respaldo de correo inválida.');
+                $config->backup->enabled = $request['backup_enabled'];
             }
 
             $assignments = $config->institutional_entitlements ?? new stdClass();

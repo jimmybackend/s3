@@ -54,6 +54,7 @@ final class MailDesktopConfig
                 $result['archive'] = ['enabled'=>true, 'quota_bytes'=>$data['archive']['quota_bytes']];
                 if (($data['archive']['automatic_enabled'] ?? false) === true) $result['archive']['automatic_enabled'] = true;
             }
+            if (($data['backup']['enabled'] ?? false) === true) $result['backup'] = ['enabled'=>true];
             // An explicit additional write gate, independent of read-only preview.
             if (($data['desktop_setup_enabled']??false)===true) {
                 $result['desktop_setup_enabled']=true;

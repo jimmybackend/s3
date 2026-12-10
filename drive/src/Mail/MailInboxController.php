@@ -49,13 +49,16 @@ final class MailInboxController
         if ($request['action'] === 'accounts') return $this->accounts($owner, $config['providers'] ?? []);
         if ($request['action'] === 'archive_folders') return $this->archive->directories($owner, $request['destination'], $request['page']);
         if (in_array($request['action'], ['archive_preferences', 'archive_preferences_save'], true)) {
-            if (!MailScheduledArchiveWorker::isEnabled($config)) throw new RuntimeException('Automatic archive disabled.', 503);
+            if (!MailScheduledArchiveWorker::isEnabled($config) && !MailScheduledArchiveWorker::backupEnabled($config)) {
+                throw new RuntimeException('Automatic archive disabled.', 503);
+            }
             $preferences = new MailScheduledArchivePreferences($this->db, $owner);
             $account = $request['account'];
             $revision = $request['revision'];
             if ($request['action'] === 'archive_preferences') return $preferences->read($account, $revision);
             return (new MailRuntimeCapacity($this->db))->run($owner, static fn(): array =>
-                $preferences->save($account, $revision, $request['received'], $request['sent'], $request['attachments']));
+                $preferences->save($account, $revision, $request['received'], $request['sent'], $request['attachments'],
+                    $request['periodic_backup'], $request['backup_interval_hours']));
         }
         if ($request['action'] === 'archive' && ($config['archive']['enabled'] ?? false) !== true) {
             throw new RuntimeException('Mail archive unavailable.', 503);

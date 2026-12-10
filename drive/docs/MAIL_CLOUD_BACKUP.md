@@ -10,8 +10,12 @@ Para recuperar un archivo se necesita el ID de clave registrado al cifrarlo, el 
 
 La ayuda del programa se obtiene con php drive/bin/mail_cloud_backup_cipher.php --help. La prueba desechable php drive/tests/mail_cloud_phase8_backup.php verifica cifrado y recuperación de varias páginas, aislamiento entre cuentas y claves, detección de truncamiento y rechazo de datos adicionales. La prueba local usa claves sintéticas.
 
-## Integración pendiente
+## Respaldos periódicos en Drive
 
-El trabajador programado debe persistir el UIDVALIDITY, el cursor por carpeta y el ID de clave para cada parte respaldada. Debe conservar su punto de avance después de la confirmación de cada archivo y ejecutar lotes acotados bajo la misma exclusión de Mail Runtime. Los períodos autorizables por cuenta siguen siendo 24, 168 y 720 horas. Las tareas deben indicar progreso, cuota agotada, reintentos y resultado de reconciliación. El registro o manifiesto debe conservar los datos de identidad y la ruta a cada archivo cifrado.
+El trabajador opcional de archivado admite respaldos incrementales cifrados de Recibidos y Enviados. El superusuario habilita el guardado en Drive y los respaldos periódicos. Cada usuario opta por cuenta desde Mis cuentas y puede elegir 24 horas, 7 días o 30 días. Primero se recorre el historial en lotes acotados. El intervalo comienza cuando se alcanza el final de cada carpeta. El temporizador se instala apagado y se activa por separado desde el servidor autorizado.
 
-Integrar los destinos Respaldos, tareas de Drive y verificación de restauración antes de activar el respaldo. Conservar claves anteriores mientras tengan archivos de respaldo referenciados. El guardado manual del PR #686 usa su propia ruta de archivo y sigue separado del respaldo programado. La producción no está desplegada ni habilitada.
+Las copias quedan en Email / Cuenta-ID / Respaldos. Cada nombre `Respaldo-IDENTIDAD-CLAVE.acmail` conserva la identidad hexadecimal y el ID de clave que requiere el CLI de restauración. El propietario y la cuenta se obtienen de la carpeta y los registros de administración de Drive. Conserva las claves anteriores mientras existan copias asociadas, y guarda una copia protegida de esas claves por separado. La tarea comparte el límite de archivo del usuario y no borra mensajes ni copias para liberar espacio.
+
+En un reintento, el trabajador verifica el cifrado, la identidad y los bytes de un objeto S3 previamente escrito antes de completar el catálogo. Conserva el avance por carpeta y UIDVALIDITY. Los informes de ejecución se consultan en systemd.
+
+La recuperación masiva de un buzón completo, una política automática de retención y las pruebas de restauración en la cuenta real siguen pendientes.

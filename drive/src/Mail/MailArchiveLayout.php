@@ -20,11 +20,18 @@ final class MailArchiveLayout
         $leaf = match ($kind) {
             'message' => 'Correos',
             'attachment' => 'Adjuntos',
+            'received' => 'Correos',
+            'sent' => 'Correos',
+            'backup' => 'Respaldos',
             default => throw new InvalidArgumentException('Invalid mail archive kind.'),
         };
+        $folders = ['Email', 'Cuenta-' . $accountId, $leaf];
+        if ($kind === 'received' || $kind === 'sent') {
+            $folders[] = $kind === 'received' ? 'Recibidos' : 'Enviados';
+        }
         return [
             'root' => $this->paths->rootForUser($userId),
-            'folders' => ['Email', 'Cuenta-' . $accountId, $leaf],
+            'folders' => $folders,
         ];
     }
 }

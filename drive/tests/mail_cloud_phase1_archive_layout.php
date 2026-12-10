@@ -17,6 +17,9 @@ function check(bool $ok): void {
 check($layout->destination(1, 9, 'message') === ['root' => 'Data/', 'folders' => ['Email', 'Cuenta-9', 'Correos']]);
 check($layout->destination(2, 9, 'attachment') === ['root' => 'Data2/', 'folders' => ['Email', 'Cuenta-9', 'Adjuntos']]);
 check($layout->destination(3, 9, 'message')['root'] === 'Data3/');
+check($layout->destination(2, 9, 'received')['folders'] === ['Email', 'Cuenta-9', 'Correos', 'Recibidos']);
+check($layout->destination(2, 9, 'sent')['folders'] === ['Email', 'Cuenta-9', 'Correos', 'Enviados']);
+check($layout->destination(2, 9, 'backup') === ['root'=>'Data2/', 'folders'=>['Email','Cuenta-9','Respaldos']]);
 foreach ([[0, 9, 'message'], [2, 0, 'attachment'], [2, 9, '../Data3/']] as $args) {
     try {
         $layout->destination(...$args);

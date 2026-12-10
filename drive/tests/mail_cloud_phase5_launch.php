@@ -28,6 +28,13 @@ try {
  file_put_contents($file,'{"schema_version":1,"enabled":false,"private":"discard"}');chmod($file,0600);
  $uid=fileowner($file);
  check(MailDesktopConfig::read($file,$uid)===['schema_version'=>1,'enabled'=>false]);
+ file_put_contents($file,json_encode([
+    'schema_version'=>1,'enabled'=>true,'runtime_enabled'=>true,'desktop_setup_enabled'=>false,
+    'providers'=>['institutional'=>true],'institutional_entitlements'=>[1=>['one@example.org']]
+ ],JSON_THROW_ON_ERROR));
+ $runtime=MailDesktopConfig::read($file,$uid);
+ check($runtime['runtime_enabled']===true && !isset($runtime['desktop_setup_enabled']));
+ check($runtime['institutional_entitlements']===[1=>['one@example.org']]);
  chmod($file,0666);denied(fn()=>MailDesktopConfig::read($file,$uid));
  chmod($file,0600);
  symlink($file,$dir.'/link');denied(fn()=>MailDesktopConfig::read($dir.'/link',$uid));

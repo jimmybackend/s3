@@ -9,6 +9,9 @@ use RuntimeException;
  */
 final class ReadOnlyImapSession implements ImapTransport
 {
+    private const SUMMARY_HEADERS = 'FROM TO SUBJECT DATE CONTENT-TYPE CONTENT-DISPOSITION';
+    private const SUMMARY_HEADER_BYTES = 4096;
+
     private MailWire $wire;
     private int $sequence = 1;
     private bool $authenticated = false;
@@ -124,15 +127,33 @@ final class ReadOnlyImapSession implements ImapTransport
     public function folders(): array
     {
         $this->ready();
+        $list = 'LIST "" "*"';
+        foreach ($this->command('CAPABILITY') as $row) {
+            if (preg_match('/^\* CAPABILITY (?:.* )?SPECIAL-USE(?: |$)/i', $row)) {
+                $list .= ' RETURN (SPECIAL-USE)';
+                break;
+            }
+        }
         $out=[];
-        foreach ($this->command('LIST "" "*"') as $row) {
+        foreach ($this->command($list) as $row) {
             if (!str_starts_with(strtoupper($row),'* LIST ')) continue;
             if (!preg_match('/^\* LIST \(([^()]*)\) (NIL|"[^"]*") ("(?:[^"\\\\]|\\\\.)*"|[^\s{}"]+)$/i',$row,$m)) {
                 throw new RuntimeException('Unsupported IMAP LIST response.');
             }
             $name=$m[3];
             if ($name[0]==='"') $name=preg_replace('/\\\\(["\\\\])/','$1',substr($name,1,-1));
-            $out[]=['name'=>$name,'flags'=>preg_split('/ +/',trim($m[1]),-1,PREG_SPLIT_NO_EMPTY),'delimiter'=>$m[2]==='NIL'?null:trim($m[2],'"')];
+            $flags = preg_split('/ +/', trim($m[1]), -1, PREG_SPLIT_NO_EMPTY);
+            $normalized = array_map('strtolower', $flags);
+            $role = null;
+            $selectable = !in_array('\noselect', $normalized, true) && !in_array('\nonexistent', $normalized, true);
+            if ($selectable) {
+                $role = strcasecmp($name, 'INBOX') === 0 ? 'inbox' : null;
+                foreach (['\sent', '\drafts', '\trash', '\junk', '\archive'] as $attribute) {
+                    if ($role === null && in_array($attribute, $normalized, true)) $role = substr($attribute, 1);
+                }
+            }
+            $out[] = ['name'=>$name, 'flags'=>$flags, 'delimiter'=>strcasecmp($m[2], 'NIL')===0?null:trim($m[2],'"'),
+                'role'=>$role, 'selectable'=>$selectable];
         }
         return $out;
     }
@@ -181,10 +202,9 @@ final class ReadOnlyImapSession implements ImapTransport
     /** Resumable bounded UID scan. Cursor is exclusive and must be paired with UIDVALIDITY.
      * An empty page may have a continuation in a sparse mailbox.
      */
-    public function summaryPage(string $mailbox,?int $beforeUid,?int $uidValidity,int $limit):array
+    public function summaryPage(string $mailbox, ?int $beforeUid, ?int $uidValidity, int $limit): array
     {
-        if ($limit<1 || $limit>100 || ($beforeUid!==null && ($beforeUid<1 || $beforeUid>4294967295))
-            || (($beforeUid===null)!==($uidValidity===null))) throw new RuntimeException('Invalid IMAP page cursor.');
+        self::validatePage($mailbox, $beforeUid, $uidValidity, $limit);
         $state=$this->examineState($mailbox);
         $validity=$state['validity'];
         if ($uidValidity!==null && $uidValidity!==$validity) throw new RuntimeException('Mailbox UIDVALIDITY changed.');
@@ -225,8 +245,106 @@ final class ReadOnlyImapSession implements ImapTransport
             $out[(int)$u[1]]=['uid'=>(int)$u[1],'uid_validity'=>$validity,'size'=>(int)$s[1],
                 'flags'=>preg_split('/ +/',trim($f[1]),-1,PREG_SPLIT_NO_EMPTY)];
         }
+        if ($out !== []) {
+            $headers = $this->summaryHeaders(array_keys($out));
+            // A message can disappear between the metadata and header commands.
+            foreach (array_intersect_key($out, $headers) as $uid => $message) {
+                $message['seen'] = in_array('\\seen', array_map('strtolower', $message['flags']), true);
+                $out[$uid] = $message + $headers[$uid];
+            }
+            $out = array_intersect_key($out, $headers);
+        }
         krsort($out,SORT_NUMERIC);
         return ['uid_validity'=>$validity,'messages'=>array_values($out),'next_before_uid'=>$upper>0?$upper+1:null];
+    }
+
+    /** Fetch only selected headers, with a hard per-message limit and no \Seen side effect. */
+    private function summaryHeaders(array $uids): array
+    {
+        $tag = $this->tag();
+        $deadline = $this->wire->deadline();
+        $out = [];
+        $literalPattern = '/(?<=\s|\()BODY\[HEADER\.FIELDS \(([^()]*)\)\](?:<0>)? \{([0-9]{1,5})\}$/iD';
+        try {
+            $this->wire->write($tag.' UID FETCH '.implode(',', $uids).' (UID BODY.PEEK[HEADER.FIELDS ('
+                .self::SUMMARY_HEADERS.')]<0.'.self::SUMMARY_HEADER_BYTES.">)\r\n", $deadline);
+            for ($i = 0; $i < 2048; $i++) {
+                $row = $this->wire->line($deadline);
+                if (preg_match('/^'.preg_quote($tag, '/').' OK(?: |$)/i', $row)) return $out;
+                if (!str_starts_with($row, '* ') || preg_match('/^\* BYE(?: |$)/i', $row)) {
+                    throw new RuntimeException('IMAP header fetch rejected.');
+                }
+                if (!preg_match('/^\* [0-9]+ FETCH \(/i', $row, $prefix)
+                    || !preg_match($literalPattern, $row, $literal, PREG_OFFSET_CAPTURE)) {
+                    if (preg_match('/\{[0-9]+\+?\}$/', $row)) throw new RuntimeException('Unexpected IMAP header literal.');
+                    continue;
+                }
+                $fields = explode(' ', strtoupper($literal[1][0]));
+                if (count($fields) !== 6 || array_diff($fields, explode(' ', self::SUMMARY_HEADERS))
+                    || count(array_unique($fields)) !== 6 || (int)$literal[2][0] > self::SUMMARY_HEADER_BYTES) {
+                    throw new RuntimeException('Unexpected IMAP header literal.');
+                }
+                $stage = fopen('php://memory', 'w+b');
+                if ($stage === false) throw new RuntimeException('IMAP header buffer unavailable.');
+                try {
+                    $this->wire->literal((int)$literal[2][0], $stage, $deadline);
+                    rewind($stage);
+                    $raw = stream_get_contents($stage);
+                    if ($raw === false) throw new RuntimeException('IMAP header buffer unavailable.');
+                } finally {
+                    fclose($stage);
+                }
+                $suffix = $this->wire->line($deadline);
+                $before = substr($row, strlen($prefix[0]), $literal[0][1] - strlen($prefix[0]));
+                $attributes = trim($before.' '.$suffix);
+                if (!preg_match('/^UID ([1-9][0-9]{0,9})\s*\)$/iD', $attributes, $match)) {
+                    throw new RuntimeException('Unexpected IMAP header identity.');
+                }
+                $uid = (int)$match[1];
+                if (!in_array($uid, $uids, true) || isset($out[$uid])) throw new RuntimeException('Unexpected IMAP header UID.');
+                $out[$uid] = self::parseSummaryHeaders($raw);
+            }
+            throw new RuntimeException('IMAP header response exceeds bounds.');
+        } catch (\Throwable $error) {
+            $this->close();
+            throw $error;
+        }
+    }
+
+    private static function parseSummaryHeaders(string $raw): array
+    {
+        $fields = ['from'=>null, 'to'=>null, 'subject'=>null, 'date'=>null, 'has_attachments'=>null];
+        if ($raw !== "\r\n" && !str_ends_with($raw, "\r\n\r\n")) return $fields;
+        $unfolded = preg_replace('/\r\n[ \t]+/', ' ', $raw);
+        foreach (explode("\r\n", $unfolded) as $line) {
+            if (!str_contains($line, ':')) continue;
+            [$name, $value] = explode(':', $line, 2);
+            $name = strtolower($name);
+            $value = trim($value);
+            if (in_array($name, ['from', 'to', 'subject', 'date'], true) && $fields[$name] === null) {
+                if ($name !== 'date' && function_exists('iconv_mime_decode')) {
+                    $decoded = @iconv_mime_decode($value, ICONV_MIME_DECODE_CONTINUE_ON_ERROR, 'UTF-8');
+                    if (is_string($decoded)) $value = $decoded;
+                }
+                $fields[$name] = preg_replace('/[\x00-\x1f\x7f]/', ' ', $value);
+            }
+            if (($name === 'content-type' && preg_match('/^multipart\/mixed(?:\s*;|$)/i', $value))
+                || ($name === 'content-disposition' && preg_match('/^attachment(?:\s*;|$)/i', $value))) {
+                $fields['has_attachments'] = true;
+            }
+        }
+        return $fields;
+    }
+
+    public static function validatePage(string $mailbox, ?int $beforeUid, ?int $uidValidity, int $limit): void
+    {
+        if ($mailbox === '' || strlen($mailbox) > 512 || preg_match('/[^\x20-\x7e]/', $mailbox)
+            || $limit < 1 || $limit > 100
+            || ($beforeUid === null) !== ($uidValidity === null)
+            || ($beforeUid !== null && ($beforeUid < 1 || $beforeUid > 4294967295))
+            || ($uidValidity !== null && ($uidValidity < 1 || $uidValidity > 4294967295))) {
+            throw new RuntimeException('Invalid IMAP page cursor.');
+        }
     }
 
     public function fetchRaw(string $mailbox,int $uidValidity,int $uid,mixed $destination,int $maxBytes): void

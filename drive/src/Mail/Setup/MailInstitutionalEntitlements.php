@@ -8,7 +8,19 @@ final class MailInstitutionalEntitlements
 {
     public static function forOwner(array $config,int $owner):array
     {
-        if ($owner<1 || ($config['enabled']??false)!==true || ($config['desktop_setup_enabled']??false)!==true || ($config['providers']['institutional']??false)!==true) return [];
+        if (($config['desktop_setup_enabled'] ?? false) !== true) return [];
+        return self::assignedToOwner($config, $owner);
+    }
+
+    public static function forRuntime(array $config, int $owner): array
+    {
+        if (($config['runtime_enabled'] ?? false) !== true) return [];
+        return self::assignedToOwner($config, $owner);
+    }
+
+    private static function assignedToOwner(array $config, int $owner): array
+    {
+        if ($owner<1 || ($config['enabled']??false)!==true || ($config['providers']['institutional']??false)!==true) return [];
         $map=$config['institutional_entitlements']??[];
         if (!is_array($map) || count($map)>1000) throw new RuntimeException('Invalid institutional assignments.');
         $seen=[];$result=[];

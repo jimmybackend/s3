@@ -53,13 +53,50 @@ def run(mode, context, ca):
                         send(b"+ \r\n")
                         expect(base64.b64encode(b"\0ci@example.org\0synthetic-password") + b"\r\n")
                         send(b"* CAPABILITY IMAP4rev1 AUTH=PLAIN\r\n* OK authentication complete\r\n" + tag + b" OK authenticated\r\n")
-                        command(b'LIST "" "*"', b'* LIST (\\HasNoChildren) "/" "INBOX"\r\n')
+                        command(b"CAPABILITY", b"* CAPABILITY IMAP4rev1 SPECIAL-USE\r\n")
+                        command(b'LIST "" "*" RETURN (SPECIAL-USE)', (
+                            b'* LIST (\\HasNoChildren) "/" "INBOX"\r\n'
+                            b'* LIST (\\Sent) "/" "Archivado local"\r\n'
+                            b'* LIST (\\Noselect \\Trash) "/" "Virtual"\r\n'
+                        ))
+
+                        def summary_headers(uid, raw, uid_first=True):
+                            section = b"BODY[HEADER.FIELDS (FROM TO SUBJECT DATE CONTENT-TYPE CONTENT-DISPOSITION)]"
+                            identity = f"UID {uid}".encode()
+                            prefix = b"* 1 FETCH (" + (identity + b" " if uid_first else b"")
+                            suffix = b")\r\n" if uid_first else b" " + identity + b")\r\n"
+                            command(b"UID FETCH " + str(uid).encode()
+                                    + b" (UID BODY.PEEK[HEADER.FIELDS (FROM TO SUBJECT DATE CONTENT-TYPE CONTENT-DISPOSITION)]<0.4096>)",
+                                    prefix + section + b"<0> {" + str(len(raw)).encode() + b"}\r\n" + raw + suffix)
+
                         command(b'EXAMINE "INBOX"', b"* 1 EXISTS\r\n* OK [UIDVALIDITY 77] valid\r\n* OK [UIDNEXT 43] next\r\n")
                         command(b"UID SEARCH UID 1:42", b"* SEARCH 42\r\n")
                         command(b"UID FETCH 42 (UID FLAGS RFC822.SIZE)", b"* 1 FETCH (UID 42 FLAGS () RFC822.SIZE 50)\r\n")
                         command(b'EXAMINE "INBOX"', b"* 100000 EXISTS\r\n* OK [UIDVALIDITY 77] valid\r\n* OK [UIDNEXT 100001] next\r\n")
                         command(b"UID SEARCH UID 99501:100000", b"* SEARCH 99999 100000\r\n")
                         command(b"UID FETCH 100000,99999 (UID FLAGS RFC822.SIZE)", b"* 1 FETCH (UID 99999 FLAGS () RFC822.SIZE 51)\r\n* 2 FETCH (UID 100000 FLAGS () RFC822.SIZE 52)\r\n")
+                        def sparse_mailbox(validity=77):
+                            command(b'EXAMINE "INBOX"', f"* 3 EXISTS\r\n* OK [UIDVALIDITY {validity}] valid\r\n* OK [UIDNEXT 10001] next\r\n".encode())
+
+                        sparse_mailbox()
+                        command(b"UID SEARCH UID 9501:10000", b"* SEARCH 9999 10000\r\n")
+                        command(b"UID FETCH 10000 (UID FLAGS RFC822.SIZE)", b"* 3 FETCH (UID 10000 FLAGS () RFC822.SIZE 50)\r\n")
+                        summary_headers(10000, b"From: ci@example.org\r\nTo: receiver@example.org\r\nSubject: test\r\n folded\r\nContent-Type: multipart/mixed; boundary=a\r\n\r\n")
+                        sparse_mailbox()
+                        command(b"UID SEARCH UID 9500:9999", b"* SEARCH 9999\r\n")
+                        for lower in [9000, 8500, 8000]:
+                            command(f"UID SEARCH UID {lower}:{lower + 499}".encode(), b"* SEARCH\r\n")
+                        command(b"UID FETCH 9999 (UID FLAGS RFC822.SIZE)", b"* 2 FETCH (UID 9999 FLAGS (\\Seen) RFC822.SIZE 51)\r\n")
+                        summary_headers(9999, b"Subject: read\r\n\r\n", uid_first=False)
+                        sparse_mailbox()
+                        for lower in [7500, 7000, 6500, 6000]:
+                            command(f"UID SEARCH UID {lower}:{lower + 499}".encode(), b"* SEARCH\r\n")
+                        sparse_mailbox()
+                        for lower in [5500, 5000, 4500, 4000]:
+                            command(f"UID SEARCH UID {lower}:{lower + 499}".encode(), b"* SEARCH 4200\r\n" if lower == 4000 else b"* SEARCH\r\n")
+                        command(b"UID FETCH 4200 (UID FLAGS RFC822.SIZE)", b"* 1 FETCH (UID 4200 FLAGS () RFC822.SIZE 52)\r\n")
+                        summary_headers(4200, b"Subject: " + b"x" * (4096 - len(b"Subject: ")))
+                        sparse_mailbox(validity=78)
                         command(b'EXAMINE "INBOX"', b"* OK [UIDVALIDITY 77] valid\r\n")
                         command(b"UID FETCH 42 (UID BODY.PEEK[])", b"* 1 FETCH (UID 42 BODY[] {" + str(len(EML)).encode() + b"}\r\n" + EML + b")\r\n")
                     else:

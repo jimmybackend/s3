@@ -19,8 +19,8 @@ try {
     $session->authenticate('password','ci@example.org',$secret);
     unset($secret);
     check(in_array('INBOX',array_column($session->folders(),'name'),true));
-    $rows=$session->summaries('INBOX',null,10);
-    check(count($rows)>0);
+    $rows=$session->summaryPage('INBOX',null,null,10)['messages'];
+    check(count($rows)>0 && is_string($rows[0]['subject']) && $rows[0]['subject']!=='');
     $out=tmpfile();
     try {
         $session->fetchRaw('INBOX',$rows[0]['uid_validity'],$rows[0]['uid'],$out,1048576);

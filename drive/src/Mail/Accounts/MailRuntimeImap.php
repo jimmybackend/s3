@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace ArcadeCloud\Drive\Mail\Accounts;
 
-use ArcadeCloud\Drive\Mail\Setup\{MailDesktopConfig,MailProviderCatalog};
+use ArcadeCloud\Drive\Mail\Setup\{MailDesktopConfig,MailOAuthRefreshCoordinator,MailProviderCatalog};
 use ArcadeCloud\Drive\Mail\Transport\{MailEndpoint,ExternalMailConnector,ExternalMailAddressPolicy,InstitutionalImapConnector,ReadOnlyImapSession,ImapTransport};
 use mysqli;
 use RuntimeException;
@@ -14,7 +14,7 @@ use RuntimeException;
 final class MailRuntimeImap
 {
     private MailRuntimeSnapshotRepository $snapshots;
-    public function __construct(mysqli $db,private readonly int $ownerId,private MailCredentialCipher|MailCredentialKeyring $cipher)
+    public function __construct(private mysqli $db,private readonly int $ownerId,private MailCredentialCipher|MailCredentialKeyring $cipher)
     {
         $this->snapshots=new MailRuntimeSnapshotRepository($db,$ownerId);
     }
@@ -30,6 +30,13 @@ final class MailRuntimeImap
             || preg_match('/[^\x20-\x7e]/',$mailbox)
             || ($beforeUid!==null && ($beforeUid<1 || $beforeUid>4294967295))) throw new RuntimeException('Invalid mailbox page.');
         return $this->run($id,$revision,static fn(ImapTransport $session):array=>$session->summaries($mailbox,$beforeUid,$limit));
+    }
+
+    public function summaryPage(int $id, int $revision, string $mailbox, ?int $beforeUid, ?int $uidValidity, int $limit): array
+    {
+        ReadOnlyImapSession::validatePage($mailbox, $beforeUid, $uidValidity, $limit);
+        return $this->run($id, $revision, static fn(ImapTransport $session): array =>
+            $session->summaryPage($mailbox, $beforeUid, $uidValidity, $limit));
     }
 
     private function run(int $id,int $revision,callable $operation):array
@@ -51,16 +58,23 @@ final class MailRuntimeImap
                     elseif (is_resource($socket)) fclose($socket);
                     throw $e;
                 }
-            },$operation);
+            }, $operation,
+            fn(int $accountId, int $accountRevision, callable $loadConfig): array =>
+                (new MailOAuthRefreshCoordinator($this->db, $this->ownerId, $this->cipher))
+                    ->refreshRuntimeIfDue($accountId, $accountRevision, time(), $loadConfig));
     }
 
     /** Internal test seam. Callbacks are trusted code, never HTTP input. */
-    public function coordinate(int $id,int $revision,callable $loadConfig,callable $connect,callable $operation):array
+    public function coordinate(int $id,int $revision,callable $loadConfig,callable $connect,callable $operation,?callable $refresh=null):array
     {
         $row=$this->snapshots->imap($id,$revision);
-        $this->requireAllowed($row,$loadConfig());
         $provider=$row['provider'];
         $oauth=in_array($provider,['gmail','microsoft'],true);
+        if ($oauth && $refresh !== null && is_int($row['expires_at']) && $row['expires_at'] <= time() + 120) {
+            $refresh($id, $revision, $loadConfig);
+            $row = $this->snapshots->imap($id, $revision);
+        }
+        $this->requireAllowed($row,$loadConfig());
         $identity=$row['email'];
         if ($provider==='custom') {
             if (!is_string($row['host']) || !is_int($row['port']) || !is_string($row['security'])

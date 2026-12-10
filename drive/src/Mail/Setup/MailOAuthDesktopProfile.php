@@ -11,6 +11,25 @@ final class MailOAuthDesktopProfile
         if (($config['desktop_setup_enabled']??false)!==true || ($config['desktop_oauth_enabled']??false)!==true) throw new RuntimeException('Desktop OAuth disabled.');
         if (!in_array($provider,['gmail','microsoft'],true)) throw new RuntimeException('Invalid provider.');
         (new MailSetupAvailability($config))->requireAvailable($provider);
+        return self::configuredRequest($config, $provider);
+    }
+
+    public static function runtimeRequest(array $config, string $provider): MailOAuthRequest
+    {
+        $flag = match ($provider) {
+            'gmail'=>'google_oauth',
+            'microsoft'=>'microsoft_oauth',
+            default=>throw new RuntimeException('Invalid provider.'),
+        };
+        if (($config['enabled'] ?? false) !== true || ($config['runtime_enabled'] ?? false) !== true
+            || ($config['providers'][$flag] ?? false) !== true) {
+            throw new RuntimeException('OAuth runtime disabled.');
+        }
+        return self::configuredRequest($config, $provider);
+    }
+
+    private static function configuredRequest(array $config, string $provider): MailOAuthRequest
+    {
         $profile=$config['oauth_clients'][$provider]??null;
         if (!is_array($profile) || !is_string($profile['client_id']??null) || !is_string($profile['redirect_uri']??null)) throw new RuntimeException('OAuth client unavailable.');
         $request=new MailOAuthRequest($provider,$profile['client_id'],$profile['redirect_uri']);

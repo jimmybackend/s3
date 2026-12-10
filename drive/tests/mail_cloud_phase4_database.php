@@ -225,6 +225,9 @@ $offRuntime=new \ArcadeCloud\Drive\Mail\Accounts\MailRuntimeAdmission(array_repl
 denied(fn()=>$offRuntime->requireImap($runtimeAccount,null,1000));
 $institutionalRuntime=array_replace($runtimeAccount,['provider'=>'institutional','email'=>'existing@example.org']);
 $admission->requireImap($institutionalRuntime,null,1000);
+(new \ArcadeCloud\Drive\Mail\Accounts\MailRuntimeAdmission(
+    array_replace($runtimeConfig, ['desktop_setup_enabled'=>false]), 1
+))->requireImap($institutionalRuntime, null, 1000);
 denied(fn()=>$admission->requireImap(array_replace($institutionalRuntime,['email'=>'unassigned@example.org']),null,1000));
 $revoked=new \ArcadeCloud\Drive\Mail\Accounts\MailRuntimeAdmission(array_replace($runtimeConfig,['institutional_entitlements'=>[]]),1);
 denied(fn()=>$revoked->requireImap($institutionalRuntime,null,1000));
@@ -331,6 +334,41 @@ foreach (['gmail','microsoft'] as $provider) {
     });
     check($snapshot->imap($id,1)['status']==='ready');
     denied(fn()=>$activation->coordinate($id,1,$load,$neverActivate));
+
+    require_once __DIR__.'/../src/Mail/Setup/MailOAuthDesktopProfile.php';
+    $runtimeOAuthConfig = array_replace($runtimeConfig, [
+        'desktop_setup_enabled'=>false,
+        'oauth_clients'=>[$provider=>['client_id'=>'synthetic','redirect_uri'=>'https://example.org/mail/oauth-callback.php']],
+    ]);
+    $loadOAuth = static fn(): array => $runtimeOAuthConfig;
+    $future = $now + 3500;
+    $neverRefresh = static function (): never { throw new LogicException('Unexpected provider call'); };
+    check($refresh->coordinateRuntime($id, 1, $now, $loadOAuth, $neverRefresh) === ['status'=>'not_due']);
+    denied(fn()=>$refresh->coordinateRuntime($id, 2, $future, $loadOAuth, $neverRefresh));
+    denied(fn()=>(new MailOAuthRefreshCoordinator($db,2,$cipher))->coordinateRuntime($id,1,$future,$loadOAuth,$neverRefresh));
+    denied(fn()=>$refresh->coordinateRuntime($id, 1, $future,
+        static fn()=>array_replace($runtimeOAuthConfig,['runtime_enabled'=>false]), $neverRefresh));
+    denied(fn()=>$refresh->coordinateRuntime($id, 1, $future, $loadOAuth, static fn()=>[
+        'access_token'=>'bad-scope-access','refresh_token'=>'bad-scope-refresh','expires_at'=>$future+3600,'scope'=>'openid'
+    ]));
+    check($snapshot->imap($id,1)['generation']===1);
+
+    $result = $refresh->coordinateRuntime($id, 1, $future, $loadOAuth,
+        static function (MailOAuthRequest $profile, string $secret, int $clock) use ($provider): array {
+            check($profile->provider()===$provider && $secret==='activation-refresh');
+            return ['access_token'=>'renewed-access','refresh_token'=>'rotated-refresh','expires_at'=>$clock+3600,'scope'=>null];
+        });
+    check($result===['status'=>'refreshed','generation'=>2]);
+    $renewed = $snapshot->imap($id,1);
+    check($renewed['status']==='ready' && $renewed['granted_scope']===$scope);
+    check($cipher->decrypt(1,$id,'oauth_access',$renewed['envelope'])==='renewed-access');
+    check($refresh->coordinateRuntime($id,1,$future,$loadOAuth,$neverRefresh)===['status'=>'not_due']);
+
+    denied(fn()=>$refresh->coordinateRuntime($id, 1, $future+3500, $loadOAuth, static function () use ($a, $id, $future, $scope): array {
+        check($a->disable($id));
+        return ['access_token'=>'revoked-access','refresh_token'=>'revoked-refresh','expires_at'=>$future+7200,'scope'=>$scope];
+    }));
+    denied(fn()=>$snapshot->imap($id,1));
 }
 $id=$a->createPending('activation-expired@example.org','gmail');
 $now=time();
@@ -355,6 +393,10 @@ $transport=new class implements \ArcadeCloud\Drive\Mail\Transport\ImapTransport 
     public int $reads=0;
     public function folders():array {$this->reads++;return [['name'=>'INBOX','flags'=>[],'delimiter'=>'/']];}
     public function summaries(string $mailbox,?int $beforeUid,int $limit):array {$this->reads++;return [['uid'=>12,'uid_validity'=>1,'flags'=>[],'size'=>100]];}
+    public function summaryPage(string $mailbox, ?int $beforeUid, ?int $uidValidity, int $limit): array
+    {
+        return ['uid_validity'=>1,'messages'=>$this->summaries($mailbox,$beforeUid,$limit),'next_before_uid'=>null];
+    }
     public function fetchRaw(string $mailbox,int $uidValidity,int $uid,mixed $destination,int $maxBytes):void {throw new LogicException('Unexpected body fetch');}
     public function close():void {$this->closed++;}
 };

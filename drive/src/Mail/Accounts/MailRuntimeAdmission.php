@@ -18,6 +18,26 @@ final class MailRuntimeAdmission
 
     public function requireImap(array $account, ?array $oauth, int $now): void
     {
+        $this->requireAccount($account, $now);
+        $provider = $account['provider'];
+        if (in_array($provider, ['gmail', 'microsoft'], true)) {
+            $this->requireOAuthScope($oauth, $provider);
+            if ($oauth['expires_at'] <= $now + 120) throw new RuntimeException('OAuth reauthorization or refresh required.');
+        } elseif ($oauth !== null) {
+            throw new RuntimeException('Unexpected OAuth metadata.');
+        }
+    }
+
+    public function requireOAuthRefresh(array $account, int $now): void
+    {
+        $this->requireAccount($account, $now);
+        $provider = $account['provider'];
+        if (!in_array($provider, ['gmail', 'microsoft'], true)) throw new RuntimeException('OAuth provider unavailable.');
+        $this->requireOAuthScope($account, $provider);
+    }
+
+    private function requireAccount(array $account, int $now): void
+    {
         if (($this->config['schema_version']??null)!==1
             || ($this->config['enabled']??null)!==true
             || ($this->config['runtime_enabled']??null)!==true
@@ -37,21 +57,21 @@ final class MailRuntimeAdmission
         };
         if (($this->config['providers'][$flag]??null)!==true) throw new RuntimeException('Mail provider unavailable.');
         if ($provider==='institutional') {
-            // Until runtime assignment projection is separated from setup,
-            // reuse its conservative policy (including the setup switch).
-            if (!in_array($account['email'],MailInstitutionalEntitlements::forOwner($this->config,$this->ownerId),true))
+            if (!in_array($account['email'],MailInstitutionalEntitlements::forRuntime($this->config,$this->ownerId),true))
                 throw new RuntimeException('Institutional entitlement unavailable.');
         }
-        if ($provider==='gmail' || $provider==='microsoft') {
-            if (!is_int($oauth['generation']??null) || $oauth['generation']<1
-                || !is_int($oauth['expires_at']??null) || $oauth['expires_at']<=$now+120
-                || !is_string($oauth['granted_scope']??null) || strlen($oauth['granted_scope'])>4096)
-                throw new RuntimeException('OAuth reauthorization or refresh required.');
-            $required=$provider==='gmail'?'https://mail.google.com/':'https://outlook.office.com/IMAP.AccessAsUser.All';
-            if (!in_array($required,explode(' ',$oauth['granted_scope']),true))
-                throw new RuntimeException('OAuth IMAP scope unavailable.');
-        } elseif ($oauth!==null) {
-            throw new RuntimeException('Unexpected OAuth metadata.');
+    }
+
+    private function requireOAuthScope(?array $oauth, string $provider): void
+    {
+        if (!is_int($oauth['generation'] ?? null) || $oauth['generation'] < 1
+            || !is_int($oauth['expires_at'] ?? null) || $oauth['expires_at'] < 1
+            || !is_string($oauth['granted_scope'] ?? null) || strlen($oauth['granted_scope']) > 4096) {
+            throw new RuntimeException('OAuth metadata unavailable.');
+        }
+        $required = $provider === 'gmail' ? 'https://mail.google.com/' : 'https://outlook.office.com/IMAP.AccessAsUser.All';
+        if (!in_array($required, explode(' ', $oauth['granted_scope']), true)) {
+            throw new RuntimeException('OAuth IMAP scope unavailable.');
         }
     }
 }

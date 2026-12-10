@@ -27,8 +27,7 @@ try {
     $access = $db->prepare("SELECT 1 FROM Users WHERE id=? AND userstatus='Activo' AND system_role='superadmin'");
     $actor = $session->userId();
     $access->bind_param('i', $actor);
-    $access->execute();
-    $authorized = $access->get_result()->fetch_row() !== null;
+    $authorized = $access->execute() && is_array($access->get_result()->fetch_row());
     $access->close();
     if (!$authorized) throw new RuntimeException('Se requiere un superusuario activo.', 403);
 
@@ -56,8 +55,7 @@ try {
         if (!empty($changes['mailboxes'])) {
             $target = $db->prepare("SELECT 1 FROM Users WHERE id=? AND userstatus='Activo'");
             $target->bind_param('i', $owner);
-            $target->execute();
-            $active = $target->get_result()->fetch_row() !== null;
+            $active = $target->execute() && is_array($target->get_result()->fetch_row());
             $target->close();
             if (!$active) throw new RuntimeException('El usuario asignado debe estar activo.', 400);
         }

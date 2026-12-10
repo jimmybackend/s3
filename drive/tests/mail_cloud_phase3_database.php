@@ -2,9 +2,9 @@
 declare(strict_types=1);
 if (getenv('MAIL_CLOUD_DB_CI')!=='YES') exit(2);
 mysqli_report(MYSQLI_REPORT_ERROR|MYSQLI_REPORT_STRICT);
-foreach (['MailCredentialCipher','MailCredentialRepository','MailAccountRepository','MailArchivePreferencesRepository'] as $name) require_once __DIR__.'/../src/Mail/Accounts/'.$name.'.php';
+foreach (['MailCredentialCipher','MailCredentialKeyring','MailCredentialRotationRepository','MailCredentialRepository','MailAccountRepository','MailArchivePreferencesRepository'] as $name) require_once __DIR__.'/../src/Mail/Accounts/'.$name.'.php';
 require_once __DIR__.'/../src/Mail/MailArchivePreferences.php';
-use ArcadeCloud\Drive\Mail\Accounts\{MailCredentialCipher,MailCredentialRepository,MailAccountRepository,MailArchivePreferencesRepository};
+use ArcadeCloud\Drive\Mail\Accounts\{MailCredentialCipher,MailCredentialKeyring,MailCredentialRotationRepository,MailCredentialRepository,MailAccountRepository,MailArchivePreferencesRepository};
 use ArcadeCloud\Drive\Mail\MailArchivePreferences;
 function check(bool $ok):void {if (!$ok) throw new RuntimeException('Database contract failed');}
 function denied(callable $fn):void {$rejected=false;try{$fn();}catch(RuntimeException $e){$rejected=true;}check($rejected);}
@@ -18,7 +18,8 @@ $id=$a->createPending('ci@EXAMPLE.ORG','custom');$other=$b->createPending('ci@ex
 check($id!==$other && count($a->listAccounts())===1 && $a->listAccounts()[0]['email']==='ci@example.org');
 check($b->listAccounts()[0]['id']===$other && !$b->disable($id));
 denied(fn()=>(new MailAccountRepository($db,3))->createPending('inactive@example.org','custom'));
-$cipher=new MailCredentialCipher('ci',random_bytes(32));
+$oldKey=random_bytes(32);$newKey=random_bytes(32);
+$cipher=new MailCredentialCipher('ci',$oldKey);
 $c=new MailCredentialRepository($db,1,$cipher);$d=new MailCredentialRepository($db,2,$cipher);
 $c->store($id,'imap_password','synthetic-secret');
 check($c->readForSetup($id,'imap_password')==='synthetic-secret');
@@ -29,6 +30,14 @@ $d->store($other,'oauth_refresh','synthetic-token');
 check($d->readForSetup($other,'oauth_refresh')==='synthetic-token');
 $raw=$db->query("SELECT envelope FROM MailCloudCredentials WHERE owner_id=1")->fetch_assoc()['envelope'];
 check(!str_contains($raw,'synthetic-secret'));
+$ring=new MailCredentialKeyring('next',['ci'=>$oldKey,'next'=>$newKey]);
+$rotation=new MailCredentialRotationRepository($db,$ring);
+check(!$rotation->rotate(2,$id,'imap_password'));
+check($rotation->rotate(1,$id,'imap_password'));
+$rotated=new MailCredentialRepository($db,1,new MailCredentialKeyring('next',['next'=>$newKey]));
+check($rotated->readForSetup($id,'imap_password')==='synthetic-secret');
+denied(fn()=>$c->readForSetup($id,'imap_password'));
+
 denied(fn()=>$db->query("INSERT INTO MailCloudCredentials(owner_id,account_id,purpose,envelope) VALUES (2,$id,'imap_password','invalid')"));
 $p=new MailArchivePreferencesRepository($db,1);$q=new MailArchivePreferencesRepository($db,2);
 check($p->read($id)===MailArchivePreferences::DEFAULTS);

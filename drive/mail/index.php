@@ -24,10 +24,33 @@ $session->closeWrite();
 <title>Esforzados Mail Cloud</title><link rel="stylesheet" href="css/mail.css"></head>
 <body>
 <header class="mail-header"><strong>Esforzados Mail Cloud</strong><span>Vista preliminar</span></header>
-<main class="mail-layout">
+<nav class="mail-toolbar" aria-label="Herramientas de correo"><button type="button" data-mail-view="inbox" aria-pressed="true">Bandeja de entrada</button><button type="button" data-mail-view="setup" aria-pressed="false">Agregar cuenta</button><button type="button" data-mail-view="tools" aria-pressed="false">Herramientas</button></nav>
+<main class="mail-layout" data-mail-panel="inbox">
 <nav class="mail-folders" aria-label="Carpetas previstas">
 <h2>Correo</h2><span>Mis cuentas</span><span>Recibidos</span><span>Enviados</span><span>Borradores</span><span>Archivados</span><span>Papelera</span>
 </nav>
 <section class="mail-list"><h2>Bandeja de entrada</h2><p>El módulo todavía no está habilitado.</p></section>
 <section class="mail-reader"><h2>Bienvenido a Correo</h2><p>La aplicación se carga de forma independiente del escritorio. La configuración de cuentas estará disponible después de integrar y validar los controles de acceso.</p><p>No se han consultado buzones ni enviado mensajes.</p></section>
-</main></body></html>
+</main>
+<section class="mail-panel" data-mail-panel="setup" hidden>
+  <h2>Agregar una cuenta de correo</h2>
+  <p>Selecciona el proveedor que deseas configurar. Esta vista preliminar no solicita ni almacena contraseñas.</p>
+  <div class="mail-provider-grid" aria-label="Proveedores de correo">
+    <button type="button" data-mail-provider="institutional" aria-pressed="false"><strong>Esforzados Mail Cloud</strong><span>Buzón institucional autorizado</span></button>
+    <button type="button" data-mail-provider="gmail" aria-pressed="false"><strong>Gmail</strong><span>Autorización Google OAuth 2.0</span></button>
+    <button type="button" data-mail-provider="microsoft" aria-pressed="false"><strong>Microsoft</strong><span>Outlook / Hotmail / Microsoft 365</span></button>
+    <button type="button" data-mail-provider="custom" aria-pressed="false"><strong>Otro proveedor</strong><span>HostGator u otro servidor IMAP / SMTP</span></button>
+  </div>
+  <section class="mail-provider-details" data-mail-provider-panel="institutional" hidden><h3>Cuenta institucional</h3><p>Se requiere autorización administrativa y verificación del buzón existente. El envío por SES sigue deshabilitado.</p></section>
+  <section class="mail-provider-details" data-mail-provider-panel="gmail" hidden><h3>Gmail</h3><p>El acceso se realizará con autorización de Google, sin guardar la contraseña de Gmail. La conexión aún no está habilitada.</p></section>
+  <section class="mail-provider-details" data-mail-provider-panel="microsoft" hidden><h3>Microsoft</h3><p>El acceso utilizará OAuth. La compatibilidad con cuentas personales Outlook y Hotmail todavía requiere validación.</p></section>
+  <section class="mail-provider-details" data-mail-provider-panel="custom" hidden><h3>IMAP y SMTP personalizado</h3><p>Se configurarán servidores entrante y saliente, puertos TLS, identidades de acceso y credenciales independientes.</p><dl><dt>IMAP</dt><dd>993 TLS / 143 STARTTLS</dd><dt>SMTP</dt><dd>465 TLS / 587 STARTTLS</dd></dl></section>
+  <p role="status">Configuración todavía deshabilitada. No se realizan conexiones externas.</p>
+</section>
+<section class="mail-panel" data-mail-panel="tools" hidden>
+  <h2>Herramientas</h2>
+  <button type="button" data-mail-view="setup">Agregar cuenta</button>
+  <p>Administración de cuentas, actualización, firmas, contactos, notificaciones, archivado y diagnóstico estarán disponibles conforme se integren sus servicios.</p>
+</section>
+<script src="js/mail.js"></script>
+</body></html>

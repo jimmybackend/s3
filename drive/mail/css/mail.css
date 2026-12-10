@@ -1,1 +1,15 @@
 *{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif;color:#183047;background:#f4f7fb}h2{font-size:16px;margin:0 0 16px}p{line-height:1.6}.mail-header{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#0866ad;color:white;padding:14px 16px}.mail-header span{font-size:12px}.mail-layout{display:grid;grid-template-columns:minmax(135px,1fr) minmax(180px,1.4fr) minmax(240px,2fr);min-height:calc(100dvh - 48px)}.mail-layout>*{padding:18px;border-right:1px solid #dbe3ec}.mail-folders{display:flex;flex-direction:column;gap:12px;background:#e9f0f7}.mail-list,.mail-reader{background:white}.mail-reader{border:0}@media(max-width:700px){.mail-layout{grid-template-columns:1fr}.mail-layout>*{border-right:0;border-bottom:1px solid #dbe3ec}.mail-folders{flex-direction:row;flex-wrap:wrap;gap:12px}.mail-folders h2{width:100%;margin:0}.mail-header{flex-wrap:wrap}}
+
+[hidden]{display:none!important}
+.mail-toolbar{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px;background:#e9f0f7;border-bottom:1px solid #cbd9e7}
+.mail-toolbar button,.mail-panel button{font:inherit;color:#183047;background:white;border:1px solid #b8c9db;border-radius:6px;padding:10px 14px;cursor:pointer}
+.mail-toolbar button[aria-pressed=true],.mail-provider-grid button[aria-pressed=true]{border-color:#0866ad;background:#d9ebfa;color:#07558f}
+button:focus-visible{outline:3px solid #0866ad;outline-offset:2px}
+.mail-panel{padding:20px;max-width:920px;margin:auto}
+.mail-provider-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.mail-provider-grid button{text-align:left;display:flex;flex-direction:column;gap:6px;min-height:85px}
+.mail-provider-grid span{font-size:12px;color:#40576c}
+.mail-provider-details{margin:16px 0;padding:16px;border:1px solid #b8c9db;background:white;border-radius:8px}
+.mail-provider-details h3{margin-top:0}
+.mail-provider-details dd{margin:4px 0 12px}
+@media(max-width:480px){.mail-panel{padding:12px}.mail-provider-grid{grid-template-columns:1fr}}

@@ -29,7 +29,7 @@ function denied(callable $fn):void {$ok=false;try{$fn();}catch(RuntimeException 
 $db=new mysqli('127.0.0.1','mailci',getenv('MAIL_CLOUD_DB_PASSWORD'),'mailci',3306);
 $db->query("CREATE TABLE Users(id INT NOT NULL PRIMARY KEY,userstatus ENUM('Activo','Inactivo') NOT NULL) ENGINE=InnoDB");
 $db->query("INSERT INTO Users VALUES (1,'Activo'),(2,'Activo')");
-foreach (['20261209_mail_cloud_accounts.sql','20261210_mail_cloud_oauth.sql'] as $file) {
+foreach (['20261209_mail_cloud_accounts.sql','20261210_mail_cloud_oauth.sql','20261210_mail_cloud_submission.sql'] as $file) {
  $db->multi_query(file_get_contents(__DIR__.'/../migrations/'.$file));
  do {if ($res=$db->store_result()) $res->free();} while ($db->more_results() && $db->next_result());
 }
@@ -447,3 +447,45 @@ check($thirdCapacity->run(1,static fn():array=>['available'=>true]) === ['availa
 $db2->close();
 $db3->close();
 echo "Mail runtime capacity contracts passed\n";
+
+// SMTP authorization and exactly one durable submission claim across DB connections.
+foreach (['MailMimeComposer','MailSmtpAdmission','MailSubmissionRepository','MailSendCoordinator'] as $class) {
+    require_once __DIR__.'/../src/Mail/Submission/'.$class.'.php';
+}
+$db->query("INSERT INTO Users VALUES (1,'Activo'),(2,'Activo')");
+$outboundId = $setup->create('sender@example.org',$imap,'incoming','imap-password',$smtp,'sender@example.org','smtp-password');
+$activation->coordinate($outboundId,1,$load,static function (): void {});
+$outbound = $snapshot->smtp($outboundId,1);
+check($outbound['purpose']==='smtp_password' && $outbound['host']===$smtp->host);
+$submitConfig = ['schema_version'=>1,'enabled'=>true,'submission_enabled'=>true,'providers'=>['custom'=>true]];
+$admit = new \ArcadeCloud\Drive\Mail\Submission\MailSmtpAdmission($submitConfig,1);
+check($admit->authorize($outbound,time())->host===$smtp->host);
+denied(fn()=>$admit->authorize(array_replace($outbound,['email'=>'other@example.org']),time()));
+denied(fn()=>(new \ArcadeCloud\Drive\Mail\Submission\MailSmtpAdmission($runtimeConfig,1))->authorize($outbound,time()));
+$db2 = new mysqli('127.0.0.1','mailci',getenv('MAIL_CLOUD_DB_PASSWORD'),'mailci',3306);
+$journal = new \ArcadeCloud\Drive\Mail\Submission\MailSubmissionRepository($db,1);
+$secondJournal = new \ArcadeCloud\Drive\Mail\Submission\MailSubmissionRepository($db2,1);
+$foreignJournal = new \ArcadeCloud\Drive\Mail\Submission\MailSubmissionRepository($db2,2);
+$sender = new \ArcadeCloud\Drive\Mail\Submission\MailSendCoordinator($journal);
+$secondSender = new \ArcadeCloud\Drive\Mail\Submission\MailSendCoordinator($secondJournal);
+$id = str_repeat('a',32);
+$hash = hash('sha256','synthetic message');
+$neverSubmit = static function (): never { throw new LogicException('Duplicate SMTP submission'); };
+$receipt = $sender->send($id,$outboundId,1,$hash,static function () use ($secondSender,$id,$outboundId,$hash,$neverSubmit): array {
+    check($secondSender->send($id,$outboundId,1,$hash,$neverSubmit)===['outcome'=>'submitting']);
+    return ['outcome'=>'accepted','accepted_recipients'=>['one@example.org'],
+        'rejected_recipients'=>[['recipient'=>'two@example.org','code'=>550]]];
+});
+check($receipt['outcome']==='accepted' && count($receipt['rejected_recipients'])===1);
+check($secondSender->send($id,$outboundId,1,$hash,$neverSubmit)===$receipt);
+check($foreignJournal->status($id)===null);
+denied(fn()=>$foreignJournal->claim($id,$outboundId,1,$hash));
+denied(fn()=>$sender->send($id,$outboundId,1,hash('sha256','changed message'),$neverSubmit));
+$ambiguous = str_repeat('b',32);
+check($sender->send($ambiguous,$outboundId,1,$hash,static function (): never { throw new RuntimeException('No SMTP completion'); })['outcome']==='unknown');
+check($secondSender->send($ambiguous,$outboundId,1,$hash,$neverSubmit)['outcome']==='unknown');
+check($a->disable($outboundId));
+denied(fn()=>$sender->send(str_repeat('c',32),$outboundId,1,$hash,$neverSubmit));
+$db->query('DELETE FROM Users WHERE id IN (1,2)');
+$db2->close();
+echo "Mail SMTP admission and durable deduplication contracts passed\n";

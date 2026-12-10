@@ -2,10 +2,6 @@
 declare(strict_types=1);
 namespace ArcadeCloud\Drive\Mail\Transport;
 
-use Dom\Element;
-use Dom\HTMLDocument;
-use Dom\Node;
-use Dom\Text;
 use RuntimeException;
 
 /** Builds an inert preview from a bounded, spooled message. */
@@ -13,16 +9,6 @@ final class MailMessageReader
 {
     public const RAW_LIMIT = 26214400;
     private const BODY_LIMIT = 524288;
-    private const VISIBLE_TAGS = [
-        'p','br','div','span','strong','b','em','i','u','s','blockquote','pre','code',
-        'ul','ol','li','dl','dt','dd','hr','h1','h2','h3','h4','h5','h6',
-        'table','thead','tbody','tfoot','tr','th','td',
-    ];
-    private const OMIT_SUBTREE = [
-        'script','style','template','noscript','form','input','button','select','textarea',
-        'iframe','object','embed','audio','video','picture','img','canvas',
-    ];
-
     public function __construct(private readonly MimeDecoder $decoder)
     {
     }
@@ -45,7 +31,7 @@ final class MailMessageReader
             };
             if ($format === null || $result[$format] !== null || $part['encoded_bytes'] > self::BODY_LIMIT * 2) continue;
             $body = $this->readPart($source, $id, $part['charset']);
-            $result[$format] = $format === 'html' ? $this->sanitizeHtml($body) : $body;
+            $result[$format] = $format === 'html' ? MailHtmlSanitizer::sanitize($body) : $body;
         }
 
         $result['headers'] = [];
@@ -129,38 +115,5 @@ final class MailMessageReader
         $value = substr($value, 0, 4096);
         $decoded = function_exists('iconv_mime_decode') ? @iconv_mime_decode($value, ICONV_MIME_DECODE_CONTINUE_ON_ERROR, 'UTF-8') : false;
         return trim(preg_replace('/[\x00-\x1f\x7f]/', ' ', mb_scrub($decoded === false ? $value : $decoded, 'UTF-8')));
-    }
-
-    private function sanitizeHtml(string $html): string
-    {
-        $document = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
-        $body = $document->getElementsByTagName('body')->item(0);
-        $remaining = 12000;
-        $markup = $body === null ? '' : $this->childrenMarkup($body, 0, $remaining);
-        if (strlen($markup) > self::BODY_LIMIT * 3) throw new RuntimeException('HTML preview exceeds bounds.');
-        return $markup;
-    }
-
-    private function childrenMarkup(Node $parent, int $depth, int &$remaining): string
-    {
-        if ($depth > 48) return '';
-        $markup = '';
-        foreach ($parent->childNodes as $child) {
-            if (--$remaining < 0) throw new RuntimeException('HTML preview exceeds node limit.');
-            if ($child instanceof Text) {
-                $markup .= htmlspecialchars($child->data, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
-                continue;
-            }
-            if (!$child instanceof Element || $child->namespaceURI !== 'http://www.w3.org/1999/xhtml') continue;
-            $tag = $child->localName;
-            if (in_array($tag, self::OMIT_SUBTREE, true)) continue;
-            if ($tag === 'br' || $tag === 'hr') {
-                $markup .= '<'.$tag.'>';
-                continue;
-            }
-            $children = $this->childrenMarkup($child, $depth + 1, $remaining);
-            $markup .= in_array($tag, self::VISIBLE_TAGS, true) ? '<'.$tag.'>'.$children.'</'.$tag.'>' : $children;
-        }
-        return $markup;
     }
 }

@@ -38,9 +38,9 @@ final class SmtpSubmissionSession implements SmtpTransport
         throw new RuntimeException('SMTP response too long.');
     }
 
-    private function command(#[\SensitiveParameter] string $command): array
+    private function command(#[\SensitiveParameter] string $command, ?int $totalDeadline = null): array
     {
-        $deadline=$this->wire->deadline();
+        $deadline=min($this->wire->deadline(), $totalDeadline ?? PHP_INT_MAX);
         $this->wire->write($command."\r\n",$deadline);
         return $this->reply($deadline);
     }
@@ -117,16 +117,17 @@ final class SmtpSubmissionSession implements SmtpTransport
         $spool=$this->prepare($messageStream,$maxBytes);
         $this->used=true;
         $accepted=[];$rejected=[];$dataStarted=false;$outcome='rejected';
+        $totalDeadline = hrtime(true) + 45_000_000_000;
         try {
-            if($this->command('MAIL FROM:<'.$sender.'>')[0]!==250) throw new RuntimeException('SMTP sender rejected.');
+            if($this->command('MAIL FROM:<'.$sender.'>', $totalDeadline)[0]!==250) throw new RuntimeException('SMTP sender rejected.');
             foreach(array_unique($recipients) as $recipient) {
-                [$code]=$this->command('RCPT TO:<'.$recipient.'>');
+                [$code]=$this->command('RCPT TO:<'.$recipient.'>', $totalDeadline);
                 if(in_array($code,[250,251,252],true)) $accepted[]=$recipient;
                 else $rejected[]=['recipient'=>$recipient,'code'=>$code];
             }
-            if($accepted!==[] && $this->command('DATA')[0]===354) {
+            if($accepted!==[] && $this->command('DATA', $totalDeadline)[0]===354) {
                 $dataStarted=true;
-                $deadline=$this->wire->deadline();
+                $deadline=min($this->wire->deadline(), $totalDeadline);
                 while(($line=fgets($spool))!==false) $this->wire->write((str_starts_with($line,'.')?'.':'').$line,$deadline);
                 $this->wire->write(".\r\n",$deadline);
                 [$code]=$this->reply($deadline);

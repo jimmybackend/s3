@@ -2,6 +2,7 @@
   "schema_version": 1,
   "enabled": false,
   "runtime_enabled": false,
+  "submission_enabled": false,
   "desktop_setup_enabled": false,
   "desktop_oauth_enabled": false,
   "oauth_clients": {},

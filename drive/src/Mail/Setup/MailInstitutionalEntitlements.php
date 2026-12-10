@@ -18,6 +18,12 @@ final class MailInstitutionalEntitlements
         return self::assignedToOwner($config, $owner);
     }
 
+    public static function forSubmission(array $config, int $owner): array
+    {
+        if (($config['submission_enabled'] ?? false) !== true) return [];
+        return self::assignedToOwner($config, $owner);
+    }
+
     private static function assignedToOwner(array $config, int $owner): array
     {
         if ($owner<1 || ($config['enabled']??false)!==true || ($config['providers']['institutional']??false)!==true) return [];

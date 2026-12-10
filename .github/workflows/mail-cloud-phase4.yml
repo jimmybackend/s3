@@ -4,6 +4,8 @@ on:
     paths:
       - 'drive/src/Mail/Setup/**'
       - 'drive/src/Mail/Accounts/**'
+      - 'drive/src/Mail/Submission/**'
+      - 'drive/migrations/20261210_mail_cloud_submission.sql'
       - 'drive/migrations/20261210_mail_cloud_oauth.sql'
       - 'drive/src/Mail/Transport/**'
       - 'drive/src/Mail/Transport/InstitutionalImapConnector.php'

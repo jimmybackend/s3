@@ -24,19 +24,26 @@ $initialView=$launch['view'];
 $state=$launch['state'];
 $customSetup=false;
 $institutionalMailboxes=[];
+$oauthProviders=[];
 if ($state==='available') {
     try {
         $settings=\ArcadeCloud\Drive\Mail\Setup\MailDesktopConfig::load();
         $customSetup=($settings['enabled']??false)===true && ($settings['desktop_setup_enabled']??false)===true && ($settings['providers']['custom']??false)===true;
         $institutionalMailboxes=\ArcadeCloud\Drive\Mail\Setup\MailInstitutionalEntitlements::forOwner($settings,$owner);
-        if ($customSetup || $institutionalMailboxes!==[]) {
+        foreach (['gmail','microsoft'] as $candidate) {
+            try {
+                \ArcadeCloud\Drive\Mail\Setup\MailOAuthDesktopProfile::request($settings,$candidate);
+                $oauthProviders[]=$candidate;
+            } catch (Throwable) {}
+        }
+        if ($customSetup || $institutionalMailboxes!==[] || $oauthProviders!==[]) {
             $setupCsrf=(string)$session->get('mail_setup_csrf','');
             if (!preg_match('/\A[a-f0-9]{64}\z/D',$setupCsrf)) {
                 $setupCsrf=bin2hex(random_bytes(32));
                 $session->set('mail_setup_csrf',$setupCsrf);
             }
         }
-    } catch (Throwable) {$customSetup=false;$institutionalMailboxes=[];$setupCsrf='';}
+    } catch (Throwable) {$customSetup=false;$institutionalMailboxes=[];$oauthProviders=[];$setupCsrf='';}
 }
 $session->closeWrite();
 $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
@@ -67,8 +74,16 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
 <?php require __DIR__ . '/institutional-setup-view.php'; ?>
 <?php else: ?><p>No hay buzones institucionales autorizados para configurar.</p><?php endif; ?>
 </section>
-  <section class="mail-provider-details" data-mail-provider-panel="gmail" hidden><h3>Gmail</h3><p>El acceso se realizará con autorización de Google, sin guardar la contraseña de Gmail. La conexión aún no está habilitada.</p></section>
-  <section class="mail-provider-details" data-mail-provider-panel="microsoft" hidden><h3>Microsoft</h3><p>El acceso utilizará OAuth. La compatibilidad con cuentas personales Outlook y Hotmail todavía requiere validación.</p></section>
+  <section class="mail-provider-details" data-mail-provider-panel="gmail" hidden><h3>Gmail</h3><p>El acceso se realizará con autorización de Google, sin guardar la contraseña de Gmail. No se solicita tu contraseña.</p>
+<?php $oauthProvider='gmail'; if (in_array($oauthProvider,$oauthProviders,true)): ?>
+<?php require __DIR__ . '/oauth-setup-view.php'; ?>
+<?php else: ?><p>Autorización OAuth no habilitada por el administrador.</p><?php endif; ?>
+</section>
+  <section class="mail-provider-details" data-mail-provider-panel="microsoft" hidden><h3>Microsoft</h3><p>El acceso utilizará OAuth. La compatibilidad con cuentas personales Outlook y Hotmail todavía requiere validación.</p>
+<?php $oauthProvider='microsoft'; if (in_array($oauthProvider,$oauthProviders,true)): ?>
+<?php require __DIR__ . '/oauth-setup-view.php'; ?>
+<?php else: ?><p>Autorización OAuth no habilitada por el administrador.</p><?php endif; ?>
+</section>
   <section class="mail-provider-details" data-mail-provider-panel="custom" hidden><h3>IMAP y SMTP personalizado</h3><p>Se configurarán servidores entrante y saliente, puertos TLS, identidades de acceso y credenciales independientes.</p><dl><dt>IMAP</dt><dd>993 TLS / 143 STARTTLS</dd><dt>SMTP</dt><dd>465 TLS / 587 STARTTLS</dd></dl>
 <?php if ($customSetup): ?>
 <?php require __DIR__ . '/custom-setup-view.php'; ?>
@@ -98,4 +113,5 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
 </section>
 <script src="js/mail.js"></script>
 <script src="js/custom-setup.js"></script>
+<script src="js/oauth-setup.js"></script>
 </body></html>

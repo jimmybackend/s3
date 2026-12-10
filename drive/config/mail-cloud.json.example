@@ -2,6 +2,8 @@
   "schema_version": 1,
   "enabled": false,
   "desktop_setup_enabled": false,
+  "desktop_oauth_enabled": false,
+  "oauth_clients": {},
   "institutional": {
     "imap": {
       "connect_host": "127.0.0.1",

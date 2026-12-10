@@ -22,3 +22,4 @@ jobs:
           coverage: none
       - run: find drive/src/Mail/Setup -name '*.php' -exec php -l {} \;
       - run: php drive/tests/mail_cloud_phase4_profiles.php
+      - run: php drive/tests/mail_cloud_phase4_oauth.php

@@ -14,6 +14,7 @@ if (!defined('APP_BOOTSTRAP_LOADED') || empty($adminSetupCsrf) || !isset($e, $ow
       <label><input type="checkbox" name="institutional"> Buzones institucionales</label>
       <label><input type="checkbox" name="custom"> Proveedores IMAP y SMTP personalizados</label>
       <label><input type="checkbox" name="runtime_enabled"> Habilitar verificación IMAP y bandeja</label>
+      <label data-mail-archive-setting hidden><input type="checkbox" name="archive_enabled" disabled> Permitir guardar correos y adjuntos en Drive</label>
       <label>ID del usuario de ArcadeCloud
         <input name="owner_id" type="number" min="1" max="2147483647" step="1" required value="<?= $e((string)$owner) ?>">
       </label>

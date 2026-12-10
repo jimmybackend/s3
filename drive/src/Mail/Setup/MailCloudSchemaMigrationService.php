@@ -13,6 +13,7 @@ final class MailCloudSchemaMigrationService
         '20261209_mail_cloud_accounts.sql' => [
             'MailCloudAccounts', 'MailCloudCredentials', 'MailCloudArchivePreferences', 'MailCloudEndpoints',
         ],
+        '20261210_mail_cloud_archive.sql' => ['MailCloudArchiveObjects'],
         '20261210_mail_cloud_oauth.sql' => ['MailCloudOAuthMetadata'],
         '20261210_mail_cloud_submission.sql' => [
             'MailCloudSubmissions', 'MailCloudDrafts', 'MailCloudSignatures', 'MailCloudContacts',

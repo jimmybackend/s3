@@ -74,6 +74,8 @@ button:focus-visible{outline:3px solid #0866ad;outline-offset:2px}
 .mail-compose details[open] > * { margin-bottom: 8px; }
 .mail-compose [data-compose-drive] ul { display: grid; gap: 6px; list-style: none; padding: 0; }
 .mail-compose [data-compose-drive-selected] button { overflow-wrap: anywhere; text-align: left; }
+.mail-inbox [data-inbox-archive-dialog] { max-width: min(400px, calc(100vw - 32px)); max-height: 80dvh; padding: 20px; border: 1px solid #b8c9db; border-radius: 10px; }
+.mail-inbox [data-inbox-archive-dialog] ul, .mail-inbox [data-inbox-archive-dialog] button { margin-bottom: 7px; }
 
 #mail-admin-setup fieldset { display: grid; gap: 10px; margin: 12px 0; padding: 12px; border: 1px solid #b8c9db; border-radius: 6px; }
 #mail-admin-setup textarea, #mail-admin-setup input:not([type="checkbox"]) { display: block; width: 100%; min-width: 0; padding: 8px; font: inherit; }

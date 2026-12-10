@@ -1393,17 +1393,21 @@ final class ArcadeCloudMailSetupFiles
             'runtime_enabled' => ($config->runtime_enabled ?? false) === true,
             'institutional' => ($config->providers->institutional ?? false) === true,
             'custom' => ($config->providers->custom ?? false) === true,
+            'archive_enabled' => ($config->archive->enabled ?? false) === true,
             'assignments' => $config->institutional_entitlements ?? new stdClass(),
         ];
     }
 
     public function save(array $request): array
     {
-        if (array_diff(array_keys($request), ['revision', 'owner_id', 'mailboxes', 'initialize_keys', ...self::FLAGS]) !== []
+        if (array_diff(array_keys($request), ['revision', 'owner_id', 'mailboxes', 'initialize_keys', 'archive_enabled', ...self::FLAGS]) !== []
             || !is_string($request['revision'] ?? null) || !is_bool($request['initialize_keys'] ?? null)
             || !is_int($request['owner_id'] ?? null) || $request['owner_id'] < 1 || $request['owner_id'] > 2147483647
             || !is_array($request['mailboxes'] ?? null) || !array_is_list($request['mailboxes'])) {
             throw new RuntimeException('Solicitud de correo inválida.');
+        }
+        if (array_key_exists('archive_enabled', $request) && !is_bool($request['archive_enabled'])) {
+            throw new RuntimeException('Interruptor de archivo de correo inválido.');
         }
         foreach (self::FLAGS as $flag) {
             if (!is_bool($request[$flag] ?? null)) throw new RuntimeException('Interruptor de correo inválido.');
@@ -1424,6 +1428,13 @@ final class ArcadeCloudMailSetupFiles
             $config->providers ??= new stdClass();
             $config->providers->institutional = $request['institutional'];
             $config->providers->custom = $request['custom'];
+
+            if (array_key_exists('archive_enabled', $request)) {
+                $config->archive ??= new stdClass();
+                if (!$config->archive instanceof stdClass) throw new RuntimeException('Configuración de archivo de correo inválida.');
+                $config->archive->enabled = $request['archive_enabled'];
+                $config->archive->quota_bytes ??= 524288000;
+            }
 
             $assignments = $config->institutional_entitlements ?? new stdClass();
             $id = (string)$request['owner_id'];

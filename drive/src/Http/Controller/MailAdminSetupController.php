@@ -69,12 +69,21 @@ final class MailAdminSetupController
                     if (!$active) throw new RuntimeException('El usuario asignado debe estar activo.', 400);
                 }
 
-                // Generate a first key only when the installed mail schema has no saved credentials.
-                $changes['initialize_keys'] = false;
-                if (($changes['enabled'] ?? null) === true && ($changes['desktop_setup_enabled'] ?? null) === true
-                    && (($changes['institutional'] ?? null) === true || ($changes['custom'] ?? null) === true)) {
+                $needsKeys = ($changes['enabled'] ?? null) === true && ($changes['desktop_setup_enabled'] ?? null) === true
+                    && (($changes['institutional'] ?? null) === true || ($changes['custom'] ?? null) === true);
+                if ($needsKeys || ($changes['archive_enabled'] ?? false) === true) {
                     try {
                         (new MailCloudSchemaMigrationService($db))->reconcile();
+                    } catch (Throwable $error) {
+                        error_log('Mail Cloud archive schema reconciliation failed with code ' . (int)$error->getCode());
+                        throw new RuntimeException(MailCloudSchemaMigrationService::failureMessage($error), 503);
+                    }
+                }
+
+                // Generate a first key only when the installed mail schema has no saved credentials.
+                $changes['initialize_keys'] = false;
+                if ($needsKeys) {
+                    try {
                         $result = $db->query('SELECT 1 FROM MailCloudCredentials LIMIT 1');
                         if ($result === false) throw new RuntimeException('Esquema no disponible.');
                         $changes['initialize_keys'] = $result->fetch_row() === null;

@@ -8,6 +8,7 @@ class MailAdminSetup {
     this.reload = panel.querySelector('[data-reload]');
     this.saveButton = panel.querySelector('[data-save]');
     this.retry = panel.querySelector('[data-retry]');
+    this.archiveSetting = panel.querySelector('[data-mail-archive-setting]');
     this.flags = ['enabled', 'desktop_setup_enabled', 'institutional', 'custom', 'runtime_enabled'];
   }
 
@@ -83,6 +84,10 @@ class MailAdminSetup {
     try {
       this.settings = await this.request({action: 'read'});
       for (const flag of this.flags) this.fields[flag].checked = this.settings[flag];
+      const archiveSupported = typeof this.settings.archive_enabled === 'boolean';
+      this.archiveSetting.hidden = !archiveSupported;
+      this.fields.archive_enabled.disabled = !archiveSupported;
+      this.fields.archive_enabled.checked = this.settings.archive_enabled === true;
       this.showMailboxes();
       this.feedback(this.settings.exists ? '' : 'Se creará la configuración al guardar.', 'info');
       this.fieldset.disabled = this.saveButton.disabled = false;
@@ -101,6 +106,7 @@ class MailAdminSetup {
       mailboxes: this.fields.mailboxes.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean),
     };
     for (const flag of this.flags) settings[flag] = this.fields[flag].checked;
+    if (!this.fields.archive_enabled.disabled) settings.archive_enabled = this.fields.archive_enabled.checked;
     const password = this.fields.password.value;
     this.fields.password.value = '';
     this.busy = this.fieldset.disabled = this.saveButton.disabled = true;

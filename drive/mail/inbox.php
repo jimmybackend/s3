@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use ArcadeCloud\Drive\Core\ApplicationKernel;
 use ArcadeCloud\Drive\Mail\MailInboxController;
+use ArcadeCloud\Drive\Mail\Archive\MailArchiveStore;
 use ArcadeCloud\Drive\Mail\MailReaderUnavailable;
 
 ini_set('display_errors', '0');
@@ -15,7 +16,7 @@ require_once dirname(__DIR__).'/app_bootstrap.php';
 $attachmentSent = false;
 try {
     $app = ApplicationKernel::app();
-    $controller = new MailInboxController($app->db());
+    $controller = new MailInboxController($app->db(), new MailArchiveStore($app));
     $readBody = static fn() => file_get_contents('php://input', false, null, 0, 4097);
     $sendAttachment = static function (array $attachment) use (&$attachmentSent): void {
         $attachmentSent = true;

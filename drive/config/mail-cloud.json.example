@@ -28,6 +28,10 @@
     "microsoft_oauth": false
   },
   "institutional_entitlements": {},
+  "archive": {
+    "enabled": false,
+    "quota_bytes": 524288000
+  },
   "backup": {
     "enabled": false
   }

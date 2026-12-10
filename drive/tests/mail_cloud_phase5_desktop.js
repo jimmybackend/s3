@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const listeners={};let frame=null;let created=0;
+const host={querySelector:()=>frame,append:(f)=>{frame=f},replaceChildren:()=>{frame=null}};
+const document={addEventListener:(type,fn)=>{listeners[type]=fn},querySelector:()=>host,createElement:(tag)=>{assert.equal(tag,'iframe');created++;return {}}};
+vm.runInNewContext(fs.readFileSync('drive/mail/js/desktop.js','utf8'),{document});
+assert.equal(created,0);
+listeners['arcadeos:window-opened']({detail:{app:'notebook'}});assert.equal(created,0);
+listeners['arcadeos:window-opened']({detail:{app:'mail'}});assert.equal(frame.src,'mail/index.php');
+listeners['arcadeos:window-opened']({detail:{app:'mail'}});assert.equal(created,1);
+listeners['arcadeos:window-closed']({detail:{app:'notebook'}});assert.ok(frame);
+listeners['arcadeos:window-closed']({detail:{app:'mail'}});assert.equal(frame,null);
+listeners['arcadeos:window-opened']({detail:{app:'mail'}});assert.equal(created,2);
+assert.ok(!fs.readFileSync('drive/mail/desktop-window.php','utf8').includes('<iframe'));
+console.log('Mail lazy frame lifecycle contract passed');

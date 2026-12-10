@@ -1063,7 +1063,7 @@ class ArcadeCloudDesktopRuntime {
   }
 
   registerApplications() {
-    [['explorer',true,'dynamic','Mis datos','fa-folder-open'],['image',true,'dynamic','Imagen','fa-file-image'],['pdf',true,'dynamic','PDF','fa-file-pdf'],['text',true,'dynamic','Texto','fa-file-lines'],['audio',true,'dynamic','Audio','fa-file-audio'],['video',true,'dynamic','Video','fa-file-video'],['viewer',true,'dynamic','Archivo','fa-file'],['tool',true,'dynamic','Herramienta','fa-toolbox'],['node',false,'persistent','Mi nodo','fa-server'],['settings',false,'persistent','Configuración','fa-gear'],['links',false,'persistent','Enlaces','fa-link'],['terminal',false,'persistent','Consola servidor','fa-terminal'],['notebook',false,'persistent','Notebook','fa-book-open']]
+    [['explorer',true,'dynamic','Mis datos','fa-folder-open'],['image',true,'dynamic','Imagen','fa-file-image'],['pdf',true,'dynamic','PDF','fa-file-pdf'],['text',true,'dynamic','Texto','fa-file-lines'],['audio',true,'dynamic','Audio','fa-file-audio'],['video',true,'dynamic','Video','fa-file-video'],['viewer',true,'dynamic','Archivo','fa-file'],['tool',true,'dynamic','Herramienta','fa-toolbox'],['node',false,'persistent','Mi nodo','fa-server'],['settings',false,'persistent','Configuración','fa-gear'],['links',false,'persistent','Enlaces','fa-link'],['terminal',false,'persistent','Consola servidor','fa-terminal'],['notebook',false,'persistent','Notebook','fa-book-open'],['mail',false,'persistent','Correo','fa-envelope']]
       .forEach(([app,multiInstance,lifecycle,title,icon]) => this.manager.registerApp(app, { multiInstance, lifecycle, title, icon }));
     this.manager.registerCloseGuard('notebook', record => this.confirmNotebookClose(record));
   }

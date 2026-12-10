@@ -1,0 +1,23 @@
+name: Mail Cloud phase 5 desktop contract
+on:
+  pull_request:
+    paths:
+      - 'drive/mail/**'
+      - 'drive/so.php'
+      - 'drive/js/os-window-manager.js'
+      - 'drive/tests/mail_cloud_phase5*'
+      - '.github/workflows/mail-cloud-phase5.yml'
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+      - run: php -l drive/so.php && find drive/mail -name '*.php' -exec php -l {} \;
+      - run: node --check drive/js/os-window-manager.js && node drive/tests/mail_cloud_phase5_desktop.js

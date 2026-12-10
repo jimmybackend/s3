@@ -14,6 +14,7 @@ $status=503;$result=['ok'=>false,'message'=>'Autorización no disponible.'];
 try {
     if (!$session->isAuthenticated() || $session->userId()<1) throw new RuntimeException('Session unavailable.',401);
     MailSetupHttpGuard::authorize($_SERVER,(string)$session->get('mail_setup_csrf',''));
+    if (session_status()!==PHP_SESSION_ACTIVE) throw new RuntimeException('Session lock unavailable.',503);
     $owner=$session->userId();
     $now=time();
     if ((int)$session->get('mail_setup_last_attempt',0)>$now-5) throw new RuntimeException('Rate limit.',429);

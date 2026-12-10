@@ -12,6 +12,7 @@ header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; bas
 require_once dirname(__DIR__).'/app_bootstrap.php';
 $app=\ArcadeCloud\Drive\Core\ApplicationKernel::app();
 $session=$app->session();$session->start();
+$consumePending=false;
 $status=400;$message='No se completó la autorización. Regresa a Correo e inicia nuevamente.';
 try {
     if (($_SERVER['REQUEST_METHOD']??'')!=='GET' || !$session->isAuthenticated() || $session->userId()<1 || session_status()!==PHP_SESSION_ACTIVE) throw new RuntimeException('Callback denied.');
@@ -20,9 +21,12 @@ try {
     $pending=$session->get('mail_oauth_pending_v1');
     $provider=is_array($pending)?($pending['provider']??null):null;
     if (!is_string($provider)) throw new RuntimeException('OAuth context unavailable.');
+    $state=is_string($_GET['state']??null)?$_GET['state']:'';
+    if (!preg_match('/\A[A-Za-z0-9_-]{43}\z/D',$state) || !is_string($pending['state_hash']??null)
+        || !hash_equals($pending['state_hash'],hash('sha256',$state))) throw new RuntimeException('Unmatched OAuth state.');
+    $consumePending=true;
     $config=MailDesktopConfig::load();
     $request=MailOAuthDesktopProfile::request($config,$provider);
-    $state=is_string($_GET['state']??null)?$_GET['state']:'';
     $gate=new MailOAuthSetupAuthorization($app->db(),$owner,new MailSetupAvailability($config));
     $context=$gate->consume($_SESSION,$request,$state,time());
     // Persist single-use state removal before any outbound request.
@@ -38,7 +42,7 @@ try {
     // Never render provider errors, tokens, codes, account identifiers or exceptions.
 } finally {
     if (session_status()===PHP_SESSION_ACTIVE) {
-        $session->remove('mail_oauth_pending_v1');
+        if ($consumePending) $session->remove('mail_oauth_pending_v1');
         $session->closeWrite();
     }
 }

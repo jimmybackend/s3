@@ -4,6 +4,7 @@ namespace ArcadeCloud\Drive\Mail\Accounts;
 
 use ArcadeCloud\Drive\Mail\Setup\{MailDesktopConfig,MailOAuthRefreshCoordinator,MailProviderCatalog};
 use ArcadeCloud\Drive\Mail\Transport\{MailEndpoint,ExternalMailConnector,ExternalMailAddressPolicy,InstitutionalImapConnector,ReadOnlyImapSession,ImapTransport,MailMessageReader,MailparseMimeDecoder,WritableImapSession};
+use ArcadeCloud\Drive\Mail\MailReaderUnavailable;
 use mysqli;
 use RuntimeException;
 
@@ -42,7 +43,7 @@ final class MailRuntimeImap
 
     public function preview(int $id, int $revision, string $mailbox, int $uidValidity, int $uid): array
     {
-        if (!class_exists(\Dom\HTMLDocument::class)) throw new RuntimeException('Mail preview dependencies unavailable.');
+        if (!class_exists(\Dom\HTMLDocument::class)) throw new MailReaderUnavailable('dom');
         return $this->messageOperation($id, $revision, $mailbox, $uidValidity, $uid,
             static fn(MailMessageReader $reader, mixed $source): array => $reader->preview($source));
     }
@@ -67,8 +68,8 @@ final class MailRuntimeImap
     private function messageOperation(int $id, int $revision, string $mailbox, int $uidValidity, int $uid, callable $read): array
     {
         ReadOnlyImapSession::validatePage($mailbox, $uid, $uidValidity, 1);
-        if (!extension_loaded('mailparse') || !extension_loaded('mbstring')) {
-            throw new RuntimeException('Mail MIME dependencies unavailable.');
+        foreach (['mailparse', 'mbstring'] as $extension) {
+            if (!extension_loaded($extension)) throw new MailReaderUnavailable($extension);
         }
         return $this->run($id, $revision, static function (ImapTransport $session) use ($mailbox, $uidValidity, $uid, $read): array {
             $source = tmpfile();

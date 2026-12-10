@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use ArcadeCloud\Drive\Core\ApplicationKernel;
 use ArcadeCloud\Drive\Mail\MailInboxController;
+use ArcadeCloud\Drive\Mail\MailReaderUnavailable;
 
 ini_set('display_errors', '0');
 header('Content-Type: application/json; charset=UTF-8');
@@ -31,7 +32,7 @@ try {
     $code = $error->getCode();
     $status = $error instanceof RuntimeException && in_array($code, [400,401,403,405,413,415,429,503], true) ? $code : 503;
     http_response_code($status);
-    $response = ['ok'=>false, 'message'=>match ($status) {
+    $response = ['ok'=>false, 'message'=>$error instanceof MailReaderUnavailable ? $error->getMessage() : match ($status) {
         400,413,415=>'La solicitud de correo tiene un formato incorrecto.',
         401=>'La sesión ha caducado.',
         403,405=>'La solicitud de correo no está autorizada.',

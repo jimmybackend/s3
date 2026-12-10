@@ -12,6 +12,7 @@ class MailInbox {
     this.reader = root.querySelector('[data-inbox-reader]');
     this.refresh = root.querySelector('[data-inbox-refresh]');
     this.more = root.querySelector('[data-inbox-more]');
+    this.options = root.querySelector('[data-inbox-options]');
     this.searchForm = root.querySelector('[data-inbox-search]');
     this.sort = root.querySelector('[data-inbox-sort]');
     this.sortLabel = root.querySelector('[data-inbox-sort-label]');
@@ -183,9 +184,9 @@ class MailInbox {
     this.folder = name;
     this.title.textContent = label;
     this.refresh.disabled = false;
+    this.options.hidden = false;
     this.searchForm.hidden = false;
     this.sortLabel.hidden = false;
-    this.actions.hidden = this.unified;
     if (!this.unified) this.renderActionChoices();
   }
 
@@ -194,6 +195,8 @@ class MailInbox {
     this.search = '';
     this.filter = 'all';
     this.searchForm.reset();
+    this.options.hidden = true;
+    this.options.open = false;
     this.searchForm.hidden = true;
     this.sortLabel.hidden = true;
     this.actions.hidden = true;
@@ -266,6 +269,7 @@ class MailInbox {
 
   clearMessages() {
     this.selectedUids.clear();
+    this.actions.hidden = true;
     this.applyButton.disabled = true;
     this.messages = [];
     this.reader.replaceChildren(this.element('p', 'Selecciona un mensaje para leerlo.'));
@@ -303,7 +307,7 @@ class MailInbox {
       this.element('span', message.from || 'Remitente sin encabezado'),
       this.element('span', summary.filter(Boolean).join(' · '))
     );
-    button.addEventListener('click', () => this.run(() => this.openMessage(message, account, mailbox)));
+    button.addEventListener('click', () => this.run(() => this.openMessage(message, account, mailbox, button)));
     const item = this.element('li');
     if (!this.unified) {
       const selected = this.element('input');
@@ -345,6 +349,7 @@ class MailInbox {
 
   updateActionButton() {
     const moving = this.actions.elements.operation.value === 'move';
+    this.actions.hidden = this.unified || this.selectedUids.size === 0;
     this.applyButton.disabled = !this.selectedUids.size || (moving && !this.actions.elements.destination.value);
   }
 
@@ -366,10 +371,27 @@ class MailInbox {
     return size < 1024 ? size + ' B' : (size / 1024).toLocaleString('es-MX', {maximumFractionDigits: 1}) + ' kB';
   }
 
-  async openMessage(message, account = this.account, mailbox = this.folder) {
-    const preview = await this.request('preview', {
-      account: account.id, revision: account.revision, mailbox, uid: message.uid, uid_validity: message.uid_validity,
-    });
+  async openMessage(message, account = this.account, mailbox = this.folder, button = null) {
+    this.activeMessage?.removeAttribute('aria-current');
+    button?.setAttribute('aria-current', 'true');
+    this.activeMessage = button;
+    this.reader.replaceChildren(this.element('p', 'Abriendo mensaje…'));
+    if (this.document.defaultView?.matchMedia('(max-width: 720px)').matches) this.reader.focus();
+    let preview;
+    try {
+      preview = await this.request('preview', {
+        account: account.id, revision: account.revision, mailbox, uid: message.uid, uid_validity: message.uid_validity,
+      });
+    } catch (error) {
+      const help = this.element('p', error.message || 'No se pudo abrir el mensaje.');
+      help.setAttribute('role', 'alert');
+      const retry = this.element('button', 'Reintentar');
+      retry.type = 'button';
+      retry.addEventListener('click', () => this.run(() => this.openMessage(message, account, mailbox, button)));
+      this.reader.replaceChildren(this.element('h2', message.subject || 'Sin asunto'), help, retry);
+      this.status.textContent = '';
+      return;
+    }
     this.reader.replaceChildren(this.element('h2', preview.headers.subject || message.subject || 'Sin asunto'));
     if (preview.reply && this.document.querySelector('[data-mail-view="compose"]')) {
       this.addComposeActions(account, preview);

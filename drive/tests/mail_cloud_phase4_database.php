@@ -578,6 +578,23 @@ if (is_file(__DIR__.'/../../vendor/autoload.php')) {
         check($again['id']===$first['id']);
         check((int)$db->query('SELECT COUNT(*) FROM FileS3')->fetch_row()[0]===1);
         check($catalog->findActiveObject(2,$route,$reserved)===null);
+        require_once __DIR__.'/../src/Mail/Archive/MailHistoryIndex.php';
+        $history = new \ArcadeCloud\Drive\Mail\Archive\MailHistoryIndex($db, 1);
+        $foreignHistory = new \ArcadeCloud\Drive\Mail\Archive\MailHistoryIndex($db2, 2);
+        $historyIdentity = hash('sha256', 'eml history fixture', true);
+        $archive->reserve($outboundId, 1, $historyIdentity, hash('sha256', 'message bytes', true), $route, $reserved, 13, 1024);
+        $archive->complete($outboundId, $historyIdentity, $first['id']);
+        $history->record($outboundId, $historyIdentity, $first['id'], 'received', ['INBOX',77,42],
+            ['subject'=>'Copia original','from'=>'sender@example.org']);
+        $history->record($outboundId, $historyIdentity, $first['id'], 'received', ['INBOX',77,42], []);
+        $entries = $history->page(null)['messages'];
+        check(count($entries) === 1 && $entries[0]['subject'] === 'Copia original');
+        check($history->page($first['id'])['messages'] === []);
+        check($foreignHistory->page(null)['messages'] === [] && $foreignHistory->reference($first['id']) === null);
+        check($history->reference($first['id'])['object_name'] === $reserved);
+        $db->query("UPDATE FileS3 SET AccessType='secure' WHERE id_=".(int)$first['id']);
+        check($history->page(null)['messages'] === []);
+
     } finally {
         fclose($eml);
     }
@@ -661,7 +678,7 @@ denied(fn()=>$sender->send(str_repeat('c',32),$outboundId,1,$hash,$neverSubmit))
 $foreignAccounts = new MailAccountRepository($db2, 2);
 check(!$foreignAccounts->remove($outboundId));
 check($a->remove($outboundId) && !$a->remove($outboundId));
-check((int)$db->query('SELECT COUNT(*) FROM MailCloudArchiveObjects WHERE account_id=' . $outboundId)->fetch_row()[0] === 1);
+check((int)$db->query('SELECT COUNT(*) FROM MailCloudArchiveObjects WHERE account_id=' . $outboundId)->fetch_row()[0] >= 1);
 foreach (['MailCloudCredentials', 'MailCloudEndpoints', 'MailCloudDrafts', 'MailCloudSignatures', 'MailCloudSubmissions', 'MailCloudArchiveJobs', 'MailCloudAttachmentJobs', 'MailCloudBackupJobs'] as $table) {
     check((int)$db->query("SELECT COUNT(*) FROM $table WHERE account_id=" . $outboundId)->fetch_row()[0] === 0);
 }

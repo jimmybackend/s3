@@ -50,3 +50,9 @@ sudo systemctl enable --now arcadecloud-mail-archive.timer
 Activa **Permitir que cada usuario programe copias de recibidos y enviados** desde el panel de superusuario de Correo, junto con la bandeja y el guardado en Drive. Cada usuario elige sus carpetas en **Mis cuentas → Archivado automático**. El trabajador requiere ambas autorizaciones. Usa `journalctl -u arcadecloud-mail-archive.service` para revisar las ejecuciones. Se puede detener el temporizador o desactivar la opción global sin perder los puntos de avance.
 
 El respaldo cifrado programado y la integración con Tareas quedan pendientes.
+
+## Consultar copias desde Correo
+
+Con el guardado en Drive habilitado, **Correo → Historial en S3** muestra las copias EML indexadas. Abrir una copia usa el catálogo privado de Drive y verifica el tamaño y la huella antes de mostrar el mensaje o extraer un adjunto. Las copias no dependen de que el original siga en IMAP. La lista identifica la cuenta a la que pertenecía cada copia, incluso después de desvincularla. Los archivos movidos o protegidos desde Drive se consultan mediante los permisos normales de Drive.
+
+Las copias antiguas anteriores a este índice siguen disponibles en Drive. Volver a guardar un mensaje con el mismo destino recupera su reserva y lo incorpora al historial. Los adjuntos individuales y los respaldos cifrados se conservan en sus carpetas correspondientes.

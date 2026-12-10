@@ -36,7 +36,7 @@ final class UploadCatalogRepository
 
     public function findActiveObject(int $userId, string $route, string $key): ?array
     {
-        $stmt = $this->db->prepare('SELECT id_,Tamano,Metadatos FROM FileS3 WHERE user_id_=? AND Ruta=? AND Encriptado=? AND Found=1 LIMIT 1');
+        $stmt = $this->db->prepare('SELECT id_,Tamano,Metadatos,AccessType,PasswordHash FROM FileS3 WHERE user_id_=? AND Ruta=? AND Encriptado=? AND Found=1 LIMIT 1');
         if (!$stmt) throw new RuntimeException('No se pudo reconciliar el archivo.');
         try {
             $stmt->bind_param('iss', $userId, $route, $key);

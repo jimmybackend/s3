@@ -12,6 +12,9 @@ final class MailInboxRequest
         $action = $input['action'] ?? null;
         $fields = match ($action) {
             'accounts'=>['action'],
+            'history'=>['action','before'],
+            'history_preview'=>['action','catalog_id'],
+            'history_attachment'=>['action','catalog_id','part_id'],
             'archive_folders'=>['action','destination','page'],
             'archive_preferences'=>['action','account','revision'],
             'archive_preferences_save'=>['action','account','revision','received','sent','attachments','periodic_backup','backup_interval_hours'],
@@ -28,8 +31,9 @@ final class MailInboxRequest
         if (count($input) !== count($fields) || array_diff($fields, array_keys($input))) {
             throw new RuntimeException('Invalid mail request fields.', 400);
         }
-        foreach (array_intersect($fields, ['account','revision','uid','uid_validity','before_uid']) as $field) {
+        foreach (array_intersect($fields, ['account','revision','uid','uid_validity','before_uid','catalog_id','before']) as $field) {
             $value = $input[$field];
+            if ($field === 'before' && $value === null) continue;
             if ($action === 'page' && in_array($field, ['uid_validity','before_uid'], true) && $value === null) continue;
             if (is_string($value) && preg_match('/\A[1-9][0-9]{0,18}\z/D', $value) && (string)(int)$value === $value) {
                 $value = (int)$value;
@@ -63,7 +67,7 @@ final class MailInboxRequest
                 throw new RuntimeException('Invalid search.', 400);
             }
         }
-        if (($action === 'attachment' || ($action === 'archive' && $input['part_id'] !== null)) && (!is_string($input['part_id']) || strlen($input['part_id']) > 96
+        if ((in_array($action, ['attachment','history_attachment'], true) || ($action === 'archive' && $input['part_id'] !== null)) && (!is_string($input['part_id']) || strlen($input['part_id']) > 96
             || !preg_match('/\A1(?:\.[1-9][0-9]*){0,11}\z/D', $input['part_id']))) {
             throw new RuntimeException('Invalid attachment.', 400);
         }

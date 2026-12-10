@@ -17,6 +17,7 @@ final class MailCloudSchemaMigrationService
         '20261210_mail_cloud_archive_jobs.sql' => ['MailCloudArchiveJobs'],
         '20261210_mail_cloud_attachment_jobs.sql' => ['MailCloudAttachmentJobs'],
         '20261210_mail_cloud_backup_jobs.sql' => ['MailCloudBackupJobs'],
+        '20261210_mail_cloud_history.sql' => ['MailCloudHistory'],
         '20261210_mail_cloud_oauth.sql' => ['MailCloudOAuthMetadata'],
         '20261210_mail_cloud_submission.sql' => [
             'MailCloudSubmissions', 'MailCloudDrafts', 'MailCloudSignatures', 'MailCloudContacts',

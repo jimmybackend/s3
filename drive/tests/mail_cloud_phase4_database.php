@@ -310,3 +310,34 @@ $activation->coordinate($inst,1,$load,static function(string $provider,?MailEndp
 check($snapshot->imap($inst,1)['status']==='ready');
 $db->query('DELETE FROM Users WHERE id IN (1,2)');
 echo "IMAP activation contracts passed\n";
+
+
+// OAuth activation: real database, synthetic provider probes.
+require_once __DIR__.'/../src/Mail/Setup/MailProviderCatalog.php';
+$db->query("INSERT INTO Users VALUES (1,'Activo'),(2,'Activo')");
+foreach (['gmail','microsoft'] as $provider) {
+    $id=$a->createPending('activation-'.$provider.'@example.org',$provider);
+    $now=time();
+    $scope=$provider==='gmail'?'https://mail.google.com/':'https://outlook.office.com/IMAP.AccessAsUser.All https://outlook.office.com/SMTP.Send';
+    $token=['access_token'=>'activation-access','refresh_token'=>'activation-refresh','expires_at'=>$now+3600,'scope'=>$scope];
+    check($o->store($id,$provider,1,0,$token,$now)===1);
+    $expectedHost=$provider==='gmail'?'imap.gmail.com':'outlook.office365.com';
+    denied(fn()=>$foreignActivation->coordinate($id,1,$load,$neverActivate));
+    denied(fn()=>$activation->coordinate($id,1,$load,static function():void {throw new RuntimeException('Synthetic OAuth rejection');}));
+    check($snapshot->pendingImap($id,1)['status']==='pending');
+    $activation->coordinate($id,1,$load,static function(string $actual,?MailEndpoint $endpoint,string $identity,string $secret)use($provider,$expectedHost):void {
+        check($actual===$provider && $endpoint->host===$expectedHost && $endpoint->port===993);
+        check($identity==='activation-'.$provider.'@example.org' && $secret==='activation-access');
+    });
+    check($snapshot->imap($id,1)['status']==='ready');
+    denied(fn()=>$activation->coordinate($id,1,$load,$neverActivate));
+}
+$id=$a->createPending('activation-expired@example.org','gmail');
+$now=time();
+check($o->store($id,'gmail',1,0,['access_token'=>'expired-soon','refresh_token'=>'refresh','expires_at'=>$now+60,'scope'=>'https://mail.google.com/'],$now)===1);
+denied(fn()=>$activation->coordinate($id,1,$load,$neverActivate));
+$id=$a->createPending('activation-scope@example.org','gmail');
+check($o->store($id,'gmail',1,0,['access_token'=>'wrong-scope','refresh_token'=>'refresh','expires_at'=>$now+3600,'scope'=>'openid'],$now)===1);
+denied(fn()=>$activation->coordinate($id,1,$load,$neverActivate));
+$db->query('DELETE FROM Users WHERE id IN (1,2)');
+echo "OAuth IMAP activation contracts passed\n";

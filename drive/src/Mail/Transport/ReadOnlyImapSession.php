@@ -118,6 +118,9 @@ final class ReadOnlyImapSession implements ImapTransport
         return $this->examineState($mailbox)['validity'];
     }
 
+    /** Verify read-only INBOX access without fetching messages or marking them read. */
+    public function verifyInbox(): void { $this->examine('INBOX'); }
+
     public function folders(): array
     {
         $this->ready();

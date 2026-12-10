@@ -26,16 +26,23 @@ final class MailparseMimeDecoder implements MimeDecoder
                 $chunk=fread($spool,16384);
                 if ($chunk===false || ($chunk==='' && !feof($spool))) throw new RuntimeException('MIME read failed.');
                 if ($chunk!=='' && !mailparse_msg_parse($message,$chunk)) throw new RuntimeException('MIME parse failed.');
+                $this->checkStructure(mailparse_msg_get_structure($message),$maxParts);
             }
             $parts=mailparse_msg_get_structure($message);
-            if (!is_array($parts) || count($parts)>$maxParts) throw new RuntimeException('MIME part limit exceeded.');
-            foreach ($parts as $id) {
-                if (!is_string($id) || !preg_match('/\A1(?:\.[1-9][0-9]*){0,11}\z/D',$id)) throw new RuntimeException('MIME nesting limit exceeded.');
-            }
+            $this->checkStructure($parts,$maxParts);
             return $operation($message,$parts,$spool);
         } finally {
             if (is_resource($message)) mailparse_msg_free($message);
             fclose($spool);
+        }
+    }
+
+    /** Check after each parser chunk, limiting growth earlier than a final-only check. */
+    private function checkStructure(mixed $parts,int $maxParts): void
+    {
+        if (!is_array($parts) || count($parts)>$maxParts) throw new RuntimeException('MIME part limit exceeded.');
+        foreach ($parts as $id) {
+            if (!is_string($id) || !preg_match('/\A1(?:\.[1-9][0-9]*){0,11}\z/D',$id)) throw new RuntimeException('MIME nesting limit exceeded.');
         }
     }
 

@@ -26,4 +26,10 @@ $s=source($raw);$out=tmpfile();$rejected=false;
 try {$d->extract($s,'1.2',$out,3);} catch(RuntimeException $e){$rejected=true;}
 check($rejected && ftell($out)===0);
 fclose($s);fclose($out);
+$large="MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=many\r\n\r\n";
+for ($i=0;$i<300;$i++) $large.="--many\r\nContent-Type: text/plain\r\n\r\n".str_repeat('x',100)."\r\n";
+$large.="--many--\r\n";
+$s=source($large);$rejected=false;
+try {$d->inspect($s,1048576,256);} catch(RuntimeException $e){$rejected=true;}
+fclose($s);check($rejected);
 echo "Mailparse MIME contract passed\n";

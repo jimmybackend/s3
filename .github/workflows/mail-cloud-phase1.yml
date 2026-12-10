@@ -9,6 +9,7 @@ on:
       - 'drive/bin/mail_cloud_fresh_candidate.py'
       - 'drive/config/mail-cloud.json.example'
       - 'drive/tests/mail_cloud_phase1*'
+      - 'drive/tests/mail_cloud_quota_parser.py'
       - '.github/workflows/mail-cloud-phase1.yml'
 permissions:
   contents: read
@@ -24,3 +25,4 @@ jobs:
       - run: python3 drive/tests/mail_cloud_phase1_verify.py
       - run: python3 drive/tests/mail_cloud_phase1_fresh_plan.py
       - run: python3 drive/tests/mail_cloud_phase1_fresh_candidate.py
+      - run: python3 drive/tests/mail_cloud_phase1_quota_parser.py

@@ -55,3 +55,7 @@ The AL2023 workflow now builds a disposable image with packages, then runs with 
 ## Verified delivery and next acceptance check
 
 Commit c4c90900130efca33500f5184bae9703ce13268c passed run 48434682370: Postfix 3.7.2-4.amzn2023.0.6 and Dovecot 2.3.20-1.amzn2023.0.4; SMTP recipient/relay rejection and authenticated IMAPS reading after LMTP delivery confirmed by job logs. The next candidate adds a default 500 MiB Maildir quota and a daemon restart/readback plus IMAP quota reporting test. This does not establish quota enforcement, per-user override, systemd boot persistence, or production installation. Those remain gated on further tests.
+
+## Quota response regression
+
+Run 48455392579 on commit 781449f5b4e0cf52c9c12896c3d8aae21b46c89f completed SMTP/LMTP delivery, authentication and post-restart readback, but failed the quota assertion. Python imaplib.getquotaroot returns nested lists (QUOTAROOT and QUOTA), not a flat list of bytes. The corrected parser reads only QUOTA rows and rejects missing or ambiguous STORAGE results. Offline regression tests cover the nested shape. The live default limit remains subject to the next AL2023 run; no production changes were performed.

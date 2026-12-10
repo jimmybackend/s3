@@ -23,10 +23,9 @@ with conn as imap:
     assert status == "OK" and any(isinstance(x, tuple) and b"mail-cloud-lmtp-ci-marker" in x[1] for x in data)
     status, data = imap.getquotaroot("INBOX")
     assert status == "OK", "QUOTA command unavailable"
-    import re
-    quota = b" ".join(x for x in data if isinstance(x, bytes))
-    # imaplib returns QUOTAROOT plus QUOTA response in getquotaroot.
-    match = re.search(rb"STORAGE\s+(\d+)\s+(\d+)", quota)
-    assert match and int(match.group(2)) == 512000, "Unexpected default quota"
-    assert 0 <= int(match.group(1)) <= 512000
+    from mail_cloud_quota_parser import storage_quota
+    used, limit = storage_quota(data)
+    assert limit == 512000, f"Unexpected default quota: {limit} KiB"
+    assert 0 <= used <= limit
+
 print("Message persisted after daemon restart; IMAP quota reports 512000 KiB")

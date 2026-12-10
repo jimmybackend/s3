@@ -37,3 +37,17 @@ CREATE TABLE IF NOT EXISTS MailCloudArchivePreferences (
  CONSTRAINT chk_mail_archive_switches CHECK (received IN (0,1) AND sent IN (0,1) AND attachments IN (0,1) AND periodic_backup IN (0,1)),
  CONSTRAINT chk_mail_archive_interval CHECK (backup_interval_hours IN (24,168,720))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Custom provider endpoints only. Fixed institutional and OAuth profiles are server-owned.
+CREATE TABLE IF NOT EXISTS MailCloudEndpoints (
+ owner_id INT NOT NULL,
+ account_id BIGINT NOT NULL,
+ protocol ENUM('imap','smtp') NOT NULL,
+ host VARCHAR(253) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ port SMALLINT UNSIGNED NOT NULL,
+ security ENUM('implicit_tls','starttls') NOT NULL,
+ login_identity VARCHAR(254) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ PRIMARY KEY (owner_id,account_id,protocol),
+ CONSTRAINT fk_mail_endpoint_account FOREIGN KEY (owner_id,account_id) REFERENCES MailCloudAccounts(owner_id,id) ON DELETE CASCADE,
+ CONSTRAINT chk_mail_endpoint_tls CHECK ((protocol='imap' AND ((port=993 AND security='implicit_tls') OR (port=143 AND security='starttls'))) OR (protocol='smtp' AND ((port=465 AND security='implicit_tls') OR (port=587 AND security='starttls'))))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

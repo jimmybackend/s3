@@ -20,12 +20,14 @@ final class MailCredentialRepository
             SELECT a.owner_id,a.id,?,? FROM MailCloudAccounts a JOIN Users u ON u.id=a.owner_id
             WHERE a.owner_id=? AND a.id=? AND u.userstatus='Activo' AND a.status IN ('pending','reauth_required')
             AND ((a.provider IN ('gmail','microsoft') AND ? IN ('oauth_access','oauth_refresh'))
-            OR (a.provider IN ('institutional','custom') AND ? IN ('imap_password','smtp_password')))
+            OR (a.provider='institutional' AND ? IN ('imap_password','smtp_password'))
+            OR (a.provider='custom' AND ? IN ('imap_password','smtp_password') AND
+                (SELECT COUNT(*) FROM MailCloudEndpoints e WHERE e.owner_id=a.owner_id AND e.account_id=a.id)=2))
             ON DUPLICATE KEY UPDATE envelope=VALUES(envelope)");
         if (!$stmt) throw new RuntimeException('Credential statement unavailable.');
         try {
             $ownerId=$this->ownerId;
-            $stmt->bind_param('ssiiss',$purpose,$envelope,$ownerId,$accountId,$purpose,$purpose);
+            $stmt->bind_param('ssiisss',$purpose,$envelope,$ownerId,$accountId,$purpose,$purpose,$purpose);
             if (!$stmt->execute() || $stmt->affected_rows<1) throw new RuntimeException('Credential storage denied.');
         } finally { $stmt->close(); }
     }

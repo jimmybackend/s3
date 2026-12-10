@@ -2,8 +2,11 @@
 declare(strict_types=1);
 if (getenv('MAIL_CLOUD_DB_CI')!=='YES') exit(2);
 mysqli_report(MYSQLI_REPORT_ERROR|MYSQLI_REPORT_STRICT);
-foreach (['MailCredentialCipher','MailCredentialKeyring','MailCredentialRotationRepository','MailCredentialRepository','MailAccountRepository','MailArchivePreferencesRepository'] as $name) require_once __DIR__.'/../src/Mail/Accounts/'.$name.'.php';
+foreach (['MailCredentialCipher','MailCredentialKeyring','MailCredentialRotationRepository','MailCredentialRepository','MailAccountRepository','MailArchivePreferencesRepository','MailEndpointRepository'] as $name) require_once __DIR__.'/../src/Mail/Accounts/'.$name.'.php';
 require_once __DIR__.'/../src/Mail/MailArchivePreferences.php';
+require_once __DIR__.'/../src/Mail/Transport/MailEndpoint.php';
+use ArcadeCloud\Drive\Mail\Transport\MailEndpoint;
+use ArcadeCloud\Drive\Mail\Accounts\MailEndpointRepository;
 use ArcadeCloud\Drive\Mail\Accounts\{MailCredentialCipher,MailCredentialKeyring,MailCredentialRotationRepository,MailCredentialRepository,MailAccountRepository,MailArchivePreferencesRepository};
 use ArcadeCloud\Drive\Mail\MailArchivePreferences;
 function check(bool $ok):void {if (!$ok) throw new RuntimeException('Database contract failed');}
@@ -21,7 +24,21 @@ denied(fn()=>(new MailAccountRepository($db,3))->createPending('inactive@example
 $oldKey=random_bytes(32);$newKey=random_bytes(32);
 $cipher=new MailCredentialCipher('ci',$oldKey);
 $c=new MailCredentialRepository($db,1,$cipher);$d=new MailCredentialRepository($db,2,$cipher);
+$e=new MailEndpointRepository($db,1);$f=new MailEndpointRepository($db,2);
+$imap=new MailEndpoint('imap.example.org',993,'imap','implicit_tls');
+$smtp=new MailEndpoint('smtp.example.org',587,'smtp','starttls');
+denied(fn()=>$c->store($id,'imap_password','before-configuration'));
+denied(fn()=>$f->store($id,$imap,'ci@example.org'));
+denied(fn()=>$f->store($other,$imap,'ci@example.org'));
+$e->store($id,$imap,'incoming@example.org');
+denied(fn()=>$c->store($id,'imap_password','incomplete-configuration'));
+$e->store($id,$smtp,'outgoing@example.org');
+$endpoints=$e->listEndpoints($id);
+check(count($endpoints)===2 && $endpoints[0]['login_identity']==='incoming@example.org' && $endpoints[1]['port']===587);
+check($f->listEndpoints($id)===[]);
+denied(fn()=>$e->store($id,new MailEndpoint('other.example.org',993,'imap','implicit_tls'),'other@example.org'));
 $c->store($id,'imap_password','synthetic-secret');
+denied(fn()=>$e->store($id,$smtp,'outgoing@example.org'));
 check($c->readForSetup($id,'imap_password')==='synthetic-secret');
 denied(fn()=>$d->readForSetup($id,'imap_password'));
 denied(fn()=>$d->store($id,'imap_password','different'));
@@ -52,4 +69,5 @@ check($b->listAccounts()===[]);denied(fn()=>$d->readForSetup($other,'oauth_refre
 $db->query("DELETE FROM Users WHERE id=1");
 check((int)$db->query("SELECT COUNT(*) FROM MailCloudCredentials WHERE owner_id=1")->fetch_row()[0]===0);
 check((int)$db->query("SELECT COUNT(*) FROM MailCloudArchivePreferences WHERE owner_id=1")->fetch_row()[0]===0);
+check((int)$db->query("SELECT COUNT(*) FROM MailCloudEndpoints WHERE owner_id=1")->fetch_row()[0]===0);
 echo "MariaDB owner isolation, encryption, preferences and cascade contracts passed\n";

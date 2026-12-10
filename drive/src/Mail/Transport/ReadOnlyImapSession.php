@@ -373,6 +373,40 @@ class ReadOnlyImapSession implements ImapTransport
         }
     }
 
+    /** Bounded ascending UID scan for scheduled copies, without opening message content. */
+    public function archiveWindow(string $mailbox, ?int $previousValidity, int $after): array
+    {
+        $state = $this->mailboxState($mailbox);
+        $validity = $state['validity'];
+        $after = $previousValidity === $validity ? $after : 0;
+        if ($state['exists'] === 0) return ['validity'=>$validity, 'through'=>$after, 'uids'=>[], 'more'=>false];
+        if ($state['next'] === null || $after > $state['next'] - 1) {
+            throw new RuntimeException('Archive mailbox UID cursor unavailable.');
+        }
+        $latest = $state['next'] - 1;
+        $upper = min($latest, $after + 500);
+        if ($upper === $after) return ['validity'=>$validity, 'through'=>$after, 'uids'=>[], 'more'=>false];
+
+        $uids = null;
+        $lower = $after + 1;
+        foreach ($this->command("UID SEARCH UID $lower:$upper") as $row) {
+            if (!preg_match('/^\* SEARCH(?: ([0-9 ]+))?$/i', $row, $matches)) continue;
+            if ($uids !== null) throw new RuntimeException('Duplicate IMAP search response.');
+            $uids = [];
+            foreach (explode(' ', trim($matches[1] ?? '')) as $token) {
+                if ($token === '') continue;
+                $uid = (int)$token;
+                if ($uid < $lower || $uid > $upper) throw new RuntimeException('IMAP search UID outside range.');
+                $uids[$uid] = $uid;
+            }
+        }
+        if ($uids === null) throw new RuntimeException('Archive search response unavailable.');
+        sort($uids, SORT_NUMERIC);
+        $selected = array_slice($uids, 0, 3);
+        $through = count($uids) > count($selected) ? $selected[2] : $upper;
+        return ['validity'=>$validity, 'through'=>$through, 'uids'=>$selected, 'more'=>$through < $latest];
+    }
+
     public function fetchRaw(string $mailbox,int $uidValidity,int $uid,mixed $destination,int $maxBytes): void
     {
         if ($uid<1 || $uid>4294967295 || $maxBytes<1 || $maxBytes>26214400 || !is_resource($destination)) throw new RuntimeException('Invalid IMAP fetch.');

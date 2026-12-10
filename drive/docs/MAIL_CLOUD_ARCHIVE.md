@@ -33,3 +33,20 @@ El PR #686 incorpora el guardado manual y la integración de reconciliación. La
 El cifrado y la restauración local por mensaje están en feature/mail-cloud-phase8-backup, commit 41d0a29be00fe73989e535cd0609c9b9a6abb21d. Sus pruebas usan claves sintéticas y son reproducibles con drive/tests/mail_cloud_phase8_backup.php. Para continuar, integrar la rama de cifrado con el trabajador de respaldo y su manifiesto, reutilizar la coordinación CLI de ArcadeCloud y guardar los puntos de avance por carpeta. Ver MAIL_CLOUD_BACKUP.md en esa rama. La prueba de restauración debe verificar tanto los bytes como el registro de identidad de cada objeto antes de habilitar la programación.
 
 La fase 8 sigue abierta. Los tres intervalos de respaldo, las tareas periódicas, la reconciliación automática y las fases 9 y 10 quedan pendientes.
+
+## Archivado programado de EML
+
+El trabajador guarda recibidos y enviados por cuenta usando la misma ubicación, reserva y cuota del guardado manual. Incluye los mensajes históricos y los nuevos. Solo consulta la bandeja de entrada y la carpeta que el servidor IMAP identifica como Enviados. Guarda el EML íntegro, incluidos sus adjuntos en el propio EML. La extracción automática de los adjuntos a archivos independientes queda pendiente.
+
+Cada llamada atiende una cuenta y una carpeta, busca en un tramo de hasta 500 UID y guarda hasta tres mensajes en orden ascendente. Registra el avance después de confirmar cada copia y conserva el cursor en un reintento. Un cambio de UIDVALIDITY comienza un recorrido nuevo. La exclusión por propietario coincide con Correo y el envío, y las reservas completadas se reutilizan también para guardados manuales. Cuando la cuenta alcanza la cuota se aplaza la tarea una hora. Las cuentas sin autorización activa quedan fuera de la cola. Cada ejecución informa el resultado en el servicio systemd, sin imprimir direcciones, contenido ni secretos.
+
+Para una instalación autorizada, aplica el esquema idempotente y prueba la ejecución CLI como el usuario efectivo de PHP-FPM con el entorno administrado de Drive. El instalador requiere ese usuario explícitamente y escribe las unidades apagadas:
+
+```bash
+sudo bash drive/bin/install_mail_cloud_archive_timer.sh --run-user=USUARIO_PHP_FPM
+sudo systemctl enable --now arcadecloud-mail-archive.timer
+```
+
+Activa **Permitir que cada usuario programe copias de recibidos y enviados** desde el panel de superusuario de Correo, junto con la bandeja y el guardado en Drive. Cada usuario elige sus carpetas en **Mis cuentas → Archivado automático**. El trabajador requiere ambas autorizaciones. Usa `journalctl -u arcadecloud-mail-archive.service` para revisar las ejecuciones. Se puede detener el temporizador o desactivar la opción global sin perder los puntos de avance.
+
+El respaldo cifrado programado, la descarga automática de adjuntos en archivos separados y la integración con Tareas quedan pendientes.

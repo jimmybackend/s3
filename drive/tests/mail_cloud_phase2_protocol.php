@@ -63,6 +63,12 @@ if ($mode==='imap') {
         check(stream_get_contents($out)==="From: ci@example.org\r\nSubject: test\r\n\r\nhello\r\n");
         fclose($out);
     }
+    check($session->archiveWindow('INBOX', 77, 2) === [
+        'validity'=>77, 'through'=>22, 'uids'=>[3, 17, 22], 'more'=>true,
+    ]);
+    check($session->archiveWindow('INBOX', 77, 22) === [
+        'validity'=>78, 'through'=>99, 'uids'=>[7], 'more'=>false,
+    ]);
     check($session->updateMessages('INBOX',77,[42],'read',null) === ['updated'=>1]);
     foreach ([
         [77,[42],'flag','Mailbox UIDVALIDITY changed.'],

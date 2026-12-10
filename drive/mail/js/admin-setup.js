@@ -8,7 +8,10 @@ class MailAdminSetup {
     this.reload = panel.querySelector('[data-reload]');
     this.saveButton = panel.querySelector('[data-save]');
     this.retry = panel.querySelector('[data-retry]');
-    this.archiveSetting = panel.querySelector('[data-mail-archive-setting]');
+    this.archiveSettings = {
+      archive_enabled: panel.querySelector('[data-mail-archive-setting]'),
+      automatic_archive_enabled: panel.querySelector('[data-mail-automatic-archive-setting]'),
+    };
     this.diagnosticsPanel = panel.querySelector('[data-mail-diagnostics]');
     this.flags = ['enabled', 'desktop_setup_enabled', 'institutional', 'custom', 'runtime_enabled'];
   }
@@ -89,10 +92,12 @@ class MailAdminSetup {
     try {
       this.settings = await this.request({action: 'read'});
       for (const flag of this.flags) this.fields[flag].checked = this.settings[flag];
-      const archiveSupported = typeof this.settings.archive_enabled === 'boolean';
-      this.archiveSetting.hidden = !archiveSupported;
-      this.fields.archive_enabled.disabled = !archiveSupported;
-      this.fields.archive_enabled.checked = this.settings.archive_enabled === true;
+      for (const [flag, label] of Object.entries(this.archiveSettings)) {
+        const supported = typeof this.settings[flag] === 'boolean';
+        label.hidden = !supported;
+        this.fields[flag].disabled = !supported;
+        this.fields[flag].checked = this.settings[flag] === true;
+      }
       this.showMailboxes();
       this.feedback(this.settings.exists ? '' : 'Se creará la configuración al guardar.', 'info');
       this.fieldset.disabled = this.saveButton.disabled = false;
@@ -149,7 +154,9 @@ class MailAdminSetup {
       mailboxes: this.fields.mailboxes.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean),
     };
     for (const flag of this.flags) settings[flag] = this.fields[flag].checked;
-    if (!this.fields.archive_enabled.disabled) settings.archive_enabled = this.fields.archive_enabled.checked;
+    for (const flag of Object.keys(this.archiveSettings)) {
+      if (!this.fields[flag].disabled) settings[flag] = this.fields[flag].checked;
+    }
     const password = this.fields.password.value;
     this.fields.password.value = '';
     this.busy = this.fieldset.disabled = this.saveButton.disabled = true;

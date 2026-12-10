@@ -84,6 +84,14 @@ final class MailRuntimeImap
         });
     }
 
+    public function archiveWindow(int $id, int $revision, string $mailbox, ?int $validity, int $after): array
+    {
+        return $this->run($id, $revision, static function (ImapTransport $session) use ($mailbox, $validity, $after): array {
+            if (!$session instanceof ReadOnlyImapSession) throw new RuntimeException('Archive IMAP session unavailable.');
+            return $session->archiveWindow($mailbox, $validity, $after);
+        });
+    }
+
     public function exportEml(int $id, int $revision, string $mailbox, int $uidValidity, int $uid): array
     {
         ReadOnlyImapSession::validatePage($mailbox, $uid, $uidValidity, 1);

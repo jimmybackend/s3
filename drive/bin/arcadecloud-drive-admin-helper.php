@@ -1394,20 +1394,23 @@ final class ArcadeCloudMailSetupFiles
             'institutional' => ($config->providers->institutional ?? false) === true,
             'custom' => ($config->providers->custom ?? false) === true,
             'archive_enabled' => ($config->archive->enabled ?? false) === true,
+            'automatic_archive_enabled' => ($config->archive->automatic_enabled ?? false) === true,
             'assignments' => $config->institutional_entitlements ?? new stdClass(),
         ];
     }
 
     public function save(array $request): array
     {
-        if (array_diff(array_keys($request), ['revision', 'owner_id', 'mailboxes', 'initialize_keys', 'archive_enabled', ...self::FLAGS]) !== []
+        if (array_diff(array_keys($request), ['revision', 'owner_id', 'mailboxes', 'initialize_keys', 'archive_enabled', 'automatic_archive_enabled', ...self::FLAGS]) !== []
             || !is_string($request['revision'] ?? null) || !is_bool($request['initialize_keys'] ?? null)
             || !is_int($request['owner_id'] ?? null) || $request['owner_id'] < 1 || $request['owner_id'] > 2147483647
             || !is_array($request['mailboxes'] ?? null) || !array_is_list($request['mailboxes'])) {
             throw new RuntimeException('Solicitud de correo inválida.');
         }
-        if (array_key_exists('archive_enabled', $request) && !is_bool($request['archive_enabled'])) {
-            throw new RuntimeException('Interruptor de archivo de correo inválido.');
+        foreach (['archive_enabled', 'automatic_archive_enabled'] as $flag) {
+            if (array_key_exists($flag, $request) && !is_bool($request[$flag])) {
+                throw new RuntimeException('Interruptor de archivo de correo inválido.');
+            }
         }
         foreach (self::FLAGS as $flag) {
             if (!is_bool($request[$flag] ?? null)) throw new RuntimeException('Interruptor de correo inválido.');
@@ -1429,10 +1432,11 @@ final class ArcadeCloudMailSetupFiles
             $config->providers->institutional = $request['institutional'];
             $config->providers->custom = $request['custom'];
 
-            if (array_key_exists('archive_enabled', $request)) {
+            foreach (['archive_enabled'=>'enabled', 'automatic_archive_enabled'=>'automatic_enabled'] as $flag => $field) {
+                if (!array_key_exists($flag, $request)) continue;
                 $config->archive ??= new stdClass();
                 if (!$config->archive instanceof stdClass) throw new RuntimeException('Configuración de archivo de correo inválida.');
-                $config->archive->enabled = $request['archive_enabled'];
+                $config->archive->$field = $request[$flag];
                 $config->archive->quota_bytes ??= 524288000;
             }
 

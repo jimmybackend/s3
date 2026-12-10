@@ -25,3 +25,11 @@ La operación usa archive.enabled y archive.quota_bytes del archivo externo de c
 - Fases 9 y 10. Administración institucional, instalador de servidor nuevo, auditoría de operación, recuperación y documentación final siguen pendientes. Las pruebas reales de correo, AWS y servidor requieren autorización antes de ejecutarse.
 
 Este trabajo no aplica migraciones, no mueve correos de producción y no despliega el módulo.
+
+### Continuación
+
+El borrador #686 conserva el guardado manual y la integración de reconciliación. La consulta del hijo por nombre visible queda dentro del archivador. Los demás consumidores conservan su repositorio de carpetas de siempre. Los resultados anteriores en 1f1780c13c22eca5f10eb25307a52a41e0bcf153 incluyeron MariaDB, S3 simulado y los contratos de almacenamiento. El filtro de Android se activó en ese commit debido al archivo compartido FolderRepository.php. El diff actualizado de este PR deja fuera ese archivo sin cambiar filtros de validación.
+
+El cifrado y la restauración local por mensaje están en feature/mail-cloud-phase8-backup, commit 41d0a29be00fe73989e535cd0609c9b9a6abb21d. Sus pruebas usan claves sintéticas y son reproducibles con drive/tests/mail_cloud_phase8_backup.php. Para continuar, integrar la rama de cifrado con el trabajador de respaldo y su manifiesto, reutilizar la coordinación CLI de ArcadeCloud y guardar los puntos de avance por carpeta. Ver MAIL_CLOUD_BACKUP.md en esa rama. La prueba de restauración debe verificar tanto los bytes como el registro de identidad de cada objeto antes de habilitar la programación.
+
+La fase 8 sigue abierta. Los tres intervalos de respaldo, las tareas periódicas, la reconciliación automática y las fases 9 y 10 quedan pendientes.

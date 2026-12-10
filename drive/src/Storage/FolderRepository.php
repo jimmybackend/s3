@@ -23,24 +23,6 @@ final class FolderRepository
         return $rows;
     }
 
-    public function findVisibleChild(int $userId, string $parent, string $name): ?string
-    {
-        $stmt = $this->db->prepare("SELECT Prefix,AccessType FROM S3Folders
-            WHERE user_id_=? AND ParentPrefix=? AND Nombre=? AND Found=1 LIMIT 2");
-        if (!$stmt) throw new RuntimeException('No se pudo localizar la carpeta de destino.');
-        try {
-            $stmt->bind_param('iss', $userId, $parent, $name);
-            if (!$stmt->execute()) throw new RuntimeException('No se pudo localizar la carpeta de destino.');
-            $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-            if (count($rows) > 1 || ($rows !== [] && $rows[0]['AccessType'] !== 'normal')) {
-                throw new RuntimeException('La carpeta de destino está protegida o es ambigua.');
-            }
-            return $rows[0]['Prefix'] ?? null;
-        } finally {
-            $stmt->close();
-        }
-    }
-
     /** All direct children, never the descendants of the requested folder. */
     public function listDirectChildren(int $userId, string $parent): array
     {

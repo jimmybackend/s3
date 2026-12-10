@@ -5,6 +5,7 @@ namespace ArcadeCloud\Drive\Mail\Archive;
 use ArcadeCloud\Drive\Core\DriveApplication;
 use ArcadeCloud\Drive\Mail\MailArchiveLayout;
 use ArcadeCloud\Drive\Mail\Setup\MailDesktopConfig;
+use ArcadeCloud\Drive\View\FileViewHelper;
 use RuntimeException;
 
 final class MailArchiveStore
@@ -80,12 +81,29 @@ final class MailArchiveStore
         }
         $layout = (new MailArchiveLayout($this->app->userStoragePath()))->destination($owner, $account, $kind);
         $route = $layout['root'];
-        $folders = $this->app->folderRepository();
         foreach ($layout['folders'] as $name) {
-            $child = $folders->findVisibleChild($owner, $route, $name);
+            $child = $this->findVisibleChild($owner, $route, $name);
             $route = $child ?? $this->app->folderMutationService()->create($owner, $route, $name)['ruta'];
         }
         return $route;
+    }
+
+    private function findVisibleChild(int $owner, string $parent, string $name): ?string
+    {
+        $stmt = $this->app->db()->prepare("SELECT Prefix,AccessType FROM S3Folders
+            WHERE user_id_=? AND ParentPrefix=? AND Nombre=? AND Found=1 LIMIT 2");
+        if (!$stmt) throw new RuntimeException('No se pudo localizar la carpeta de destino.');
+        try {
+            $stmt->bind_param('iss', $owner, $parent, $name);
+            if (!$stmt->execute()) throw new RuntimeException('No se pudo localizar la carpeta de destino.');
+            $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+            if (count($rows) > 1 || ($rows !== [] && FileViewHelper::isLocked($rows[0]))) {
+                throw new RuntimeException('La carpeta de destino está protegida o es ambigua.');
+            }
+            return $rows[0]['Prefix'] ?? null;
+        } finally {
+            $stmt->close();
+        }
     }
 
     private function requireWritable(int $owner, string $route): void
@@ -96,7 +114,7 @@ final class MailArchiveStore
             $stmt->bind_param('is', $owner, $route);
             for ($depth = 0; $depth < 64 && $route !== $root; $depth++) {
                 if (!str_starts_with($route, $root) || !$stmt->execute() || !($row = $stmt->get_result()->fetch_assoc())
-                    || $row['AccessType'] !== 'normal' || !is_string($row['ParentPrefix']) || strlen($row['ParentPrefix']) >= strlen($route)) {
+                    || FileViewHelper::isLocked($row) || !is_string($row['ParentPrefix']) || strlen($row['ParentPrefix']) >= strlen($route)) {
                     throw new RuntimeException('Archive destination unavailable.');
                 }
                 $route = $row['ParentPrefix'];

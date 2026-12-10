@@ -102,7 +102,7 @@ final class MailArchiveStore
         }
     }
 
-    private function verifiedHistorySource(int $owner, int $catalogId): mixed
+    private function verifiedHistorySource(int $owner, int $catalogId, bool $immutable = false, ?string &$verifiedVersion = null): mixed
     {
         $this->requireEnabled();
         $reference = (new MailHistoryIndex($this->app->db(), $owner))->reference($catalogId);
@@ -118,10 +118,13 @@ final class MailArchiveStore
             || $catalog->isContentBlocked(bin2hex($reference['content_hash']))) {
             throw new RuntimeException('Archived message unavailable.', 403);
         }
+        $version = $reference['version_id'] ?? null;
+        if ($immutable) $version = $this->lockedVersion($route.$object, $version);
+        $verifiedVersion = $version;
         $target = tmpfile();
         if ($target === false) throw new RuntimeException('Archive spool unavailable.');
         try {
-            if (!(new MailBackupObjectReader($this->app->s3(), $this->app->bucket()))->read($route.$object, $target, (int)$reference['bytes'])
+            if (!(new MailBackupObjectReader($this->app->s3(), $this->app->bucket()))->read($route.$object, $target, (int)$reference['bytes'], $version)
                 || !fflush($target)
                 || !hash_equals($reference['content_hash'], (string)hash_file('sha256', stream_get_meta_data($target)['uri'], true))
                 || !rewind($target)) {
@@ -132,6 +135,35 @@ final class MailArchiveStore
             fclose($target);
             throw $error;
         }
+    }
+
+    public function historyProof(int $owner, int $catalogId, bool $immutable): array
+    {
+        $version = null;
+        $source = $this->verifiedHistorySource($owner, $catalogId, $immutable, $version);
+        try {
+            $digest = hash_file('sha256', stream_get_meta_data($source)['uri'], true);
+            if (!is_string($digest)) throw new RuntimeException('Archive digest unavailable.');
+            return ['digest'=>$digest, 'version'=>$version];
+        } finally {
+            fclose($source);
+        }
+    }
+
+    private function lockedVersion(string $key, ?string $previous): string
+    {
+        $request = ['Bucket'=>$this->app->bucket(), 'Key'=>$key];
+        if ($previous !== null) $request['VersionId'] = $previous;
+        $head = $this->app->s3()->headObject($request);
+        $version = $head['VersionId'] ?? null;
+        $date = $head['ObjectLockRetainUntilDate'] ?? null;
+        $expires = $date instanceof \DateTimeInterface ? $date->getTimestamp() : (is_string($date) ? strtotime($date) : false);
+        if (($head['ObjectLockMode'] ?? '') !== 'COMPLIANCE' || !is_string($version) || $version === '' || $version === 'null'
+            || ($previous !== null && $version !== $previous) || strlen($version) > 1024
+            || $expires === false || $expires <= time() + 60) {
+            throw new RuntimeException('Se requiere una versión protegida y vigente del archivo en S3.');
+        }
+        return $version;
     }
 
     public function saveBackup(int $owner, int $account, int $revision, array $messageIdentity, array $source, MailCredentialKeyring $keys): array

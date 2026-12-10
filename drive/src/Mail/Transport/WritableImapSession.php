@@ -59,6 +59,57 @@ final class WritableImapSession extends ReadOnlyImapSession
         return ['updated'=>count($uids)];
     }
 
+    /** One immutable INBOX UID. Never runs an unscoped EXPUNGE. */
+    public function retainArchivedInbox(int $uidValidity, int $uid, string $digest, bool $apply): string
+    {
+        self::validatePage('INBOX', $uid, $uidValidity, 1);
+        if (strlen($digest) !== 32) throw new RuntimeException('Invalid retention digest.');
+        $state = $this->mailboxState('INBOX');
+        if ($state['validity'] !== $uidValidity) throw new RuntimeException('Mailbox UIDVALIDITY changed.');
+
+        if (!$this->containsRetentionUid($uid)) return 'missing';
+
+        $source = tmpfile();
+        if ($source === false) throw new RuntimeException('Retention spool unavailable.');
+        try {
+            $this->fetchRaw('INBOX', $uidValidity, $uid, $source, MailMessageReader::RAW_LIMIT);
+            if (!fflush($source) || !hash_equals($digest, (string)hash_file('sha256', stream_get_meta_data($source)['uri'], true))) {
+                throw new RuntimeException('IMAP bytes differ from the S3 archive.');
+            }
+        } finally {
+            fclose($source);
+        }
+        if (!$apply) return 'verified';
+
+        $supported = false;
+        foreach ($this->command('CAPABILITY') as $row) {
+            if (preg_match('/^\* CAPABILITY .*\bUIDPLUS(?: |$)/i', $row)) $supported = true;
+        }
+        if (!$supported) throw new RuntimeException('UID EXPUNGE unavailable for this mailbox.');
+        $state = $this->mailboxState('INBOX', true);
+        if ($state['validity'] !== $uidValidity) throw new RuntimeException('Mailbox UIDVALIDITY changed.');
+        $this->command("UID STORE $uid +FLAGS.SILENT (\Deleted)");
+        $this->command("UID EXPUNGE $uid");
+        if ($this->containsRetentionUid($uid)) throw new RuntimeException('Local removal could not be confirmed.');
+        return 'removed';
+    }
+
+    private function containsRetentionUid(int $uid): bool
+    {
+        $searched = false;
+        foreach ($this->command("UID SEARCH UID $uid:$uid") as $row) {
+            if (preg_match('/^\* SEARCH(?: ([0-9 ]+))?$/iD', $row, $match)) {
+                if ($searched) throw new RuntimeException('Duplicate retention search response.');
+                $searched = true;
+                $found = trim($match[1] ?? '');
+                if ($found !== '' && $found !== (string)$uid) throw new RuntimeException('Unexpected retention UID.');
+            }
+        }
+        if (!$searched) throw new RuntimeException('Retention search unavailable.');
+        return $found !== '';
+
+    }
+
     public function appendSent(mixed $message, int $bytes, string $messageId): string
     {
         if (!is_resource($message) || $bytes < 1 || $bytes > 26214400

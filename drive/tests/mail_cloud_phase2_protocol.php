@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-foreach (['MailEndpoint','MailWire','MailSasl','MailTlsSessionGuard','ImapTransport','SmtpTransport','ReadOnlyImapSession','WritableImapSession','SmtpSubmissionSession'] as $class) {
+foreach (['MailEndpoint','MailWire','MailSasl','MailTlsSessionGuard','ImapTransport','MailMessageReader','SmtpTransport','ReadOnlyImapSession','WritableImapSession','SmtpSubmissionSession'] as $class) {
     require_once __DIR__.'/../src/Mail/Transport/'.$class.'.php';
 }
 use ArcadeCloud\Drive\Mail\Transport\{MailEndpoint,WritableImapSession,SmtpSubmissionSession};
@@ -70,6 +70,9 @@ if ($mode==='imap') {
     check($session->archiveWindow('INBOX', 77, 22) === [
         'validity'=>78, 'through'=>99, 'uids'=>[7], 'more'=>false,
     ]);
+    $digest = hash('sha256', "From: ci@example.org\r\nSubject: test\r\n\r\nhello\r\n", true);
+    check($session->retainArchivedInbox(77,42,$digest,false) === 'verified');
+    check($session->retainArchivedInbox(77,42,$digest,true) === 'removed');
     check($session->updateMessages('INBOX',77,[42],'read',null) === ['updated'=>1]);
     foreach ([
         [77,[42],'flag','Mailbox UIDVALIDITY changed.'],

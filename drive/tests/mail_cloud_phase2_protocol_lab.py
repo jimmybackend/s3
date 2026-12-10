@@ -118,6 +118,17 @@ def run(mode, context, ca):
                         command(b"UID SEARCH UID 3:99", b"* SEARCH 80 22 3 17\r\n")
                         command(b'EXAMINE "INBOX"', b"* 1 EXISTS\r\n* OK [UIDVALIDITY 78] valid\r\n* OK [UIDNEXT 100] next\r\n")
                         command(b"UID SEARCH UID 1:99", b"* SEARCH 7\r\n")
+                        for apply in (False, True):
+                            command(b'EXAMINE "INBOX"', single_mailbox)
+                            command(b"UID SEARCH UID 42:42", b"* SEARCH 42\r\n")
+                            command(b'EXAMINE "INBOX"', single_mailbox)
+                            command(b"UID FETCH 42 (UID BODY.PEEK[])", b"* 1 FETCH (UID 42 BODY[] {" + str(len(EML)).encode() + b"}\r\n" + EML + b")\r\n")
+                            if apply:
+                                command(b"CAPABILITY", b"* CAPABILITY IMAP4rev1 UIDPLUS\r\n")
+                                command(b'SELECT "INBOX"', single_mailbox)
+                                command(b"UID STORE 42 +FLAGS.SILENT (\\Deleted)", b"")
+                                command(b"UID EXPUNGE 42", b"* 1 EXPUNGE\r\n")
+                                command(b"UID SEARCH UID 42:42", b"* SEARCH\r\n")
                         command(b'SELECT "INBOX"', single_mailbox)
                         command(b"UID FETCH 42 (UID)", b"* 1 FETCH (UID 42)\r\n")
                         command(b"UID STORE 42 +FLAGS.SILENT (\\Seen)", b"")

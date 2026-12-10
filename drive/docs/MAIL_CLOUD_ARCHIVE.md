@@ -56,3 +56,13 @@ El respaldo cifrado programado y la integración con Tareas quedan pendientes.
 Con el guardado en Drive habilitado, **Correo → Historial en S3** muestra las copias EML indexadas. Abrir una copia usa el catálogo privado de Drive y verifica el tamaño y la huella antes de mostrar el mensaje o extraer un adjunto. Las copias no dependen de que el original siga en IMAP. La lista identifica la cuenta a la que pertenecía cada copia, incluso después de desvincularla. Los archivos movidos o protegidos desde Drive se consultan mediante los permisos normales de Drive.
 
 Las copias antiguas anteriores a este índice siguen disponibles en Drive. Volver a guardar un mensaje con el mismo destino recupera su reserva y lo incorpora al historial. Los adjuntos individuales y los respaldos cifrados se conservan en sus carpetas correspondientes.
+
+## Retención del buzón local
+
+El comando de retención trabaja con una cuenta institucional y un único UID de INBOX por invocación. La edad se cuenta desde que se registró la copia EML en Drive. Por defecto, compara la copia de S3 con los bytes que aún devuelve IMAP, sin cambiar flags ni eliminar nada:
+
+```bash
+php drive/bin/mail_cloud_local_retention.php --owner 7 --account 13 --days 30
+```
+
+El modo explícito `--apply` exige una versión S3 con Object Lock en modo COMPLIANCE vigente. Protege la copia durante la operación, registra la versión en MariaDB y verifica UIDVALIDITY y contenido antes de usar UID EXPUNGE sobre ese UID. La lectura del historial utiliza la versión registrada si existe. No modifica el objeto ni configura Object Lock. El operador debe verificar la política y los permisos S3 para la versión y autorizar la aplicación en su instalación. Ningún temporizador ejecuta el borrado.

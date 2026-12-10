@@ -236,3 +236,40 @@ foreach (['generation'=>0,'expires_at'=>1120,'granted_scope'=>'openid'] as $fiel
     denied(fn()=>$admission->requireImap($oauthRuntime,array_replace($runtimeToken,[$field=>$value]),1000));
 denied(fn()=>$admission->requireImap($runtimeAccount,$runtimeToken,1000));
 echo "Mail runtime admission policy contracts passed\n";
+
+
+// Runtime database snapshot integration. Explicit ready fixture only in disposable CI.
+require_once __DIR__.'/../src/Mail/Accounts/MailRuntimeSnapshotRepository.php';
+$db->query("INSERT INTO Users VALUES (1,'Activo'),(2,'Activo')");
+$fixture=$setup->create('runtime@example.org',$imap,'incoming','runtime-password',$smtp,'outgoing','runtime-smtp');
+$snapshot=new \ArcadeCloud\Drive\Mail\Accounts\MailRuntimeSnapshotRepository($db,1);
+$otherSnapshot=new \ArcadeCloud\Drive\Mail\Accounts\MailRuntimeSnapshotRepository($db,2);
+denied(fn()=>$snapshot->imap($fixture,1));
+// Test fixture is not an application activation path.
+$db->query("UPDATE MailCloudAccounts SET status='ready' WHERE owner_id=1 AND id=".(int)$fixture);
+$row=$snapshot->imap($fixture,1);
+check($row['id']===$fixture && $row['owner_id']===1 && $row['config_revision']===1);
+check($row['purpose']==='imap_password' && $row['host']==='imap.example.org' && $row['port']===993);
+check($row['login_identity']==='incoming' && $row['generation']===null);
+check($row['envelope']!=='runtime-password' && $cipher->decrypt(1,$fixture,'imap_password',$row['envelope'])==='runtime-password');
+$admission->requireImap($row,null,1000);
+denied(fn()=>$otherSnapshot->imap($fixture,1));
+denied(fn()=>$snapshot->imap($fixture,2));
+$db->query("UPDATE Users SET userstatus='Inactivo' WHERE id=1");
+denied(fn()=>$snapshot->imap($fixture,1));
+$db->query("UPDATE Users SET userstatus='Activo' WHERE id=1");
+check($a->disable($fixture));
+denied(fn()=>$snapshot->imap($fixture,1));
+$oauthFixture=$a->createPending('runtime-oauth@example.org','gmail');
+check($o->store($oauthFixture,'gmail',1,0,['access_token'=>'runtime-access','refresh_token'=>'runtime-refresh','expires_at'=>4600,'scope'=>'https://mail.google.com/'],1000)===1);
+denied(fn()=>$snapshot->imap($oauthFixture,1));
+$db->query("UPDATE MailCloudAccounts SET status='ready' WHERE owner_id=1 AND id=".(int)$oauthFixture);
+$row=$snapshot->imap($oauthFixture,1);
+check($row['purpose']==='oauth_access' && $row['generation']===1 && $row['expires_at']===4600 && $row['host']===null);
+check($cipher->decrypt(1,$oauthFixture,'oauth_access',$row['envelope'])==='runtime-access');
+$admission->requireImap($row,$row,1000);
+denied(fn()=>$admission->requireImap($row,$row,4500));
+$db->query("DELETE FROM MailCloudCredentials WHERE owner_id=1 AND account_id=".(int)$oauthFixture." AND purpose='oauth_access'");
+denied(fn()=>$snapshot->imap($oauthFixture,1));
+$db->query('DELETE FROM Users WHERE id IN (1,2)');
+echo "Mail runtime snapshot database contracts passed\n";

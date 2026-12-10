@@ -1,0 +1,61 @@
+# Esforzados Mail Cloud en ArcadeCloud Drive
+
+Guía para una instalación de pruebas y para revisar la futura activación autorizada. La bandeja y el envío están en main. El archivador manual está en el PR #686 y el respaldo programado aún no está integrado.
+
+## Versiones del repositorio
+
+| Componente | Punto de referencia |
+| --- | --- |
+| Bandeja | PR #684. Squash d08e6b02be8c7370590c6082d696c43891786567 |
+| Envío | PR #685. Squash 38383718f2bc1d7b682fe659cd710ed662c579bb |
+| Archivo manual | PR #686 |
+| Cifrado y restauración local | Prueba con claves desechables y archivos locales |
+| Administración institucional y auditoría de producción | Pendientes |
+
+La integración ejecutó PHP 8.5, Dovecot y Postfix en un laboratorio AL2023, MariaDB desechable y contratos de seguridad. El navegador trabajó con un servidor simulado. Las pruebas de Drive usaron el SDK de AWS con respuestas simuladas. No se ha verificado la entrega real de Gmail, Microsoft o SES ni la configuración productiva.
+
+## Instalación y actualización en un laboratorio
+
+1. Fija el commit de Drive que quieras probar y conserva el SHA anterior.
+2. Revisa el catálogo de tablas, el esquema firmado de Users.id y los propietarios existentes. Crea una copia privada de la base y de las configuraciones protegidas.
+3. Verifica las extensiones mysqli, sodium, cURL, mbstring, DOM y mailparse. Usa PHP 8.5 para la matriz validada. Comprueba el espacio de temporales y el usuario efectivo del proceso de correo.
+4. Usa los modos documentados en [MAIL_CLOUD_DEPLOYMENT_GATES.md](MAIL_CLOUD_DEPLOYMENT_GATES.md) para cliente o adopción. El instalador completo de un servidor nuevo continúa pendiente.
+5. Usa el actualizador autenticado de ArcadeCloud o el migrador CLI con el entorno administrado del nodo. Verifica la preparación de MariaDB en Acerca de y valida las tablas con un usuario de prueba.
+6. Conserva deshabilitados los interruptores en el primer arranque. Prueba la apertura de Correo desde el icono, el aislamiento por usuario y que el escritorio pueda iniciar sin solicitar recursos del módulo.
+7. Habilita cada capacidad en el laboratorio por separado. Comprueba sesiones, CSRF, carga multipart, respuesta sin caché, salida TLS restringida, concurrencia y límites de temporales. Usa credenciales sintéticas.
+
+## Configuración operativa
+
+La configuración vive en /etc/arcadecloud-drive/mail-cloud.json. Las claves cifradas y el material de OAuth se cargan desde mail-keys.json y mail-oauth-secrets.json, respectivamente. Los archivos permanecen fuera de la raíz web, con permisos y propiedad controlados. Mantén los secretos en el entorno o archivo autorizado del nodo. La configuración de demostración está en drive/config/mail-cloud.json.example.
+
+| Capacidad | Controles principales |
+| --- | --- |
+| Registro | enabled, desktop_setup_enabled y providers |
+| Configuración OAuth | desktop_oauth_enabled, proveedores y callback exacto |
+| Bandeja | runtime_enabled, proveedor y, para cuentas institucionales, asignación del buzón |
+| Envío | submission_enabled, identidad del remitente, proveedor, autorización SMTP y permisos de OAuth cuando correspondan |
+| SES | institutional.smtp.enabled, STARTTLS, asignación del remitente y credenciales SMTP dedicadas |
+| Guardado manual | archive.enabled, archive.quota_bytes y destino activo del propietario |
+| Respaldo programado | backup.enabled. Conservar deshabilitado mientras se integra el trabajador |
+
+El cliente no administra dominios, buzones ni cuotas de Dovecot. La preparación de SES y los cambios de Postfix, Dovecot, Fail2ban, Nginx o AWS corresponden a una operación autorizada por separado. Usa los límites del pool aislado y los perfiles de salida del nodo antes de activar el acceso en producción.
+
+## Uso
+
+Abre Correo desde ArcadeCloud OS. Elige una cuenta y verifica su IMAP si está pendiente. Selecciona una carpeta o la bandeja unificada. La búsqueda consulta el proveedor por tramos. La selección y las operaciones de marca, archivo y papelera se aplican a los mensajes seleccionados de una cuenta y una carpeta.
+
+En Redactar, selecciona la cuenta remitente y completa Para, CC o CCO. Puedes guardar el cuerpo como borrador, usar contactos y una firma por cuenta y añadir hasta diez adjuntos de un total de 18 MiB. Al volver a abrir un borrador, selecciona nuevamente sus adjuntos. Usa Consultar resultado si el envío se interrumpe. Revisa el resultado y Enviados antes de preparar otro mensaje con el mismo contenido. Aceptación SMTP indica que el servidor aceptó el mensaje, y el resultado de los destinatarios o de la copia en Enviados puede ser parcial.
+
+En el commit que incluya el archivador, abre un mensaje y usa Guardar en Drive para almacenar el EML o uno de sus adjuntos. Selecciona una carpeta propia o la ruta predeterminada de Email. Una repetición utiliza la misma reserva de objeto. El cifrado local de prueba está descrito en [MAIL_CLOUD_BACKUP.md](MAIL_CLOUD_BACKUP.md).
+
+## Despliegue y rollback después de autorización
+
+Prepara una ventana, fija el SHA y toma respaldo de los datos y permisos. Despliega con la configuración deshabilitada. Activa solamente los proveedores y capacidades cuyo flujo haya pasado el laboratorio y una prueba real expresamente aprobada. Mide memoria, CPU, disco, latencia, solicitudes S3 y errores en el nodo que vaya a servir Correo. Confirma los paquetes de Mailparse y TLS de ese nodo. Mantén apagado el respaldo periódico hasta validar la restauración y el consumo.
+
+Para volver atrás, deshabilita los interruptores del módulo autorizados para la operación, restaura el SHA anterior y verifica el escritorio. Conserva las migraciones y sus datos durante el rollback de código hasta que se evalúe su retención. Conserva el registro de intentos SMTP para evitar duplicados después de un resultado incierto, y los IDs de claves que todavía aparezcan en respaldos. No elimines archivos S3 ni buzones como parte de una reversión de la interfaz.
+
+## Siguiente verificación
+
+1. Completar el archivado automático y el trabajador CLI de respaldos por cuenta. Guardar puntos por carpeta y UID, retención, recuperación de revocaciones y registro en Tareas.
+2. Implementar el administrador institucional con operaciones permitidas y privilegios mínimos. Ejercitarlo en un servidor desechable antes de exponerlo.
+3. Completar la auditoría de seguridad y consumo en EC2 pequeña. Preparar la prueba real de correo, DNS y SES, junto con un ensayo documentado de rollback y de restauración.

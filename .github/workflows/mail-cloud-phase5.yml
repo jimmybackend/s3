@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'drive/mail/**'
+      - 'drive/bin/mail_cloud_backup_cipher.php'
+      - 'drive/tests/mail_cloud_phase8_backup.php'
       - 'drive/src/Mail/**'
       - 'drive/bin/arcadecloud-drive-admin-helper.php'
       - 'drive/src/Admin/PrivilegedServerHelper.php'
@@ -36,3 +38,4 @@ jobs:
       - run: php drive/tests/mail_cloud_phase5_oauth_profile.php && node --check drive/mail/js/oauth-setup.js
       - run: php drive/tests/mail_cloud_phase5_oauth_secret.php
       - run: node --check drive/mail/js/admin-setup.js && php drive/tests/mail_cloud_phase5_admin_setup.php
+      - run: php drive/tests/mail_cloud_phase8_backup.php && php drive/bin/mail_cloud_backup_cipher.php --help

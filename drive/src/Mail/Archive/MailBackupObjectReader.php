@@ -15,12 +15,12 @@ final class MailBackupObjectReader
     {
     }
 
-    public function read(string $key, mixed $target, int $size): bool
+    public function read(string $key, mixed $target, int $size, ?string $version = null): bool
     {
         try {
-            $response = $this->s3->getObject([
-                'Bucket'=>$this->bucket, 'Key'=>$key, 'Range'=>'bytes=0-'.$size, '@http'=>['stream'=>true],
-            ]);
+            $request = ['Bucket'=>$this->bucket, 'Key'=>$key, 'Range'=>'bytes=0-'.$size, '@http'=>['stream'=>true]];
+            if ($version !== null) $request['VersionId'] = $version;
+            $response = $this->s3->getObject($request);
         } catch (AwsException $error) {
             if ($error->getStatusCode() === 404) return false;
             throw $error;

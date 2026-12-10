@@ -594,6 +594,22 @@ if (is_file(__DIR__.'/../../vendor/autoload.php')) {
         check($history->reference($first['id'])['object_name'] === $reserved);
         $db->query("UPDATE FileS3 SET AccessType='secure' WHERE id_=".(int)$first['id']);
         check($history->page(null)['messages'] === []);
+        require_once __DIR__.'/../src/Mail/Archive/MailLocalRetentionRepository.php';
+        $retention = new \ArcadeCloud\Drive\Mail\Archive\MailLocalRetentionRepository($db);
+        check($retention->candidate(1, $outboundId, 30) === null);
+        $db->query("UPDATE FileS3 SET AccessType='normal' WHERE id_=".(int)$first['id']);
+        $db->query("UPDATE MailCloudAccounts SET provider='institutional' WHERE id=".(int)$outboundId);
+        $db->query("UPDATE MailCloudHistory SET archived_at=DATE_SUB(NOW(), INTERVAL 31 DAY) WHERE catalog_id=".(int)$first['id']);
+        check($retention->candidate(2, $outboundId, 30) === null);
+        $candidate = $retention->candidate(1, $outboundId, 30);
+        check((int)$candidate['uid'] === 42 && (int)$candidate['uid_validity'] === 77);
+        $retention->journal(1, $outboundId, $candidate, 'fixture-version', 'prepared');
+        check($history->reference($first['id'])['version_id'] === 'fixture-version');
+        check($retention->candidate(1, $outboundId, 30) !== null);
+        $retention->journal(1, $outboundId, $candidate, 'fixture-version', 'removed');
+        check($retention->candidate(1, $outboundId, 30) === null);
+        $db->query("UPDATE MailCloudAccounts SET provider='custom' WHERE id=".(int)$outboundId);
+
 
     } finally {
         fclose($eml);

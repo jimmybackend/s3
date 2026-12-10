@@ -124,6 +124,16 @@ final class MailRuntimeImap
         }, true);
     }
 
+    public function retainArchivedInbox(int $id, int $revision, int $validity, int $uid, string $digest, bool $apply): string
+    {
+        $result = $this->run($id, $revision,
+            static function (ImapTransport $session) use ($validity, $uid, $digest, $apply): array {
+                if (!$session instanceof WritableImapSession) throw new RuntimeException('Retention IMAP session unavailable.');
+                return ['outcome'=>$session->retainArchivedInbox($validity, $uid, $digest, $apply)];
+            }, true);
+        return $result['outcome'];
+    }
+
     public function sentCopy(int $id, int $revision, mixed $source, int $bytes, string $messageId): string
     {
         $result = $this->run($id, $revision, static function (ImapTransport $session) use ($source, $bytes, $messageId): array {

@@ -83,3 +83,13 @@ sudo bash drive/bin/install_mail_cloud_receipt_trigger.sh \
 ```
 
 Las unidades trabajan sobre el buzón institucional que usa Maildir. Las cuentas externas permanecen en el temporizador IMAP normal. El disparador no cambia la entrega de Postfix ni Dovecot y no borra correos.
+
+## Inventario de un buzón institucional
+
+El operador puede consultar un buzón concreto antes de habilitar otras funciones o preparar su administración:
+
+```bash
+sudo python3 drive/bin/mail_cloud_institutional_inventory.py --mailbox inf@example.org
+```
+
+El resultado informa si Postfix lista el dominio, si la consulta al mapa institucional encontró el destinatario y si Dovecot reconoce al usuario y reporta su cuota. Expresa la cuota en KiB y omite rutas, credenciales y mensajes. Un mapa alternativo queda como no verificado y debe identificarse en el servidor antes de incorporar altas o cambios de cuota.

@@ -160,7 +160,7 @@ final class SessionManager
         $this->start();
         session_regenerate_id(true);
         // A fresh login starts a new authentication context. Native login reapplies its policy below.
-        unset($_SESSION['native_issued_at'], $_SESSION['native_last_seen'], $_SESSION['native_credential_fingerprint']);
+        unset($_SESSION['native_issued_at'], $_SESSION['native_last_seen'], $_SESSION['native_credential_fingerprint'], $_SESSION['mail_oauth_pending_v1'], $_SESSION['mail_setup_csrf'], $_SESSION['mail_setup_last_attempt']);
 
         $_SESSION['usuario'] = $email;
         $_SESSION['user_id'] = $userId;

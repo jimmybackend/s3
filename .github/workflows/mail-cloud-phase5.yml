@@ -28,3 +28,4 @@ jobs:
       - run: node --check drive/mail/js/custom-setup.js && node drive/tests/mail_cloud_phase5_custom_form.js
       - run: php drive/tests/mail_cloud_phase5_institutional.php
       - run: php drive/tests/mail_cloud_phase5_oauth_profile.php && node --check drive/mail/js/oauth-setup.js
+      - run: php drive/tests/mail_cloud_phase5_oauth_secret.php

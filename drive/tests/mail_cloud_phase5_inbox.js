@@ -92,6 +92,15 @@ const Inbox = vm.runInContext('MailInbox', context);
     before_uid: 60, uid_validity: 7, search: 'teología', filter: 'unread',
   });
   assert.equal(inbox.more.hidden, true);
+  const entry = (id, keys, account = '1', mailbox = 'INBOX') => ({
+    message: {uid: id, uid_validity: 7, thread_keys: keys}, account: {id: account}, mailbox,
+  });
+  const conversation = inbox.threadGroups([
+    entry(3, ['sibling']), entry(2, ['root', 'sibling']), entry(1, ['root']),
+    entry(5, ['root'], '2'), entry(6, ['root'], '1', 'Sent'), entry(7, []),
+  ]);
+  assert.deepEqual(Array.from(conversation, group => Array.from(group, row => row.message.uid)),
+    [[3, 2, 1], [5], [6], [7]]);
   console.log('Mail inbox cursors, unified accounts and sandbox rendering contracts passed');
 })().catch(error => {
   console.error(error);

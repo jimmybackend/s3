@@ -143,3 +143,10 @@ button:focus-visible{outline:3px solid #0866ad;outline-offset:2px}
 @media (max-width: 720px) {
   .mail-inbox .mail-folders > [data-inbox-account-status], .mail-inbox .mail-sidebar-heading { grid-column: 1 / -1; }
 }
+
+
+.mail-inbox .mail-thread-option { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.mail-inbox-thread { border: 1px solid #cbd9e7; border-radius: 6px; padding: 8px; }
+.mail-inbox-thread summary { cursor: pointer; overflow-wrap: anywhere; }
+.mail-inbox-thread summary.mail-unread { font-weight: 700; }
+.mail-inbox-thread[open] > ul { margin-top: 7px; }

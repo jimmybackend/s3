@@ -61,12 +61,12 @@ def run(mode, context, ca):
                         ))
 
                         def summary_headers(uid, raw, uid_first=True):
-                            section = b"BODY[HEADER.FIELDS (FROM TO SUBJECT DATE CONTENT-TYPE CONTENT-DISPOSITION)]"
+                            section = b"BODY[HEADER.FIELDS (FROM TO SUBJECT DATE CONTENT-TYPE CONTENT-DISPOSITION MESSAGE-ID REFERENCES IN-REPLY-TO)]"
                             identity = f"UID {uid}".encode()
                             prefix = b"* 1 FETCH (" + (identity + b" " if uid_first else b"")
                             suffix = b")\r\n" if uid_first else b" " + identity + b")\r\n"
                             command(b"UID FETCH " + str(uid).encode()
-                                    + b" (UID BODY.PEEK[HEADER.FIELDS (FROM TO SUBJECT DATE CONTENT-TYPE CONTENT-DISPOSITION)]<0.4096>)",
+                                    + b" (UID BODY.PEEK[HEADER.FIELDS (FROM TO SUBJECT DATE CONTENT-TYPE CONTENT-DISPOSITION MESSAGE-ID REFERENCES IN-REPLY-TO)]<0.4096>)",
                                     prefix + section + b"<0> {" + str(len(raw)).encode() + b"}\r\n" + raw + suffix)
 
                         command(b'EXAMINE "INBOX"', b"* 1 EXISTS\r\n* OK [UIDVALIDITY 77] valid\r\n* OK [UIDNEXT 43] next\r\n")
@@ -94,7 +94,7 @@ def run(mode, context, ca):
                         sparse_mailbox()
                         command(b"UID SEARCH UID 9501:10000", b"* SEARCH 9999 10000\r\n")
                         command(b"UID FETCH 10000 (UID FLAGS RFC822.SIZE)", b"* 3 FETCH (UID 10000 FLAGS () RFC822.SIZE 50)\r\n")
-                        summary_headers(10000, b"From: ci@example.org\r\nTo: receiver@example.org\r\nSubject: test\r\n folded\r\nContent-Type: multipart/mixed; boundary=a\r\n\r\n")
+                        summary_headers(10000, b"From: ci@example.org\r\nTo: receiver@example.org\r\nSubject: test\r\n folded\r\nMessage-ID: <test@ci.example.org>\r\nReferences: <root@ci.example.org>\r\nContent-Type: multipart/mixed; boundary=a\r\n\r\n")
                         sparse_mailbox()
                         command(b"UID SEARCH UID 9500:9999", b"* SEARCH 9999\r\n")
                         for lower in [9000, 8500, 8000]:

@@ -9,7 +9,7 @@ use RuntimeException;
  */
 class ReadOnlyImapSession implements ImapTransport
 {
-    private const SUMMARY_HEADERS = 'FROM TO SUBJECT DATE CONTENT-TYPE CONTENT-DISPOSITION';
+    private const SUMMARY_HEADERS = 'FROM TO SUBJECT DATE CONTENT-TYPE CONTENT-DISPOSITION MESSAGE-ID REFERENCES IN-REPLY-TO';
     private const SUMMARY_HEADER_BYTES = 4096;
 
     protected MailWire $wire;
@@ -298,8 +298,8 @@ class ReadOnlyImapSession implements ImapTransport
                     continue;
                 }
                 $fields = explode(' ', strtoupper($literal[1][0]));
-                if (count($fields) !== 6 || array_diff($fields, explode(' ', self::SUMMARY_HEADERS))
-                    || count(array_unique($fields)) !== 6 || (int)$literal[2][0] > self::SUMMARY_HEADER_BYTES) {
+                $expectedFields = explode(' ', self::SUMMARY_HEADERS);
+                if (count($fields) !== count($expectedFields) || array_diff($expectedFields, $fields) || (int)$literal[2][0] > self::SUMMARY_HEADER_BYTES) {
                     throw new RuntimeException('Unexpected IMAP header literal.');
                 }
                 $stage = fopen('php://memory', 'w+b');
@@ -331,7 +331,7 @@ class ReadOnlyImapSession implements ImapTransport
 
     private static function parseSummaryHeaders(string $raw): array
     {
-        $fields = ['from'=>null, 'to'=>null, 'subject'=>null, 'date'=>null, 'has_attachments'=>null];
+        $fields = ['from'=>null, 'to'=>null, 'subject'=>null, 'date'=>null, 'has_attachments'=>null, 'thread_keys'=>[]];
         if ($raw !== "\r\n" && !str_ends_with($raw, "\r\n\r\n")) return $fields;
         $unfolded = preg_replace('/\r\n[ \t]+/', ' ', $raw);
         foreach (explode("\r\n", $unfolded) as $line) {
@@ -345,6 +345,15 @@ class ReadOnlyImapSession implements ImapTransport
                     if (is_string($decoded)) $value = $decoded;
                 }
                 $fields[$name] = preg_replace('/[\x00-\x1f\x7f]/', ' ', $value);
+            }
+            if (in_array($name, ['message-id', 'references', 'in-reply-to'], true)) {
+                preg_match_all('/<[^<>\s@]+@[^<>\s@]+>/', $value, $identifiers);
+                $limit = $name === 'message-id' ? 1 : 19;
+                foreach (array_slice($identifiers[0], 0, $limit) as $identifier) {
+                    if (strlen($identifier) <= 254 && count($fields['thread_keys']) < 24) {
+                        $fields['thread_keys'][] = hash('sha256', $identifier);
+                    }
+                }
             }
             if (($name === 'content-type' && preg_match('/^multipart\/mixed(?:\s*;|$)/i', $value))
                 || ($name === 'content-disposition' && preg_match('/^attachment(?:\s*;|$)/i', $value))) {

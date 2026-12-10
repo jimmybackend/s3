@@ -33,7 +33,7 @@ final class MailAccountRepository
     {
         if (($afterId!==null && $afterId<0) || $limit<1 || $limit>100) throw new RuntimeException('Invalid mail account page.');
         $cursor=$afterId??0;
-        $stmt=$this->db->prepare("SELECT a.id,a.owner_id,a.email,a.provider,a.status FROM MailCloudAccounts a INNER JOIN Users u ON u.id=a.owner_id AND u.userstatus='Activo' WHERE a.owner_id=? AND a.id>? ORDER BY a.id LIMIT ?");
+        $stmt=$this->db->prepare("SELECT a.id,a.owner_id,a.email,a.provider,a.status,a.config_revision FROM MailCloudAccounts a INNER JOIN Users u ON u.id=a.owner_id AND u.userstatus='Activo' WHERE a.owner_id=? AND a.id>? ORDER BY a.id LIMIT ?");
         if (!$stmt) throw new RuntimeException('Mail account statement unavailable.');
         try {
             $ownerId=$this->ownerId;
@@ -41,7 +41,7 @@ final class MailAccountRepository
             if (!$stmt->execute()) throw new RuntimeException('Mail account listing failed.');
             $result=$stmt->get_result();$rows=[];
             while ($row=$result->fetch_assoc()) {
-                $row['id']=(int)$row['id'];$row['owner_id']=(int)$row['owner_id'];$rows[]=$row;
+                $row['id']=(int)$row['id'];$row['owner_id']=(int)$row['owner_id'];$row['config_revision']=(int)$row['config_revision'];$rows[]=$row;
             }
             return $rows;
         } finally {$stmt->close();}

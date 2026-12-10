@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS MailCloudAccounts (
  email VARCHAR(254) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
  provider ENUM('institutional','custom','gmail','microsoft') NOT NULL,
  status ENUM('pending','ready','reauth_required','disabled') NOT NULL DEFAULT 'pending',
+ config_revision INT UNSIGNED NOT NULL DEFAULT 1,
  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
  PRIMARY KEY (id),

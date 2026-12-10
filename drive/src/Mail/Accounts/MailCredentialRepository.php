@@ -13,12 +13,13 @@ final class MailCredentialRepository
         if ($ownerId<1 || $ownerId>2147483647) throw new RuntimeException('Invalid mail owner.');
     }
 
-    public function store(int $accountId,string $purpose,#[\SensitiveParameter] string $secret): void
+    public function store(int $accountId,string $purpose,#[\SensitiveParameter] string $secret,int $revision): void
     {
+        if ($revision<1) throw new RuntimeException('Invalid configuration revision.');
         $envelope=$this->cipher->encrypt($this->ownerId,$accountId,$purpose,$secret);
         $stmt=$this->db->prepare("INSERT INTO MailCloudCredentials (owner_id,account_id,purpose,envelope)
             SELECT a.owner_id,a.id,?,? FROM MailCloudAccounts a JOIN Users u ON u.id=a.owner_id
-            WHERE a.owner_id=? AND a.id=? AND u.userstatus='Activo' AND a.status IN ('pending','reauth_required')
+            WHERE a.owner_id=? AND a.id=? AND a.config_revision=? AND u.userstatus='Activo' AND a.status IN ('pending','reauth_required')
             AND ((a.provider IN ('gmail','microsoft') AND ? IN ('oauth_access','oauth_refresh'))
             OR (a.provider='institutional' AND ? IN ('imap_password','smtp_password'))
             OR (a.provider='custom' AND ? IN ('imap_password','smtp_password') AND
@@ -27,7 +28,7 @@ final class MailCredentialRepository
         if (!$stmt) throw new RuntimeException('Credential statement unavailable.');
         try {
             $ownerId=$this->ownerId;
-            $stmt->bind_param('ssiisss',$purpose,$envelope,$ownerId,$accountId,$purpose,$purpose,$purpose);
+            $stmt->bind_param('ssiiisss',$purpose,$envelope,$ownerId,$accountId,$revision,$purpose,$purpose,$purpose);
             if (!$stmt->execute() || $stmt->affected_rows<1) throw new RuntimeException('Credential storage denied.');
         } finally { $stmt->close(); }
     }

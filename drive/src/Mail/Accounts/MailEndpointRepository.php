@@ -15,19 +15,19 @@ final class MailEndpointRepository
     }
 
     /** Endpoints cannot be replaced after credentials exist. Future explicit reset must revoke credentials atomically. */
-    public function store(int $accountId,MailEndpoint $endpoint,string $identity): void
+    public function store(int $accountId,MailEndpoint $endpoint,string $identity,int $revision): void
     {
-        if ($accountId<1 || $identity==='' || strlen($identity)>254 || preg_match('/[^\x21-\x7e]/',$identity)) throw new RuntimeException('Invalid endpoint identity.');
+        if ($revision<1 || $accountId<1 || $identity==='' || strlen($identity)>254 || preg_match('/[^\x21-\x7e]/',$identity)) throw new RuntimeException('Invalid endpoint identity.');
         $owner=$this->ownerId;
         $protocol=$endpoint->protocol;$host=strtolower($endpoint->host);$port=$endpoint->port;$security=$endpoint->security;
         // Insert only, never overwrite a hostname that a saved credential might be sent to.
         $stmt=$this->db->prepare("INSERT INTO MailCloudEndpoints (owner_id,account_id,protocol,host,port,security,login_identity)
            SELECT a.owner_id,a.id,?,?,?,?,? FROM MailCloudAccounts a JOIN Users u ON u.id=a.owner_id
-           WHERE a.owner_id=? AND a.id=? AND a.provider='custom' AND a.status='pending' AND u.userstatus='Activo'
+           WHERE a.owner_id=? AND a.id=? AND a.provider='custom' AND a.config_revision=? AND a.status='pending' AND u.userstatus='Activo'
            AND NOT EXISTS (SELECT 1 FROM MailCloudCredentials c WHERE c.owner_id=a.owner_id AND c.account_id=a.id)");
         if (!$stmt) throw new RuntimeException('Endpoint statement unavailable.');
         try {
-            $stmt->bind_param('ssissii',$protocol,$host,$port,$security,$identity,$owner,$accountId);
+            $stmt->bind_param('ssissiii',$protocol,$host,$port,$security,$identity,$owner,$accountId,$revision);
             if (!$stmt->execute() || $stmt->affected_rows!==1) throw new RuntimeException('Endpoint storage denied.');
         } finally {$stmt->close();}
     }

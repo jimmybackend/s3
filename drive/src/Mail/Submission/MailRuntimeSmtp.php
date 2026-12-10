@@ -24,11 +24,23 @@ final class MailRuntimeSmtp
         $this->journal = new MailSubmissionRepository($db, $owner);
     }
 
+    public static function institutionalCredentialsAvailable(): bool
+    {
+        foreach (['ARCADECLOUD_MAIL_SES_SMTP_USERNAME', 'ARCADECLOUD_MAIL_SES_SMTP_PASSWORD'] as $name) {
+            $value = getenv($name);
+            if (!is_string($value) || $value === '') return false;
+        }
+        return true;
+    }
+
     public function send(string $submissionId, int $accountId, int $revision, #[\SensitiveParameter] array $fields, array $attachments = []): array
     {
         $initial = $this->snapshots->smtp($accountId, $revision);
         $config = MailDesktopConfig::load();
         (new MailSmtpAdmission($config, $this->owner))->authorize($initial, time(), true);
+        if ($initial['provider'] === 'institutional' && !self::institutionalCredentialsAvailable()) {
+            throw new RuntimeException('Institutional SMTP credentials unavailable.', 503);
+        }
         $sender = $initial['email'];
         $fields['signature'] = (new MailComposePreferencesRepository($this->db, $this->owner))->signature($accountId, $revision);
         $message = (new MailMimeComposer())->compose($sender, $fields, $submissionId, time(), $attachments);

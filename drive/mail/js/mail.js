@@ -7,7 +7,9 @@ class MailPreviewApplication {
     }
     const panels = [...this.document.querySelectorAll('[data-mail-panel]')];
     if (!panels.some(panel => panel.dataset.mailPanel === view)) return;
+    const changed = panels.some(panel => panel.dataset.mailPanel === view && panel.hidden);
     panels.forEach(panel => { panel.hidden = panel.dataset.mailPanel !== view; });
+    if (changed) this.document.defaultView?.scrollTo(0, 0);
     if (openAdd) {
       const add = this.document.querySelector('[data-mail-add-account]');
       if (add) {
@@ -37,6 +39,13 @@ class MailPreviewApplication {
           menu.querySelector('summary')?.focus();
         }
         this.selectView(button.dataset.mailView, button.hasAttribute?.('data-mail-open-add'));
+        if (button.hasAttribute?.('data-mail-open-admin')) {
+          const setup = this.document.querySelector('#mail-admin-setup');
+          if (setup) {
+            setup.open = true;
+            setup.querySelector('summary')?.focus();
+          }
+        }
       });
     });
     this.document.querySelectorAll('[data-mail-provider]').forEach(button => {

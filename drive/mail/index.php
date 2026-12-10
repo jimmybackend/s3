@@ -32,6 +32,7 @@ $mailArchiveEnabled=false;
 $mailAutomaticArchive=false;
 $mailPeriodicBackup=false;
 $submissionCsrf='';
+$institutionalSubmissionStatus = '';
 $launch=(new \ArcadeCloud\Drive\Mail\MailDesktopLaunch())->load($app->db(),$owner);
 $archivedCatalogId = $_GET['archivo'] ?? '';
 if (!is_string($archivedCatalogId) || !preg_match('/\A[1-9][0-9]{0,18}\z/D', $archivedCatalogId)) $archivedCatalogId = '';
@@ -67,6 +68,14 @@ if ($state==='available') {
                 $session->set('mail_submission_csrf', $submissionCsrf);
             }
         }
+        if ($submissionCsrf !== '' && \ArcadeCloud\Drive\Mail\Setup\MailInstitutionalEntitlements::forSubmission($settings, $owner) !== []) {
+            $institutionalSubmissionStatus = match (true) {
+                !isset($settings['institutional_submission']) => 'El buzón institucional requiere configurar su salida por Amazon SES.',
+                !\ArcadeCloud\Drive\Mail\Submission\MailRuntimeSmtp::institutionalCredentialsAvailable() =>
+                    'PHP-FPM aún no tiene las credenciales SMTP de Amazon SES.',
+                default => '',
+            };
+        }
         $mailArchiveEnabled=($settings['archive']['enabled'] ?? false) === true;
         $mailAutomaticArchive=\ArcadeCloud\Drive\Mail\Archive\MailScheduledArchiveWorker::isEnabled($settings);
         $mailPeriodicBackup=\ArcadeCloud\Drive\Mail\Archive\MailScheduledArchiveWorker::backupEnabled($settings);
@@ -96,10 +105,12 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
 <header class="mail-header">
   <strong>Esforzados Mail Cloud</strong>
   <?php if ($runtimeCsrf === ''): ?><span>Vista preliminar</span><?php endif; ?>
+  <?php if ($state === 'available'): ?>
+    <button class="mail-new-message" type="button" data-mail-view="compose" aria-pressed="false">Redactar</button>
+  <?php endif; ?>
   <details class="mail-navigation" data-mail-disclosure>
     <summary><span aria-hidden="true">☰</span> Herramientas</summary>
     <nav aria-label="Navegación de Correo">
-      <?php if ($submissionCsrf !== ''): ?><button type="button" data-mail-view="compose" aria-pressed="false">Redactar</button><?php endif; ?>
       <button type="button" data-mail-view="inbox" aria-pressed="true">Bandeja de entrada</button>
       <button type="button" data-mail-view="accounts" aria-pressed="false">Mis cuentas</button>
       <button type="button" data-mail-view="tools" aria-pressed="false">Herramientas</button>
@@ -189,7 +200,17 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
 </dialog>
 <?php endif; ?>
 </section>
-<?php if ($submissionCsrf !== '') require __DIR__ . '/compose-view.php'; ?>
+<?php if ($state === 'available' && $submissionCsrf === ''): ?>
+<section class="mail-panel mail-compose" data-mail-panel="compose" hidden>
+  <h2>Redactar correo</h2>
+  <?php if ($adminSetupCsrf !== ''): ?>
+    <p>Activa «Permitir redactar y enviar desde cuentas autorizadas» en Configurar el alta de correo.</p>
+    <button type="button" data-mail-view="tools" data-mail-open-admin>Configurar envío</button>
+  <?php else: ?>
+    <p>El administrador debe habilitar el envío para que puedas redactar desde tus cuentas.</p>
+  <?php endif; ?>
+</section>
+<?php elseif ($submissionCsrf !== ''): require __DIR__ . '/compose-view.php'; endif; ?>
 <script src="js/mail.js?v=<?= (int)filemtime(__DIR__ . '/js/mail.js') ?>"></script>
 <?php if (($mailAutomaticArchive || $mailPeriodicBackup) && $runtimeCsrf !== ''): ?><script src="js/archive-preferences.js?v=<?= (int)filemtime(__DIR__ . '/js/archive-preferences.js') ?>"></script><?php endif; ?>
 <?php if ($adminSetupCsrf !== ''): ?><script src="js/admin-setup.js?v=<?= (int)filemtime(__DIR__ . '/js/admin-setup.js') ?>"></script><?php endif; ?>

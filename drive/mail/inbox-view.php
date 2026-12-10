@@ -1,17 +1,22 @@
 <main class="mail-layout mail-inbox" data-mail-panel="inbox" data-mail-runtime="<?= $e($runtimeCsrf) ?>"<?= $archivedCatalogId !== '' ? ' data-archived-catalog-id="' . $e($archivedCatalogId) . '"' : '' ?><?= !empty($mailArchiveEnabled) ? ' data-mail-archive="true"' : '' ?>>
   <nav class="mail-folders" aria-label="Cuentas y carpetas">
-    <label for="mail-runtime-account">Cuenta</label>
-    <select id="mail-runtime-account" aria-describedby="mail-inbox-account-status" disabled></select>
-    <p id="mail-inbox-account-status" data-inbox-account-status hidden></p>
-    <button type="button" data-inbox-activate hidden>Verificar acceso IMAP</button>
-    <div class="mail-sidebar-heading">
-      <h2>Carpetas</h2>
-      <button class="mail-icon-button" type="button" data-inbox-folder-refresh title="Actualizar carpetas" aria-label="Actualizar carpetas" hidden><span aria-hidden="true">↻</span></button>
-    </div>
-    <ul data-inbox-folders></ul>
-    <?php if (!empty($mailArchiveEnabled)): ?>
-      <button type="button" data-inbox-history aria-current="false">Historial en S3</button>
-    <?php endif; ?>
+    <details class="mail-accounts-folders" data-inbox-sidebar open>
+      <summary><span data-inbox-sidebar-label>Cuentas y carpetas</span></summary>
+      <div class="mail-folder-controls">
+        <label for="mail-runtime-account">Cuenta</label>
+        <select id="mail-runtime-account" aria-describedby="mail-inbox-account-status" disabled></select>
+        <p id="mail-inbox-account-status" data-inbox-account-status hidden></p>
+        <button type="button" data-inbox-activate hidden>Verificar acceso IMAP</button>
+        <div class="mail-sidebar-heading">
+          <h2>Carpetas</h2>
+          <button class="mail-icon-button" type="button" data-inbox-folder-refresh title="Actualizar carpetas" aria-label="Actualizar carpetas" hidden><span aria-hidden="true">↻</span></button>
+        </div>
+        <ul data-inbox-folders></ul>
+        <?php if (!empty($mailArchiveEnabled)): ?>
+          <button type="button" data-inbox-history aria-current="false">Historial en S3</button>
+        <?php endif; ?>
+      </div>
+    </details>
   </nav>
   <section class="mail-list" aria-label="Mensajes">
     <div class="mail-list-heading">
@@ -64,7 +69,9 @@
     <ul data-inbox-messages></ul>
     <button type="button" data-inbox-more hidden>Cargar más</button>
   </section>
-  <section class="mail-reader" aria-label="Mensaje seleccionado" data-inbox-reader tabindex="-1">
-    <p>Selecciona un mensaje para leerlo.</p>
+  <section class="mail-reader" aria-label="Mensaje seleccionado">
+    <button type="button" class="mail-reader-back" data-inbox-reader-back>‹ Volver a mensajes</button>
+    <div data-inbox-reader tabindex="-1"><p>Selecciona un mensaje para leerlo.</p></div>
+    <p role="status" data-inbox-reader-status></p>
   </section>
 </main>

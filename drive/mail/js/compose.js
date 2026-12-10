@@ -100,7 +100,9 @@ class MailCompose {
     }));
     this.sendButton.disabled = !this.accounts.length;
     this.saveButton.disabled = !this.accounts.length;
-    this.feedback.textContent = this.accounts.length ? '' : 'No hay cuentas autorizadas para enviar mensajes.';
+    this.feedback.textContent = this.accounts.length ? '' : (
+      this.root.dataset.institutionalSubmissionStatus || 'Ninguna cuenta tiene un remitente SMTP autorizado.'
+    );
   }
 
   async loadDrafts() {

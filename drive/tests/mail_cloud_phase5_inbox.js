@@ -7,6 +7,7 @@ function element() {
     children: [],
     attributes: {},
     classList: {add() {}, toggle() {}},
+    focus() { this.focused = true; },
     addEventListener(type, handler) { this[type] = handler; },
     removeAttribute(key) { delete this.attributes[key]; },
     setAttribute(key, value) { this.attributes[key] = value; },
@@ -59,6 +60,11 @@ const Inbox = vm.runInContext('MailInbox', context);
     action: 'page', account: '9007199254740993', revision: '2', mailbox: 'INBOX', before_uid: 5000, uid_validity: 7,
   });
   await inbox.openMessage({uid: 42, uid_validity: 7});
+  assert.equal(root.dataset.mailReading, 'true');
+  inbox.activeMessage = element();
+  inbox.returnToMessages();
+  assert.equal(root.dataset.mailReading, undefined);
+  assert.equal(inbox.activeMessage.focused, true);
   const frame = inbox.reader.children[1];
   assert.equal(frame.attributes.sandbox, '');
   assert.ok(frame.srcdoc.includes("default-src 'none'"));

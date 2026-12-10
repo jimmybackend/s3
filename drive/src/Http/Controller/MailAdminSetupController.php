@@ -10,6 +10,7 @@ use ArcadeCloud\Drive\Mail\Accounts\MailCredentialKeyFile;
 use ArcadeCloud\Drive\Mail\Setup\MailCloudSchemaMigrationService;
 use ArcadeCloud\Drive\Mail\Setup\MailDesktopConfig;
 use ArcadeCloud\Drive\Mail\Setup\MailSetupHttpGuard;
+use ArcadeCloud\Drive\Mail\Submission\MailRuntimeSmtp;
 use ArcadeCloud\Drive\Security\SuperAdminReauthenticationService;
 use InvalidArgumentException;
 use JsonException;
@@ -162,6 +163,8 @@ final class MailAdminSetupController
             'configured'=>is_array($config),
             'inbox'=>($config['enabled'] ?? false) && ($config['runtime_enabled'] ?? false),
             'submission'=>($config['enabled'] ?? false) && ($config['submission_enabled'] ?? false),
+            'institutional_smtp_configured'=>isset($config['institutional_submission']),
+            'institutional_smtp_credentials'=>MailRuntimeSmtp::institutionalCredentialsAvailable(),
             'archive'=>($config['enabled'] ?? false) && ($config['archive']['enabled'] ?? false),
         ];
     }

@@ -148,3 +148,50 @@ button:focus-visible{outline:3px solid #0866ad;outline-offset:2px}
 .mail-inbox-thread summary { cursor: pointer; overflow-wrap: anywhere; }
 .mail-inbox-thread summary.mail-unread { font-weight: 700; }
 .mail-inbox-thread[open] > ul { margin-top: 7px; }
+
+.mail-header { position: sticky; top: 0; }
+.mail-new-message {
+  font: inherit;
+  font-weight: 650;
+  color: #07558f;
+  background: #fff;
+  border: 1px solid #fff;
+  border-radius: 6px;
+  min-height: 40px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+.mail-header .mail-new-message[aria-pressed="true"] { background: #d9ebfa; }
+.mail-accounts-folders > summary, .mail-reader .mail-reader-back { display: none; }
+.mail-folder-controls { display: grid; gap: 8px; min-width: 0; }
+.mail-compose .mail-draft-picker { margin-bottom: 12px; }
+.mail-compose .mail-draft-picker label { margin-top: 8px; }
+.mail-compose [data-compose-send] { background: #0866ad; color: white; border-color: #0866ad; font-weight: 650; }
+.mail-compose [data-compose-feedback]:empty, [data-inbox-reader-status]:empty { display: none; }
+
+@media (max-width: 720px) {
+  .mail-header { gap: 6px; padding: 8px; }
+  .mail-header > strong { flex: 1 1 100%; }
+  .mail-header > .mail-navigation { margin-left: auto; }
+  .mail-header .mail-navigation summary { display: flex; align-items: center; gap: 6px; min-height: 40px; }
+  .mail-inbox .mail-folders { display: block; padding: 8px 14px; }
+  .mail-accounts-folders > summary { display: list-item; cursor: pointer; padding: 8px 0; font-weight: 650; }
+  .mail-folder-controls { padding: 8px 0; }
+  .mail-inbox .mail-reader { display: none; }
+  .mail-inbox[data-mail-reading="true"] .mail-list,
+  .mail-inbox[data-mail-reading="true"] .mail-folders { display: none; }
+  .mail-inbox[data-mail-reading="true"] .mail-reader { display: flex; flex-direction: column; gap: 8px; }
+  .mail-reader [data-inbox-reader] { display: flex; flex-direction: column; gap: 8px; }
+  .mail-reader [data-inbox-reader] > p { margin: 0; }
+  .mail-reader .mail-reader-back { display: block; align-self: flex-start; min-height: 40px; }
+  .mail-compose input, .mail-compose textarea, .mail-compose select { font-size: 16px; min-height: 42px; }
+  .mail-compose [name="text"] { min-height: 160px; }
+  .mail-compose .mail-compose-controls {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    padding: 8px 0;
+    background: #f4f7fb;
+  }
+  .mail-compose .mail-compose-controls button { min-height: 44px; }
+}

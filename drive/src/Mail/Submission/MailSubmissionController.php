@@ -2,10 +2,10 @@
 declare(strict_types=1);
 namespace ArcadeCloud\Drive\Mail\Submission;
 
-use ArcadeCloud\Drive\Mail\Accounts\{MailAccountRepository, MailCredentialKeyFile};
+use ArcadeCloud\Drive\Mail\Accounts\{MailAccountRepository, MailCredentialKeyFile, MailRuntimeSnapshotRepository};
 use ArcadeCloud\Drive\Mail\Archive\MailArchiveStore;
 use ArcadeCloud\Drive\Mail\MailRuntimeCapacity;
-use ArcadeCloud\Drive\Mail\Setup\{MailDesktopConfig, MailInstitutionalEntitlements, MailSetupHttpGuard};
+use ArcadeCloud\Drive\Mail\Setup\{MailDesktopConfig, MailSetupHttpGuard};
 use ArcadeCloud\Drive\Security\SessionManager;
 use mysqli;
 use RuntimeException;
@@ -157,16 +157,18 @@ final class MailSubmissionController
     private function accounts(array $config, int $owner): array
     {
         $list = [];
+        $snapshots = new MailRuntimeSnapshotRepository($this->db, $owner);
+        $admission = new MailSmtpAdmission($config, $owner);
+        $now = time();
         foreach ((new MailAccountRepository($this->db, $owner))->listAccounts() as $row) {
             if ($row['status'] !== 'ready') continue;
-            $flag = match ($row['provider']) {
-                'gmail'=>'google_oauth',
-                'microsoft'=>'microsoft_oauth',
-                default=>$row['provider'],
-            };
-            if (($config['providers'][$flag] ?? false) !== true) continue;
-            if ($flag === 'institutional' && (!isset($config['institutional_submission'])
-                || !in_array($row['email'], MailInstitutionalEntitlements::forSubmission($config, $owner), true))) continue;
+            if ($row['provider'] === 'institutional' && !MailRuntimeSmtp::institutionalCredentialsAvailable()) continue;
+            try {
+                $snapshot = $snapshots->smtp((int)$row['id'], (int)$row['config_revision']);
+                $admission->authorize($snapshot, $now, true);
+            } catch (RuntimeException) {
+                continue;
+            }
             $list[] = ['id'=>(string)$row['id'], 'revision'=>(string)$row['config_revision'], 'email'=>$row['email']];
         }
         return $list;

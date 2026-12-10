@@ -23,6 +23,7 @@ class MailInbox {
     this.selectedUids = new Set();
     this.availableFolders = [];
     this.history = root.querySelector('[data-inbox-history]');
+    this.readerStatus = root.querySelector('[data-inbox-reader-status]');
     this.archiveEnabled = root.dataset.mailArchive === 'true';
     this.accounts = [];
     this.messages = [];
@@ -32,6 +33,14 @@ class MailInbox {
   }
 
   bind() {
+    const narrow = this.document.defaultView?.matchMedia('(max-width: 720px)');
+    const sidebar = this.root.querySelector('[data-inbox-sidebar]');
+    if (narrow && sidebar) {
+      const setSidebar = () => { sidebar.open = !narrow.matches; };
+      narrow.addEventListener('change', setSidebar);
+      setSidebar();
+    }
+    this.root.querySelector('[data-inbox-reader-back]')?.addEventListener('click', () => this.returnToMessages());
     this.accountSelect.addEventListener('change', () => this.run(() => this.selectAccount()));
     this.activateButton.addEventListener('click', () => this.run(() => this.activate()));
     this.folderRefresh.addEventListener('click', () => this.run(() => this.loadFolders()));
@@ -107,6 +116,7 @@ class MailInbox {
 
   async run(action) {
     if (this.busy) return;
+    if (this.readerStatus) this.readerStatus.textContent = '';
     this.busy = true;
     this.root.setAttribute('aria-busy', 'true');
     this.accountSelect.disabled = true;
@@ -114,7 +124,9 @@ class MailInbox {
     try {
       await action();
     } catch (error) {
-      this.status.textContent = error.message || 'No se pudo consultar el buzón.';
+      const message = error.message || 'No se pudo consultar el buzón.';
+      this.status.textContent = message;
+      if (this.readerStatus && this.root.dataset.mailReading) this.readerStatus.textContent = message;
     } finally {
       this.busy = false;
       this.accountSelect.disabled = !this.accounts.length;
@@ -259,6 +271,7 @@ class MailInbox {
   }
 
   resetFolder() {
+    delete this.root.dataset.mailReading;
     this.historyMode = false;
     this.history?.setAttribute('aria-current', 'false');
     this.folder = null;
@@ -505,7 +518,10 @@ class MailInbox {
         this.element('span', [message.email || 'Cuenta ' + message.account_id, message.direction === 'sent' ? 'Enviado' : 'Recibido'].join(' · ')),
         this.element('span', [message.sender, message.date_label].filter(Boolean).join(' · '))
       );
-      button.addEventListener('click', () => this.run(() => this.openArchivedMessage(message)));
+      button.addEventListener('click', () => this.run(() => {
+        this.activeMessage = button;
+        return this.openArchivedMessage(message);
+      }));
       const row = this.element('li');
       row.append(button);
       this.messageList.append(row);
@@ -516,16 +532,15 @@ class MailInbox {
   }
 
   async openArchivedMessage(message) {
-    this.reader.replaceChildren(this.element('p', 'Abriendo copia de Drive…'));
+    this.showReader(this.element('p', 'Abriendo copia de Drive…'));
     try {
       const preview = await this.request('history_preview', {catalog_id: message.catalog_id});
       this.renderPreview(preview, message, null, null);
-      if (this.document.defaultView?.matchMedia('(max-width: 720px)').matches) this.reader.focus();
     } catch (error) {
       const retry = this.element('button', 'Reintentar');
       retry.type = 'button';
       retry.addEventListener('click', () => this.run(() => this.openArchivedMessage(message)));
-      this.reader.replaceChildren(this.element('h2', message.subject || 'Copia de Drive'), this.element('p', error.message), retry);
+      this.showReader(this.element('h2', message.subject || 'Copia de Drive'), this.element('p', error.message), retry);
       this.status.textContent = 'No se pudo abrir la copia.';
     }
   }
@@ -534,8 +549,7 @@ class MailInbox {
     this.activeMessage?.removeAttribute('aria-current');
     button?.setAttribute('aria-current', 'true');
     this.activeMessage = button;
-    this.reader.replaceChildren(this.element('p', 'Abriendo mensaje…'));
-    if (this.document.defaultView?.matchMedia('(max-width: 720px)').matches) this.reader.focus();
+    this.showReader(this.element('p', 'Abriendo mensaje…'));
     let preview;
     try {
       preview = await this.request('preview', {
@@ -547,15 +561,31 @@ class MailInbox {
       const retry = this.element('button', 'Reintentar');
       retry.type = 'button';
       retry.addEventListener('click', () => this.run(() => this.openMessage(message, account, mailbox, button)));
-      this.reader.replaceChildren(this.element('h2', message.subject || 'Sin asunto'), help, retry);
+      this.showReader(this.element('h2', message.subject || 'Sin asunto'), help, retry);
       this.status.textContent = '';
       return;
     }
     this.renderPreview(preview, message, account, mailbox);
   }
 
+  showReader(...content) {
+    this.root.dataset.mailReading = 'true';
+    if (this.readerStatus) this.readerStatus.textContent = '';
+    this.reader.replaceChildren(...content);
+    if (this.document.defaultView?.matchMedia('(max-width: 720px)').matches) {
+      this.reader.focus({preventScroll: true});
+      this.document.defaultView.scrollTo(0, 0);
+    }
+  }
+
+  returnToMessages() {
+    delete this.root.dataset.mailReading;
+    const selected = this.activeMessage || this.messageList.querySelector('button');
+    (selected || this.refresh).focus();
+  }
+
   renderPreview(preview, message, account, mailbox) {
-    this.reader.replaceChildren(this.element('h2', preview.headers.subject || message.subject || 'Sin asunto'));
+    this.showReader(this.element('h2', preview.headers.subject || message.subject || 'Sin asunto'));
     const source = account ? {
       account: account.id, revision: account.revision, mailbox, uid: message.uid, uid_validity: message.uid_validity,
     } : {catalog_id: message.catalog_id};

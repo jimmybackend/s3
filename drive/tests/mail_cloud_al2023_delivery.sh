@@ -46,5 +46,6 @@ dovecot stop
 dovecot -c "$tmp/dovecot.conf"
 postfix start
 python3 /repo/drive/tests/mail_cloud_al2023_persistence.py
+PYTHONDONTWRITEBYTECODE=1 python3 /repo/drive/tests/mail_cloud_institutional_admin_live.py "$tmp/dovecot.conf"
 postfix stop
 dovecot stop

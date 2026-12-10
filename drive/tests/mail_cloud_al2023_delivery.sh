@@ -36,6 +36,8 @@ dovecot -c "$tmp/dovecot.conf"
 postfix start
 python3 /repo/drive/tests/mail_cloud_al2023_delivery.py
 php -v
+php --ri mailparse
+php /repo/drive/tests/mail_cloud_phase2_mime.php
 php /repo/drive/tests/mail_cloud_phase2_al2023.php
 php /repo/drive/tests/mail_cloud_phase2_submission.php
 python3 /repo/drive/tests/mail_cloud_phase2_submission_verify.py

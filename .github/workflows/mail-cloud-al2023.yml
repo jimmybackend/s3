@@ -10,6 +10,7 @@ on:
       - 'drive/tests/mail_cloud_quota_parser.py'
       - 'drive/src/Mail/Transport/**'
       - 'drive/tests/mail_cloud_phase2_al2023.php'
+      - 'drive/tests/mail_cloud_phase2_mime.php'
       - 'drive/tests/mail_cloud_phase2_submission.php'
       - 'drive/tests/mail_cloud_phase2_submission_verify.py'
       - '.github/workflows/mail-cloud-al2023.yml'
@@ -25,6 +26,13 @@ jobs:
         run: |
           docker build -t mail-cloud-ci - <<'DOCKERFILE'
           FROM public.ecr.aws/amazonlinux/amazonlinux:2023
-          RUN dnf -y install postfix dovecot openssl python3 shadow-utils php8.5-cli && dnf clean all
+          RUN dnf -y install postfix dovecot openssl python3 shadow-utils php8.5-cli php8.5-devel php8.5-mbstring gcc make autoconf curl-minimal tar gzip && dnf clean all
+          ARG MAILPARSE_VERSION=3.1.9
+          RUN curl --fail --show-error --silent --location --proto '=https' --max-time 120 "https://pecl.php.net/get/mailparse-${MAILPARSE_VERSION}.tgz" -o /tmp/mailparse.tgz && \
+              tar -xzf /tmp/mailparse.tgz -C /tmp && cd "/tmp/mailparse-${MAILPARSE_VERSION}" && \
+              phpize && ./configure --with-php-config="$(command -v php-config)" && make -j2 && make install && \
+              printf 'extension=mailparse.so\n' > /etc/php.d/99-mailparse.ini && \
+              php -r 'exit(phpversion("mailparse") === "3.1.9" ? 0 : 1);' && \
+              rm -rf /tmp/mailparse*
           DOCKERFILE
           docker run --rm --network none --hostname mail.example.com --add-host mail.example.com:127.0.0.1 --cap-drop=NET_RAW -e MAIL_CLOUD_CI_LAB=YES -v "$GITHUB_WORKSPACE:/repo:ro" mail-cloud-ci bash /repo/drive/tests/mail_cloud_al2023_lab.sh

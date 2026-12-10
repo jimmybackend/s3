@@ -1,0 +1,17 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__.'/../src/Mail/Transport/MailEndpoint.php';
+require_once __DIR__.'/../src/Mail/Setup/MailCustomSetupInput.php';
+require_once __DIR__.'/../src/Mail/Setup/MailSetupHttpGuard.php';
+use ArcadeCloud\Drive\Mail\Setup\{MailCustomSetupInput,MailSetupHttpGuard};
+function denied(callable $fn):void {try{$fn();}catch(RuntimeException|InvalidArgumentException){return;}throw new RuntimeException('Invalid request accepted');}
+$data=['email'=>'ci@example.org','imap_host'=>'imap.example.org','imap_port'=>993,'imap_security'=>'implicit_tls','imap_login'=>'incoming','imap_password'=>'synthetic-a','smtp_host'=>'smtp.example.org','smtp_port'=>587,'smtp_security'=>'starttls','smtp_login'=>'outgoing','smtp_password'=>'synthetic-b'];
+$p=MailCustomSetupInput::parse($data);
+if ($p['imap']->port!==993 || $p['smtp']->port!==587 || $p['smtp_password']!=='synthetic-b') throw new RuntimeException('Invalid parsed setup.');
+foreach (['owner_id'=>2,'imap_port'=>'993','smtp_port'=>25,'imap_host'=>'127.0.0.1','smtp_password'=>"bad\nsecret",'email'=>'bad'] as $key=>$value) denied(fn()=>MailCustomSetupInput::parse(array_replace($data,[$key=>$value])));
+$token=str_repeat('a',64);
+$server=['REQUEST_METHOD'=>'POST','CONTENT_TYPE'=>'application/json','HTTP_SEC_FETCH_SITE'=>'same-origin','HTTP_X_MAIL_CSRF'=>$token];
+MailSetupHttpGuard::authorize($server,$token);
+foreach (['REQUEST_METHOD'=>'GET','CONTENT_TYPE'=>'text/plain','HTTP_SEC_FETCH_SITE'=>'cross-site','HTTP_X_MAIL_CSRF'=>'bad'] as $key=>$value) denied(fn()=>MailSetupHttpGuard::authorize(array_replace($server,[$key=>$value]),$token));
+denied(fn()=>MailSetupHttpGuard::authorize($server,''));
+echo "Mail custom input and HTTP guard contracts passed\n";

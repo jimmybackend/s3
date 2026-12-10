@@ -32,7 +32,13 @@ final class MailDesktopConfig
             if (!is_string($raw) || strlen($raw)>16384) throw new RuntimeException('Mail configuration too large.');
             $data=json_decode($raw,true,8,JSON_THROW_ON_ERROR);
             if (!is_array($data) || ($data['schema_version']??null)!==1 || !is_bool($data['enabled']??null)) throw new RuntimeException('Mail configuration invalid.');
-            return ['schema_version'=>1,'enabled'=>$data['enabled']];
+            $result=['schema_version'=>1,'enabled'=>$data['enabled']];
+            // An explicit additional write gate, independent of read-only preview.
+            if (($data['desktop_setup_enabled']??false)===true && ($data['providers']['custom']??false)===true) {
+                $result['desktop_setup_enabled']=true;
+                $result['providers']=['custom'=>true];
+            }
+            return $result;
         } catch (\JsonException $e) {
             throw new RuntimeException('Mail configuration invalid.');
         } finally {fclose($f);}

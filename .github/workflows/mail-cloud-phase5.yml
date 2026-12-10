@@ -24,3 +24,4 @@ jobs:
       - run: node --check drive/js/os-window-manager.js && node drive/tests/mail_cloud_phase5_desktop.js
       - run: node --check drive/mail/js/mail.js && node drive/tests/mail_cloud_phase5_preview.js
       - run: php drive/tests/mail_cloud_phase5_launch.php
+      - run: php drive/tests/mail_cloud_phase5_input.php

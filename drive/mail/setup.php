@@ -1,0 +1,51 @@
+<?php
+declare(strict_types=1);
+use ArcadeCloud\Drive\Mail\Setup\{MailDesktopConfig,MailSetupHttpGuard,MailCustomSetupInput,MailCustomAccountSetup,MailSetupAvailability};
+use ArcadeCloud\Drive\Mail\Accounts\MailCredentialKeyFile;
+ini_set('display_errors','0');
+header('Content-Type: application/json; charset=UTF-8');
+header('Cache-Control: private, no-store');
+header('X-Content-Type-Options: nosniff');
+header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
+require_once dirname(__DIR__).'/app_bootstrap.php';
+$app=\ArcadeCloud\Drive\Core\ApplicationKernel::app();
+$session=$app->session();
+$session->start();
+$status=503;$response=['ok'=>false,'message'=>'Configuración de correo no disponible.'];
+try {
+    if (!$session->isAuthenticated() || $session->userId()<1) throw new RuntimeException('Sesión no disponible.',401);
+    $owner=$session->userId();
+    MailSetupHttpGuard::authorize($_SERVER,(string)$session->get('mail_setup_csrf',''));
+    $config=MailDesktopConfig::load();
+    if (($config['enabled']??false)!==true || ($config['desktop_setup_enabled']??false)!==true) throw new RuntimeException('Configuración deshabilitada.',503);
+    // Session lock limits concurrent submissions from this session. No network call.
+    $now=time();
+    $last=(int)$session->get('mail_setup_last_attempt',0);
+    if ($last>$now-5) throw new RuntimeException('Espera antes de intentar nuevamente.',429);
+    $session->set('mail_setup_last_attempt',$now);
+    $raw=file_get_contents('php://input',false,null,0,65537);
+    if (!is_string($raw) || strlen($raw)>65536) throw new RuntimeException('Solicitud demasiado grande.',413);
+    try {
+        $decoded=json_decode($raw,true,8,JSON_THROW_ON_ERROR);
+        if (!is_array($decoded)) throw new RuntimeException('Invalid JSON.');
+        $input=MailCustomSetupInput::parse($decoded);
+    } catch (Throwable) {throw new RuntimeException('Revisa los datos y los puertos TLS.',400);}
+    $setup=new MailCustomAccountSetup($app->db(),$owner,MailCredentialKeyFile::load(),new MailSetupAvailability($config));
+    $setup->create($input['email'],$input['imap'],$input['imap_login'],$input['imap_password'],$input['smtp'],$input['smtp_login'],$input['smtp_password']);
+    $status=201;$response=['ok'=>true,'status'=>'pending','message'=>'Cuenta registrada. Verificación pendiente.'];
+} catch (Throwable $error) {
+    $code=$error->getCode();
+    if ($error instanceof RuntimeException && in_array($code,[400,401,403,405,413,415,429,503],true)) {
+        $status=$code;
+        $response=['ok'=>false,'message'=>match($code){400=>'Revisa los datos y los puertos TLS.',401=>'Sesión no disponible.',403=>'Solicitud no autorizada.',405=>'Método no permitido.',413=>'Solicitud demasiado grande.',415=>'Formato no permitido.',429=>'Espera antes de intentar nuevamente.',default=>'Configuración de correo no disponible.'}];
+    }
+} finally {
+    foreach (['imap_password','smtp_password'] as $key) {
+        if (isset($input[$key]) && is_string($input[$key])) sodium_memzero($input[$key]);
+        if (isset($decoded[$key]) && is_string($decoded[$key])) sodium_memzero($decoded[$key]);
+    }
+    if (isset($raw) && is_string($raw) && function_exists('sodium_memzero')) sodium_memzero($raw);
+    $session->closeWrite();
+}
+http_response_code($status);
+echo json_encode($response,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);

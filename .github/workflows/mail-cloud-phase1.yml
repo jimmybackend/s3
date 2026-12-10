@@ -1,0 +1,34 @@
+name: Mail Cloud phase 1 contract
+on:
+  pull_request:
+    paths:
+      - 'drive/bin/install_esforzados_mail.sh'
+      - 'drive/bin/mail_cloud_stage.py'
+      - 'drive/bin/mail_cloud_verify.py'
+      - 'drive/bin/mail_cloud_fresh_plan.py'
+      - 'drive/bin/mail_cloud_fresh_candidate.py'
+      - 'drive/config/mail-cloud.json.example'
+      - 'drive/tests/mail_cloud_phase1*'
+      - 'drive/src/Mail/MailArchiveLayout.php'
+      - 'drive/src/Mail/MailArchivePreferences.php'
+      - 'drive/src/Mail/MailLaunchPolicy.php'
+      - 'drive/tests/mail_cloud_quota_parser.py'
+      - '.github/workflows/mail-cloud-phase1.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash drive/tests/mail_cloud_phase1_contract.sh
+      - run: python3 drive/tests/mail_cloud_phase1_stage.py
+
+      - run: python3 drive/tests/mail_cloud_phase1_verify.py
+      - run: python3 drive/tests/mail_cloud_phase1_fresh_plan.py
+      - run: python3 drive/tests/mail_cloud_phase1_fresh_candidate.py
+      - run: python3 drive/tests/mail_cloud_phase1_quota_parser.py
+      - run: php -l drive/src/Mail/MailArchiveLayout.php && php drive/tests/mail_cloud_phase1_archive_layout.php
+      - run: php -l drive/src/Mail/MailLaunchPolicy.php && php drive/tests/mail_cloud_phase1_launch_policy.php
+      - run: php -l drive/src/Mail/MailArchivePreferences.php && php drive/tests/mail_cloud_phase1_archive_preferences.php

@@ -17,6 +17,7 @@ class MailPreviewApplication {
     });
   }
   bind() {
+    this.selectView(this.document.body?.dataset.mailInitialView || 'inbox');
     this.document.querySelectorAll('[data-mail-view]').forEach(button => {
       button.addEventListener('click', () => this.selectView(button.dataset.mailView));
     });

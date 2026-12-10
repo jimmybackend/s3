@@ -17,19 +17,23 @@ if (!$session->isAuthenticated() || $session->userId()<1) {
     echo '<!doctype html><html lang="es"><meta charset="utf-8"><title>Correo</title><p>Sesión no disponible. Inicia sesión nuevamente en ArcadeCloud.</p></html>';
     exit;
 }
+$owner=$session->userId();
 $session->closeWrite();
-// Phase 5 shell preview only. Do not read accounts, credentials or provider configuration yet.
+$launch=(new \ArcadeCloud\Drive\Mail\MailDesktopLaunch())->load($app->db(),$owner);
+$initialView=$launch['view'];
+$state=$launch['state'];
+$e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
 ?><!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Esforzados Mail Cloud</title><link rel="stylesheet" href="css/mail.css"></head>
-<body>
+<body data-mail-initial-view="<?= $e($initialView) ?>">
 <header class="mail-header"><strong>Esforzados Mail Cloud</strong><span>Vista preliminar</span></header>
-<nav class="mail-toolbar" aria-label="Herramientas de correo"><button type="button" data-mail-view="inbox" aria-pressed="true">Bandeja de entrada</button><button type="button" data-mail-view="setup" aria-pressed="false">Agregar cuenta</button><button type="button" data-mail-view="tools" aria-pressed="false">Herramientas</button></nav>
+<nav class="mail-toolbar" aria-label="Herramientas de correo"><button type="button" data-mail-view="inbox" aria-pressed="true">Bandeja de entrada</button><button type="button" data-mail-view="setup" aria-pressed="false">Agregar cuenta</button><button type="button" data-mail-view="accounts" aria-pressed="false">Mis cuentas</button><button type="button" data-mail-view="tools" aria-pressed="false">Herramientas</button></nav>
 <main class="mail-layout" data-mail-panel="inbox">
 <nav class="mail-folders" aria-label="Carpetas previstas">
 <h2>Correo</h2><span>Mis cuentas</span><span>Recibidos</span><span>Enviados</span><span>Borradores</span><span>Archivados</span><span>Papelera</span>
 </nav>
-<section class="mail-list"><h2>Bandeja de entrada</h2><p>El módulo todavía no está habilitado.</p></section>
+<section class="mail-list"><h2>Bandeja de entrada</h2><p><?= $state==='disabled'?'El módulo todavía no está habilitado.':($state==='available'?'La lectura de mensajes se integrará en una fase posterior.':'Configuración o registro de cuentas no disponible. Consulta al administrador.') ?></p></section>
 <section class="mail-reader"><h2>Bienvenido a Correo</h2><p>La aplicación se carga de forma independiente del escritorio. La configuración de cuentas estará disponible después de integrar y validar los controles de acceso.</p><p>No se han consultado buzones ni enviado mensajes.</p></section>
 </main>
 <section class="mail-panel" data-mail-panel="setup" hidden>
@@ -46,6 +50,21 @@ $session->closeWrite();
   <section class="mail-provider-details" data-mail-provider-panel="microsoft" hidden><h3>Microsoft</h3><p>El acceso utilizará OAuth. La compatibilidad con cuentas personales Outlook y Hotmail todavía requiere validación.</p></section>
   <section class="mail-provider-details" data-mail-provider-panel="custom" hidden><h3>IMAP y SMTP personalizado</h3><p>Se configurarán servidores entrante y saliente, puertos TLS, identidades de acceso y credenciales independientes.</p><dl><dt>IMAP</dt><dd>993 TLS / 143 STARTTLS</dd><dt>SMTP</dt><dd>465 TLS / 587 STARTTLS</dd></dl></section>
   <p role="status">Configuración todavía deshabilitada. No se realizan conexiones externas.</p>
+</section>
+<section class="mail-panel" data-mail-panel="accounts" hidden>
+<h2>Mis cuentas</h2>
+<?php if ($state!=='available'): ?>
+<p>El registro de cuentas no está disponible.</p>
+<?php elseif ($launch['accounts']===[]): ?>
+<p>No tienes cuentas registradas.</p>
+<?php else: ?>
+<ul class="mail-account-list">
+<?php foreach ($launch['accounts'] as $account): ?>
+<li><strong><?= $e($account['email']) ?></strong><span><?= $e(match($account['status']){'ready'=>'Configurada','pending'=>'Pendiente de verificación','reauth_required'=>'Requiere autorización','disabled'=>'Deshabilitada'}) ?></span></li>
+<?php endforeach; ?>
+</ul>
+<?php endif; ?>
+<button type="button" data-mail-view="setup">Agregar cuenta</button>
 </section>
 <section class="mail-panel" data-mail-panel="tools" hidden>
   <h2>Herramientas</h2>

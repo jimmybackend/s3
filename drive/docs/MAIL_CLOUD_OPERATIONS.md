@@ -105,3 +105,14 @@ sudo python3 drive/bin/mail_cloud_institutional_admin.py quota inf@escuela.examp
 ```
 
 El alta solicita la contraseña por terminal al aplicar y valida el mapa temporal antes de publicar el destinatario. El cambio de cuota conserva el hash y los demás campos simples del usuario. Cambiar un dominio en Postfix no modifica el MX público. Verifica el DNS autorizado y la cuenta en Dovecot antes de anunciar el buzón.
+
+## Confirmar una entrega en S3
+
+Ejecuta el verificador con el entorno administrado de Drive y un usuario que pueda leer las copias privadas. Primero conserva el `cursor` devuelto. Después de la entrega de un correo de prueba al buzón institucional, repite con `--after` y ese valor.
+
+```bash
+php drive/bin/mail_cloud_verify_receipt.php --owner 7 --account 13
+php drive/bin/mail_cloud_verify_receipt.php --owner 7 --account 13 --after ID_PREVIO
+```
+
+`verified_s3` confirma que existe una copia recibida posterior, que pertenece al usuario y pasa la comparación de tamaño y huella. `no_new_archive` indica que aún no se encontró un archivo posterior. Si la cuenta recibe otros mensajes durante el ensayo, confirma el asunto del mensaje de prueba en **Historial en S3**. El comando no imprime asuntos ni cuerpos, no envía mensajes y no activa el disparador.

@@ -10,6 +10,7 @@ on:
       - 'drive/config/mail-cloud.json.example'
       - 'drive/tests/mail_cloud_phase1*'
       - 'drive/src/Mail/MailArchiveLayout.php'
+      - 'drive/src/Mail/MailLaunchPolicy.php'
       - 'drive/tests/mail_cloud_quota_parser.py'
       - '.github/workflows/mail-cloud-phase1.yml'
 permissions:
@@ -28,3 +29,4 @@ jobs:
       - run: python3 drive/tests/mail_cloud_phase1_fresh_candidate.py
       - run: python3 drive/tests/mail_cloud_phase1_quota_parser.py
       - run: php -l drive/src/Mail/MailArchiveLayout.php && php drive/tests/mail_cloud_phase1_archive_layout.php
+      - run: php -l drive/src/Mail/MailLaunchPolicy.php && php drive/tests/mail_cloud_phase1_launch_policy.php

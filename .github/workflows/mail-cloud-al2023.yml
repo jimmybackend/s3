@@ -6,6 +6,7 @@ on:
       - 'drive/tests/mail_cloud_al2023_lab.sh'
       - 'drive/tests/mail_cloud_al2023_delivery.sh'
       - 'drive/tests/mail_cloud_al2023_delivery.py'
+      - 'drive/tests/mail_cloud_al2023_persistence.py'
       - '.github/workflows/mail-cloud-al2023.yml'
 permissions:
   contents: read

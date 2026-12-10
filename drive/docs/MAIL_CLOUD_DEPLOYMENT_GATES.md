@@ -51,3 +51,7 @@ The separate Mail Cloud AL2023 candidate validation workflow installs packages o
 ## Isolated delivery integration
 
 The AL2023 workflow now builds a disposable image with packages, then runs with Docker --network none, no published ports and a read-only checkout. Synthetic mailbox credentials and a one-day TLS certificate are generated inside the container. It asserts SMTP 550 for unknown recipients and 554 for unauthorized relay, delivers a synthetic message to a known recipient, then reads the message via authenticated IMAPS with hostname and CA verification. The loopback-only SMTP override is test-specific. This does not test SES, production configuration, quota, Fail2ban, systemd persistence or a host installer. Results must be checked on the exact commit before claiming integration success.
+
+## Verified delivery and next acceptance check
+
+Commit c4c90900130efca33500f5184bae9703ce13268c passed run 48434682370: Postfix 3.7.2-4.amzn2023.0.6 and Dovecot 2.3.20-1.amzn2023.0.4; SMTP recipient/relay rejection and authenticated IMAPS reading after LMTP delivery confirmed by job logs. The next candidate adds a default 500 MiB Maildir quota and a daemon restart/readback plus IMAP quota reporting test. This does not establish quota enforcement, per-user override, systemd boot persistence, or production installation. Those remain gated on further tests.

@@ -44,6 +44,14 @@ auth_mechanisms = plain login
 mail_location = maildir:/var/vmail/%d/%n/Maildir
 mail_uid = vmail
 mail_gid = vmail
+mail_plugins = quota
+plugin {{
+  quota = maildir:User quota
+  quota_rule = *:storage=500M
+}}
+protocol imap {{
+  mail_plugins = $mail_plugins imap_quota
+}}
 passdb {{
   driver = passwd-file
   args = scheme=BLF-CRYPT /etc/dovecot/esforzados-users
@@ -83,7 +91,7 @@ service lmtp {{
             "Provision vmail account and private directories without UID collision",
             "Provision certificate and verify permissions",
             "Create recipient and bcrypt authentication entries via controlled account provisioning",
-            "Validate quota plugin and per-user quota separately",
+            "Validate default quota and per-user override in lab",
             "Validate master.cf listeners; disable public submission and POP3",
             "Validate Fail2ban nftables policy and service startup separately",
             "Run disposable host configuration and SMTP relay/recipient tests",

@@ -26,3 +26,8 @@ postfix start
 python3 /repo/drive/tests/mail_cloud_al2023_delivery.py
 postfix stop
 dovecot stop
+dovecot -c "$tmp/dovecot.conf"
+postfix start
+python3 /repo/drive/tests/mail_cloud_al2023_persistence.py
+postfix stop
+dovecot stop

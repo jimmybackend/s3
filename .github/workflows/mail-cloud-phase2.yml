@@ -22,3 +22,4 @@ jobs:
       - run: php drive/tests/mail_cloud_phase2_address_policy.php
       - run: php drive/tests/mail_cloud_phase2_tls.php
       - run: php drive/tests/mail_cloud_phase2_sasl.php
+      - run: python3 drive/tests/mail_cloud_phase2_protocol_lab.py

@@ -17,9 +17,11 @@ jobs:
         with:
           php-version: '8.5'
           coverage: none
+          extensions: mbstring, mailparse
       - run: find drive/src/Mail/Transport -name '*.php' -exec php -l {} \;
       - run: php drive/tests/mail_cloud_phase2_endpoint.php
       - run: php drive/tests/mail_cloud_phase2_address_policy.php
       - run: php drive/tests/mail_cloud_phase2_tls.php
       - run: php drive/tests/mail_cloud_phase2_sasl.php
       - run: python3 drive/tests/mail_cloud_phase2_protocol_lab.py
+      - run: php drive/tests/mail_cloud_phase2_mime.php

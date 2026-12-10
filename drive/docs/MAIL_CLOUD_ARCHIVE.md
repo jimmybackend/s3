@@ -36,7 +36,7 @@ La fase 8 sigue abierta. Los tres intervalos de respaldo, las tareas periódicas
 
 ## Archivado programado de EML
 
-El trabajador guarda recibidos y enviados por cuenta usando la misma ubicación, reserva y cuota del guardado manual. Incluye los mensajes históricos y los nuevos. Solo consulta la bandeja de entrada y la carpeta que el servidor IMAP identifica como Enviados. Guarda el EML íntegro, incluidos sus adjuntos en el propio EML. La extracción automática de los adjuntos a archivos independientes queda pendiente.
+El trabajador guarda recibidos y enviados por cuenta usando la misma ubicación, reserva y cuota del guardado manual. Incluye los mensajes históricos y los nuevos. Solo consulta la bandeja de entrada y la carpeta que el servidor IMAP identifica como Enviados. Guarda el EML íntegro. El interruptor independiente de adjuntos guarda archivos MIME en la carpeta Adjuntos, con su propio avance para no repetir el recorrido de mensajes al activarse. Cada ejecución de adjuntos guarda hasta tres partes de un mensaje y reanuda las partes siguientes en otro lote.
 
 Cada llamada atiende una cuenta y una carpeta, busca en un tramo de hasta 500 UID y guarda hasta tres mensajes en orden ascendente. Registra el avance después de confirmar cada copia y conserva el cursor en un reintento. Un cambio de UIDVALIDITY comienza un recorrido nuevo. La exclusión por propietario coincide con Correo y el envío, y las reservas completadas se reutilizan también para guardados manuales. Cuando la cuenta alcanza la cuota se aplaza la tarea una hora. Las cuentas sin autorización activa quedan fuera de la cola. Cada ejecución informa el resultado en el servicio systemd, sin imprimir direcciones, contenido ni secretos.
 
@@ -49,4 +49,4 @@ sudo systemctl enable --now arcadecloud-mail-archive.timer
 
 Activa **Permitir que cada usuario programe copias de recibidos y enviados** desde el panel de superusuario de Correo, junto con la bandeja y el guardado en Drive. Cada usuario elige sus carpetas en **Mis cuentas → Archivado automático**. El trabajador requiere ambas autorizaciones. Usa `journalctl -u arcadecloud-mail-archive.service` para revisar las ejecuciones. Se puede detener el temporizador o desactivar la opción global sin perder los puntos de avance.
 
-El respaldo cifrado programado, la descarga automática de adjuntos en archivos separados y la integración con Tareas quedan pendientes.
+El respaldo cifrado programado y la integración con Tareas quedan pendientes.

@@ -64,6 +64,23 @@ try {
     fclose($out);
 }
 
+$withAttachments = "MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=page\r\n\r\n";
+for ($i = 1; $i <= 4; $i++) {
+    $withAttachments .= "--page\r\nContent-Type: text/plain\r\nContent-Disposition: attachment; filename=part-$i.txt\r\n\r\nTest $i\r\n";
+}
+$withAttachments .= "--page--\r\n";
+$source = source($withAttachments);
+try {
+    $reader = new MailMessageReader($d);
+    $first = $reader->attachmentPage($source, 0);
+    check($first['total'] === 4 && array_column($first['parts'], 'part_id') === ['1.1','1.2','1.3']);
+    rewind($source);
+    $second = $reader->attachmentPage($source, 3);
+    check(array_column($second['parts'], 'filename') === ['part-4.txt']);
+} finally {
+    fclose($source);
+}
+
 $html = '<p class="preview">Hola <strong>mundo</strong> <a href="https://example.org">Enlace</a>'
     .'<img src="https://example.org/pixel.png" alt="Logo"></p>'
     .'<form action="https://example.org"><input name="example"><button>Enviar</button></form>'

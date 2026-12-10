@@ -50,18 +50,38 @@ final class MailMessageReader
         return $result;
     }
 
+    public function attachmentPage(mixed $source, int $offset): array
+    {
+        if ($offset < 0 || $offset > 256) throw new RuntimeException('Invalid attachment cursor.');
+        $parts = [];
+        foreach ($this->attachmentParts($source) as $part) {
+            $parts[] = $part;
+        }
+        if ($offset > count($parts)) throw new RuntimeException('Attachment cursor no longer matches the message.');
+        return ['parts'=>array_slice($parts, $offset, 3), 'total'=>count($parts)];
+    }
+
     public function extractAttachment(mixed $source, string $partId, mixed $destination): array
     {
-        $message = $this->decoder->inspect($source, self::RAW_LIMIT, 256);
-        foreach ($this->visibleParts($message['parts']) as $part) {
-            if ($part['id'] !== $partId || !$this->isAttachment($part)) continue;
+        foreach ($this->attachmentParts($source) as $part) {
+            if ($part['part_id'] !== $partId) continue;
             if (!rewind($source)) throw new RuntimeException('MIME attachment source unavailable.');
             $this->decoder->extract($source, $partId, $destination, self::RAW_LIMIT);
             $length = ftell($destination);
             if ($length === false || !rewind($destination)) throw new RuntimeException('MIME attachment unavailable.');
-            return $this->attachmentMetadata($part) + ['length'=>$length];
+            return $part + ['length'=>$length];
         }
         throw new RuntimeException('MIME attachment unavailable.');
+    }
+
+    private function attachmentParts(mixed $source): iterable
+    {
+        $message = $this->decoder->inspect($source, self::RAW_LIMIT, 256);
+        foreach ($this->visibleParts($message['parts']) as $part) {
+            if ($this->isAttachment($part) && !str_starts_with(strtolower($part['content_type']), 'multipart/')) {
+                yield $this->attachmentMetadata($part);
+            }
+        }
     }
 
     private function visibleParts(array $parts): iterable

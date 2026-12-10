@@ -587,12 +587,12 @@ require_once __DIR__.'/../src/Mail/Archive/MailArchiveJobRepository.php';
 $automatic = new \ArcadeCloud\Drive\Mail\Archive\MailScheduledArchivePreferences($db, 1);
 $foreignAutomatic = new \ArcadeCloud\Drive\Mail\Archive\MailScheduledArchivePreferences($db2, 2);
 $jobs = new \ArcadeCloud\Drive\Mail\Archive\MailArchiveJobRepository($db);
-check($automatic->read($outboundId, 1) === ['received'=>false, 'sent'=>false]);
+check($automatic->read($outboundId, 1) === ['received'=>false, 'sent'=>false, 'attachments'=>false]);
 $jobs->seed();
 check($jobs->next() === null);
 denied(fn()=>$foreignAutomatic->save($outboundId, 1, true, true));
 denied(fn()=>$automatic->save($outboundId, 2, true, true));
-check($automatic->save($outboundId, 1, true, true) === ['received'=>true, 'sent'=>true]);
+check($automatic->save($outboundId, 1, true, true) === ['received'=>true, 'sent'=>true, 'attachments'=>false]);
 $jobs->seed();
 check($jobs->next()['direction'] === 'received');
 check((int)$jobs->due(1, $outboundId, 'received')['last_uid'] === 0);
@@ -605,6 +605,20 @@ check($jobs->due(1, $outboundId, 'received') === null);
 check($jobs->next()['direction'] === 'sent');
 $automatic->save($outboundId, 1, false, false);
 check($jobs->next() === null);
+$attachmentJobs = new \ArcadeCloud\Drive\Mail\Archive\MailArchiveJobRepository($db, true);
+$attachmentJobs->seed();
+check($attachmentJobs->next() === null);
+check($automatic->save($outboundId, 1, false, false, true) === ['received'=>false, 'sent'=>false, 'attachments'=>true]);
+check($automatic->save($outboundId, 1, false, false)['attachments'] === true);
+$attachmentJobs->seed();
+check($jobs->next() === null);
+check($attachmentJobs->next()['direction'] === 'received');
+$attachmentJobs->record(1, $outboundId, 'received', 'INBOX', 77, 41, 0, 3);
+check((int)$attachmentJobs->due(1, $outboundId, 'received')['part_offset'] === 3);
+check((int)$attachmentJobs->due(1, $outboundId, 'received')['last_uid'] === 41);
+$automatic->save($outboundId, 1, false, false, false);
+check($attachmentJobs->next() === null);
+
 
 check($a->disable($outboundId));
 denied(fn()=>$sender->send(str_repeat('c',32),$outboundId,1,$hash,$neverSubmit));
@@ -612,7 +626,7 @@ $foreignAccounts = new MailAccountRepository($db2, 2);
 check(!$foreignAccounts->remove($outboundId));
 check($a->remove($outboundId) && !$a->remove($outboundId));
 check((int)$db->query('SELECT COUNT(*) FROM MailCloudArchiveObjects WHERE account_id=' . $outboundId)->fetch_row()[0] === 1);
-foreach (['MailCloudCredentials', 'MailCloudEndpoints', 'MailCloudDrafts', 'MailCloudSignatures', 'MailCloudSubmissions', 'MailCloudArchiveJobs'] as $table) {
+foreach (['MailCloudCredentials', 'MailCloudEndpoints', 'MailCloudDrafts', 'MailCloudSignatures', 'MailCloudSubmissions', 'MailCloudArchiveJobs', 'MailCloudAttachmentJobs'] as $table) {
     check((int)$db->query("SELECT COUNT(*) FROM $table WHERE account_id=" . $outboundId)->fetch_row()[0] === 0);
 }
 check($preferences->contacts() === [['email'=>'Profesor@example.org','display_name'=>'Profesor']]);

@@ -19,4 +19,13 @@ $rejected=false;
 try { (new ExternalMailConnector($p))->connectImplicitTls(new MailEndpoint('mail.example.org',587,'smtp','starttls')); }
 catch (RuntimeException $expected) { $rejected=true; }
 verify($rejected);
+$connector=new ExternalMailConnector($p);
+verify($connector->connectionOrder($e,['8.8.8.8','1.1.1.1','2606:4700:4700::1111','2606:4700:4700::1001','9.9.9.9'])===
+    ['8.8.8.8','2606:4700:4700::1111','1.1.1.1','2606:4700:4700::1001']);
+verify($connector->connectionOrder($e,['2606:4700:4700::1111','2606:4700:4700::1001','8.8.8.8'])===
+    ['2606:4700:4700::1111','8.8.8.8','2606:4700:4700::1001']);
+$rejected=false;
+try { $connector->connectionOrder($e,['8.8.8.8','1.1.1.1','9.9.9.9','8.8.4.4','169.254.169.254']); }
+catch (RuntimeException $expected) { $rejected=true; }
+verify($rejected);
 echo "External mail address policy contract passed\n";

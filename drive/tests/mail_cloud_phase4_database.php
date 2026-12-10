@@ -640,6 +640,14 @@ $jobs->seed();
 check((int)$jobs->due(1, $outboundId, 'received')['last_uid'] === 42);
 $jobs->record(1, $outboundId, 'received', null, null, null, 15);
 check($jobs->due(1, $outboundId, 'received') === null);
+check(!$jobs->wakeReceipt(1, $outboundId)); // Custom IMAP can only use the periodic worker.
+check(!$jobs->wakeReceipt(2, $outboundId));
+$db->query("UPDATE MailCloudAccounts SET provider='institutional' WHERE id=".(int)$outboundId);
+check($jobs->wakeReceipt(1, $outboundId));
+check((int)$jobs->due(1, $outboundId, 'received')['last_uid'] === 42);
+$jobs->record(1, $outboundId, 'received', null, null, null, 15);
+$db->query("UPDATE MailCloudAccounts SET provider='custom' WHERE id=".(int)$outboundId);
+
 check($jobs->next()['direction'] === 'sent');
 $automatic->save($outboundId, 1, false, false);
 check($jobs->next() === null);

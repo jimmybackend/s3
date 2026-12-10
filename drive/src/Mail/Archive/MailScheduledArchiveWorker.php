@@ -17,7 +17,7 @@ final class MailScheduledArchiveWorker
     {
     }
 
-    public function run(): array
+    public function run(?array $receipt = null): array
     {
         $config = MailDesktopConfig::load();
         $automatic = self::isEnabled($config);
@@ -25,24 +25,33 @@ final class MailScheduledArchiveWorker
         if (!$automatic && !$periodic) return ['state'=>'disabled', 'saved'=>0];
 
         $db = $this->app->db();
-        $queue = [];
-        if ($automatic) {
-            $queue['messages'] = new MailArchiveJobRepository($db);
-            $queue['attachments'] = new MailArchiveJobRepository($db, true);
-        }
-        if ($periodic) $queue['backup'] = new MailArchiveJobRepository($db, false, true);
-        $target = null;
-        $mode = null;
-        foreach ($queue as $kind => $repository) {
-            $repository->seed();
-            $candidate = $repository->next();
-            if ($candidate !== null && ($target === null || $candidate['next_run_at'] < $target['next_run_at'])) {
-                $mode = $kind;
-                $target = $candidate;
+        if ($receipt !== null) {
+            if (!$automatic) return ['state'=>'disabled', 'saved'=>0];
+            [$owner, $account] = $receipt;
+            $jobs = new MailArchiveJobRepository($db);
+            if (!$jobs->wakeReceipt($owner, $account)) return ['state'=>'idle', 'saved'=>0];
+            $target = ['owner_id'=>$owner, 'account_id'=>$account, 'direction'=>'received'];
+            $mode = 'receipt';
+        } else {
+            $queue = [];
+            if ($automatic) {
+                $queue['messages'] = new MailArchiveJobRepository($db);
+                $queue['attachments'] = new MailArchiveJobRepository($db, true);
             }
+            if ($periodic) $queue['backup'] = new MailArchiveJobRepository($db, false, true);
+            $target = null;
+            $mode = null;
+            foreach ($queue as $kind => $repository) {
+                $repository->seed();
+                $candidate = $repository->next();
+                if ($candidate !== null && ($target === null || $candidate['next_run_at'] < $target['next_run_at'])) {
+                    $mode = $kind;
+                    $target = $candidate;
+                }
+            }
+            if ($target === null) return ['state'=>'idle', 'saved'=>0];
+            $jobs = $queue[$mode];
         }
-        if ($target === null) return ['state'=>'idle', 'saved'=>0];
-        $jobs = $queue[$mode];
         $saveAttachments = $mode === 'attachments';
         $backup = $mode === 'backup';
 
@@ -50,9 +59,9 @@ final class MailScheduledArchiveWorker
         $account = (int)$target['account_id'];
         $direction = $target['direction'];
         try {
-            return (new MailRuntimeCapacity($db))->run($owner, function () use ($jobs, $owner, $account, $direction, $saveAttachments, $backup): array {
+            return (new MailRuntimeCapacity($db))->run($owner, function () use ($jobs, $owner, $account, $direction, $saveAttachments, $backup, $receipt): array {
                 $job = $jobs->due($owner, $account, $direction);
-                if ($job === null || !$this->jobEnabled($backup)) return ['state'=>'idle', 'saved'=>0];
+                if ($job === null || ($receipt !== null && $job['provider'] !== 'institutional') || !$this->jobEnabled($backup)) return ['state'=>'idle', 'saved'=>0];
 
                 $saved = 0;
                 try {
@@ -64,6 +73,10 @@ final class MailScheduledArchiveWorker
                     if ($mailbox === null) {
                         $jobs->record($owner, $account, $direction, null, null, null, 60);
                         return ['state'=>'folder_unavailable', 'saved'=>0];
+                    }
+
+                    if ($receipt !== null) {
+                        return $this->archiveLatestReceipts($imap, $owner, $account, $revision, $mailbox);
                     }
 
                     $sameFolder = $job['mailbox'] === $mailbox;
@@ -116,7 +129,7 @@ final class MailScheduledArchiveWorker
                     return ['state'=>$backup ? 'processed_backup' : 'processed', 'saved'=>$saved];
                 } catch (Throwable $error) {
                     $quota = $error instanceof RuntimeException && $error->getCode() === 413;
-                    $jobs->record($owner, $account, $direction, null, null, null, $quota ? 60 : 15);
+                    if ($receipt === null) $jobs->record($owner, $account, $direction, null, null, null, $quota ? 60 : 15);
                     return ['state'=>$quota ? 'quota' : 'retry', 'saved'=>$saved];
                 }
             });
@@ -124,6 +137,27 @@ final class MailScheduledArchiveWorker
             if ($error->getCode() === 429) return ['state'=>'busy', 'saved'=>0];
             throw $error;
         }
+    }
+
+    private function archiveLatestReceipts(MailRuntimeImap $imap, int $owner, int $account, int $revision, string $mailbox): array
+    {
+        $page = $imap->summaryPage($account, $revision, $mailbox, null, null, 3);
+        $store = new MailArchiveStore($this->app);
+        $saved = 0;
+        foreach ($page['messages'] as $message) {
+            if (!self::isEnabled(MailDesktopConfig::load())) break;
+            $uid = $message['uid'];
+            $validity = $message['uid_validity'];
+            $file = $imap->exportEml($account, $revision, $mailbox, $validity, $uid);
+            try {
+                if ($file['kind'] !== 'received' || !self::isEnabled(MailDesktopConfig::load())) break;
+                $store->save($owner, $account, $revision, [$mailbox, $validity, $uid, null], $file, null);
+                $saved++;
+            } finally {
+                fclose($file['stream']);
+            }
+        }
+        return ['state'=>'processed_receipt', 'saved'=>$saved];
     }
 
     private function saveAttachments(

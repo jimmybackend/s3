@@ -49,6 +49,25 @@ final class MailArchiveJobRepository
         }
     }
 
+    public function wakeReceipt(int $owner, int $account): bool
+    {
+        $stmt = $this->db->prepare("INSERT INTO MailCloudArchiveJobs (owner_id,account_id,direction,next_run_at)
+            SELECT a.owner_id,a.id,'received',UTC_TIMESTAMP()
+            FROM MailCloudAccounts a JOIN Users u ON u.id=a.owner_id AND u.userstatus='Activo'
+            JOIN MailCloudArchivePreferences p ON p.owner_id=a.owner_id AND p.account_id=a.id AND p.received=1
+            WHERE a.owner_id=? AND a.id=? AND a.provider='institutional' AND a.status='ready'
+            ON DUPLICATE KEY UPDATE next_run_at=LEAST(MailCloudArchiveJobs.next_run_at,VALUES(next_run_at))");
+        if (!$stmt) throw new RuntimeException('Receipt archive trigger unavailable.');
+        try {
+            $stmt->bind_param('ii', $owner, $account);
+            if (!$stmt->execute()) throw new RuntimeException('Receipt archive trigger failed.');
+            $active = $this->due($owner, $account, 'received');
+            return $active !== null && $active['provider'] === 'institutional';
+        } finally {
+            $stmt->close();
+        }
+    }
+
     public function next(): ?array
     {
         $result = $this->db->query(
@@ -61,7 +80,7 @@ final class MailArchiveJobRepository
     public function due(int $owner, int $account, string $direction): ?array
     {
         $stmt = $this->db->prepare(
-            'SELECT j.mailbox,j.uid_validity,j.last_uid,a.config_revision,p.backup_interval_hours,'
+            'SELECT j.mailbox,j.uid_validity,j.last_uid,a.config_revision,a.provider,p.backup_interval_hours,'
             . ($this->attachments ? 'j.part_offset' : '0 AS part_offset')
             . $this->eligible() . ' AND j.owner_id=? AND j.account_id=? AND j.direction=?'
         );

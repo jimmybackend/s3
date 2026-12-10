@@ -22,6 +22,7 @@ class MailInbox {
     this.applyButton = root.querySelector('[data-inbox-apply]');
     this.selectedUids = new Set();
     this.availableFolders = [];
+    this.history = root.querySelector('[data-inbox-history]');
     this.archiveDialog = root.dataset.mailArchive === 'true' ? root.querySelector('[data-inbox-archive-dialog]') : null;
     this.accounts = [];
     this.messages = [];
@@ -34,8 +35,9 @@ class MailInbox {
     this.accountSelect.addEventListener('change', () => this.run(() => this.selectAccount()));
     this.activateButton.addEventListener('click', () => this.run(() => this.activate()));
     this.folderRefresh.addEventListener('click', () => this.run(() => this.loadFolders()));
-    this.refresh.addEventListener('click', () => this.run(() => this.loadPage(true)));
-    this.more.addEventListener('click', () => this.run(() => this.loadPage(false)));
+    this.refresh.addEventListener('click', () => this.run(() => this.historyMode ? this.loadHistory(true) : this.loadPage(true)));
+    this.more.addEventListener('click', () => this.run(() => this.historyMode ? this.loadHistory(false) : this.loadPage(false)));
+    this.history?.addEventListener('click', () => this.run(() => this.loadHistory(true)));
     this.sort.addEventListener('change', () => {
       this.renderMessages();
       this.closeOptions();
@@ -254,6 +256,8 @@ class MailInbox {
   }
 
   resetFolder() {
+    this.historyMode = false;
+    this.history?.setAttribute('aria-current', 'false');
     this.folder = null;
     this.search = '';
     this.filter = 'all';
@@ -477,6 +481,47 @@ class MailInbox {
     return size < 1024 ? size + ' B' : (size / 1024).toLocaleString('es-MX', {maximumFractionDigits: 1}) + ' kB';
   }
 
+  async loadHistory(reset) {
+    if (reset) {
+      this.resetFolder();
+      this.historyMode = true;
+      this.history.setAttribute('aria-current', 'true');
+      this.folders.querySelectorAll('[data-mailbox]').forEach(button => button.setAttribute('aria-current', 'false'));
+      this.title.textContent = 'Historial en S3';
+      this.refresh.disabled = false;
+      this.historyBefore = null;
+    }
+    const page = await this.request('history', {before: this.historyBefore});
+    this.historyBefore = page.before;
+    this.more.hidden = page.before === null;
+    for (const message of page.messages) {
+      const button = this.element('button');
+      button.type = 'button';
+      button.append(
+        this.element('strong', message.subject || 'Sin asunto'),
+        this.element('span', [message.email || 'Cuenta ' + message.account_id, message.direction === 'sent' ? 'Enviado' : 'Recibido'].join(' · ')),
+        this.element('span', [message.sender, message.date_label].filter(Boolean).join(' · '))
+      );
+      button.addEventListener('click', () => this.run(async () => {
+        this.reader.replaceChildren(this.element('p', 'Abriendo copia de Drive…'));
+        try {
+          const preview = await this.request('history_preview', {catalog_id: message.catalog_id});
+          this.renderPreview(preview, message, null, null);
+          if (this.document.defaultView?.matchMedia('(max-width: 720px)').matches) this.reader.focus();
+        } catch (error) {
+          this.reader.replaceChildren(this.element('h2', message.subject || 'Sin asunto'), this.element('p', error.message));
+          this.status.textContent = 'No se pudo abrir la copia.';
+        }
+      }));
+      const row = this.element('li');
+      row.append(button);
+      this.messageList.append(row);
+    }
+    this.status.textContent = this.messageList.childElementCount
+      ? this.messageList.childElementCount + ' copias en vista.'
+      : 'No hay copias disponibles en esta página.';
+  }
+
   async openMessage(message, account = this.account, mailbox = this.folder, button = null) {
     this.activeMessage?.removeAttribute('aria-current');
     button?.setAttribute('aria-current', 'true');
@@ -498,9 +543,13 @@ class MailInbox {
       this.status.textContent = '';
       return;
     }
+    this.renderPreview(preview, message, account, mailbox);
+  }
+
+  renderPreview(preview, message, account, mailbox) {
     this.reader.replaceChildren(this.element('h2', preview.headers.subject || message.subject || 'Sin asunto'));
-    if (this.archiveDialog) this.reader.append(this.archiveButton('Guardar correo en Drive', account, mailbox, message, null));
-    if (preview.reply && this.document.querySelector('[data-mail-view="compose"]')) {
+    if (account && this.archiveDialog) this.reader.append(this.archiveButton('Guardar correo en Drive', account, mailbox, message, null));
+    if (account && preview.reply && this.document.querySelector('[data-mail-view="compose"]')) {
       this.addComposeActions(account, preview);
     }
     for (const [field, label] of [['from','De'],['to','Para'],['cc','CC'],['date','Fecha']]) {
@@ -524,9 +573,11 @@ class MailInbox {
         const button = this.element('button', attachment.filename);
         button.type = 'button';
         button.setAttribute('aria-label', 'Descargar ' + attachment.filename);
-        button.addEventListener('click', () => this.run(() => this.downloadAttachment(account, mailbox, message, attachment)));
+        button.addEventListener('click', () => this.run(() => account
+          ? this.downloadAttachment(account, mailbox, message, attachment)
+          : this.downloadHistoryAttachment(message, attachment)));
         item.append(button);
-        if (this.archiveDialog) item.append(this.archiveButton('Guardar en Drive', account, mailbox, message, attachment.part_id));
+        if (account && this.archiveDialog) item.append(this.archiveButton('Guardar en Drive', account, mailbox, message, attachment.part_id));
         list.append(item);
       }
       this.reader.append(this.element('h3', 'Adjuntos'), list);
@@ -661,13 +712,22 @@ class MailInbox {
       account: account.id, revision: account.revision, mailbox, uid: message.uid,
       uid_validity: message.uid_validity, part_id: attachment.part_id,
     });
+    await this.deliverDownload(response, attachment.filename);
+  }
+
+  async downloadHistoryAttachment(message, attachment) {
+    const response = await this.post('history_attachment', {catalog_id: message.catalog_id, part_id: attachment.part_id});
+    await this.deliverDownload(response, attachment.filename);
+  }
+
+  async deliverDownload(response, filename) {
     if (!response.ok || response.headers.get('Content-Type') !== 'application/octet-stream') {
       throw new Error('No se pudo descargar el adjunto.');
     }
     const url = URL.createObjectURL(await response.blob());
     const link = this.element('a');
     link.href = url;
-    link.download = attachment.filename || 'adjunto';
+    link.download = filename || 'adjunto';
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
     this.status.textContent = 'Adjunto entregado al navegador.';

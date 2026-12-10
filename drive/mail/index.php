@@ -182,7 +182,6 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
   <p data-mail-remove-status role="status"></p>
   <div class="mail-remove-actions">
     <button type="button" data-mail-remove-cancel autofocus>Cancelar</button>
-    <?php if (($mailAutomaticArchive || $mailPeriodicBackup) && $runtimeCsrf !== '' && $account['status'] !== 'disabled') require __DIR__ . '/archive-preferences-view.php'; ?>
     <button type="button" class="mail-remove-button" data-mail-remove-confirm>Eliminar cuenta</button>
   </div>
 </dialog>

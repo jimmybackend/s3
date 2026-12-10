@@ -329,7 +329,7 @@ class ReadOnlyImapSession implements ImapTransport
         }
     }
 
-    private static function parseSummaryHeaders(string $raw): array
+    public static function parseSummaryHeaders(string $raw): array
     {
         $fields = ['from'=>null, 'to'=>null, 'subject'=>null, 'date'=>null, 'has_attachments'=>null, 'thread_keys'=>[]];
         if ($raw !== "\r\n" && !str_ends_with($raw, "\r\n\r\n")) return $fields;

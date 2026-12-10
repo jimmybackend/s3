@@ -9,6 +9,9 @@
       <button class="mail-icon-button" type="button" data-inbox-folder-refresh title="Actualizar carpetas" aria-label="Actualizar carpetas" hidden><span aria-hidden="true">↻</span></button>
     </div>
     <ul data-inbox-folders></ul>
+    <?php if (!empty($mailArchiveEnabled)): ?>
+      <button type="button" data-inbox-history aria-current="false">Historial en S3</button>
+    <?php endif; ?>
   </nav>
   <section class="mail-list" aria-label="Mensajes">
     <div class="mail-list-heading">

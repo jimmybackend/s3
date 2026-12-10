@@ -47,6 +47,20 @@ final class MailInboxController
             $session->closeWrite();
         }
         if ($request['action'] === 'accounts') return $this->accounts($owner, $config['providers'] ?? []);
+        if ($request['action'] === 'history') return $this->archive->history($owner, $request['before']);
+        if (in_array($request['action'], ['history_preview','history_attachment'], true)) {
+            return (new MailRuntimeCapacity($this->db))->run($owner, function () use ($owner, $request, $sendAttachment): array {
+                $part = $request['part_id'] ?? null;
+                $result = $this->archive->readHistory($owner, $request['catalog_id'], $part);
+                if ($part === null) return $result;
+                try {
+                    $sendAttachment($result);
+                } finally {
+                    fclose($result['stream']);
+                }
+                return [];
+            });
+        }
         if ($request['action'] === 'archive_folders') return $this->archive->directories($owner, $request['destination'], $request['page']);
         if (in_array($request['action'], ['archive_preferences', 'archive_preferences_save'], true)) {
             if (!MailScheduledArchiveWorker::isEnabled($config) && !MailScheduledArchiveWorker::backupEnabled($config)) {

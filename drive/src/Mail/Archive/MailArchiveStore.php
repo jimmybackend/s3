@@ -6,6 +6,8 @@ use ArcadeCloud\Drive\Core\DriveApplication;
 use ArcadeCloud\Drive\Mail\Accounts\MailCredentialKeyring;
 use ArcadeCloud\Drive\Mail\MailArchiveLayout;
 use ArcadeCloud\Drive\Mail\Setup\MailDesktopConfig;
+use ArcadeCloud\Drive\Mail\Transport\{MailMessageReader, MailparseMimeDecoder, ReadOnlyImapSession};
+use ArcadeCloud\Drive\Mail\MailReaderUnavailable;
 use ArcadeCloud\Drive\View\FileViewHelper;
 use RuntimeException;
 
@@ -36,14 +38,100 @@ final class MailArchiveStore
             if ($row === null || (int)$row['id_'] !== (int)$reservation['catalog_id']) {
                 throw new RuntimeException('El archivo archivado cambió de ubicación.');
             }
+            $this->indexMessage($owner, $account, $sourceId, (int)$row['id_'], $identity, $source);
             return ['id'=>(string)$row['id_'], 'name'=>$name, 'stored'=>true];
         }
         $result = $this->app->singleUploadService()->upload(
             $path, $name, $route, $owner, 'application/octet-stream', $size, 'mail-cloud', 'manual-archive', $reservation['object_name']
         );
         $repo->complete($account, $sourceId, $result['id']);
+        $this->indexMessage($owner, $account, $sourceId, $result['id'], $identity, $source);
         $this->app->storageUsageService()->invalidate($owner);
         return ['id'=>(string)$result['id'], 'name'=>$name, 'stored'=>true];
+    }
+
+    private function indexMessage(int $owner, int $account, string $sourceId, int $catalogId, array $identity, array $source): void
+    {
+        if (!in_array($source['kind'], ['received','sent'], true)) return;
+        $stream = $source['stream'];
+        if (!rewind($stream)) throw new RuntimeException('Mail history source unavailable.');
+        $prefix = fread($stream, 16384);
+        if ($prefix === false) throw new RuntimeException('Mail history source unavailable.');
+        $end = strpos($prefix, "\r\n\r\n");
+        $headers = $end === false ? [] : ReadOnlyImapSession::parseSummaryHeaders(substr($prefix, 0, $end + 4));
+        (new MailHistoryIndex($this->app->db(), $owner))->record($account, $sourceId, $catalogId, $source['kind'], $identity, $headers);
+    }
+
+    public function history(int $owner, ?int $before): array
+    {
+        $this->requireEnabled();
+        $page = (new MailHistoryIndex($this->app->db(), $owner))->page($before);
+        $visible = [];
+        foreach ($page['messages'] as $message) {
+            try {
+                $this->requireWritable($owner, $message['route']);
+                unset($message['route']);
+                $visible[] = $message;
+            } catch (RuntimeException) {
+                // The Drive folder may have been protected or removed since the copy was made.
+            }
+        }
+        return ['messages'=>$visible, 'before'=>$page['before']];
+    }
+
+    public function readHistory(int $owner, int $catalogId, ?string $part): array
+    {
+        foreach (['mailparse','mbstring'] as $extension) {
+            if (!extension_loaded($extension)) throw new MailReaderUnavailable($extension);
+        }
+        if ($part === null && !class_exists(\Dom\HTMLDocument::class)) throw new MailReaderUnavailable('dom');
+        $source = $this->verifiedHistorySource($owner, $catalogId);
+        $reader = new MailMessageReader(new MailparseMimeDecoder());
+        try {
+            if ($part === null) return $reader->preview($source);
+            $target = tmpfile();
+            if ($target === false) throw new RuntimeException('Attachment spool unavailable.');
+            try {
+                return $reader->extractAttachment($source, $part, $target) + ['stream'=>$target];
+            } catch (\Throwable $error) {
+                fclose($target);
+                throw $error;
+            }
+        } finally {
+            fclose($source);
+        }
+    }
+
+    private function verifiedHistorySource(int $owner, int $catalogId): mixed
+    {
+        $this->requireEnabled();
+        $reference = (new MailHistoryIndex($this->app->db(), $owner))->reference($catalogId);
+        if ($reference === null || (int)$reference['bytes'] < 1 || (int)$reference['bytes'] > MailMessageReader::RAW_LIMIT) {
+            throw new RuntimeException('Archived message unavailable.', 403);
+        }
+        $route = $reference['route'];
+        $object = $reference['object_name'];
+        $this->requireWritable($owner, $route);
+        $catalog = $this->app->uploadCatalogRepository();
+        $row = $catalog->findActiveObject($owner, $route, $object);
+        if ($row === null || (int)$row['id_'] !== $catalogId || FileViewHelper::isLocked($row)
+            || $catalog->isContentBlocked(bin2hex($reference['content_hash']))) {
+            throw new RuntimeException('Archived message unavailable.', 403);
+        }
+        $target = tmpfile();
+        if ($target === false) throw new RuntimeException('Archive spool unavailable.');
+        try {
+            if (!(new MailBackupObjectReader($this->app->s3(), $this->app->bucket()))->read($route.$object, $target, (int)$reference['bytes'])
+                || !fflush($target)
+                || !hash_equals($reference['content_hash'], (string)hash_file('sha256', stream_get_meta_data($target)['uri'], true))
+                || !rewind($target)) {
+                throw new RuntimeException('Archived message integrity unavailable.');
+            }
+            return $target;
+        } catch (\Throwable $error) {
+            fclose($target);
+            throw $error;
+        }
     }
 
     public function saveBackup(int $owner, int $account, int $revision, array $messageIdentity, array $source, MailCredentialKeyring $keys): array

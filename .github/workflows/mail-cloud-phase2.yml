@@ -1,0 +1,27 @@
+name: Mail Cloud phase 2 transport contract
+on:
+  pull_request:
+    paths:
+      - 'drive/src/Mail/Transport/**'
+      - 'drive/tests/mail_cloud_phase2*'
+      - '.github/workflows/mail-cloud-phase2.yml'
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+          extensions: mbstring, mailparse
+      - run: find drive/src/Mail/Transport -name '*.php' -exec php -l {} \;
+      - run: php drive/tests/mail_cloud_phase2_endpoint.php
+      - run: php drive/tests/mail_cloud_phase2_address_policy.php
+      - run: php drive/tests/mail_cloud_phase2_tls.php
+      - run: php drive/tests/mail_cloud_phase2_sasl.php
+      - run: python3 drive/tests/mail_cloud_phase2_protocol_lab.py
+      - run: php drive/tests/mail_cloud_phase2_mime.php

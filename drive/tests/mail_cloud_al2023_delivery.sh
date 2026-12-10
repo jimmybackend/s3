@@ -24,6 +24,8 @@ postconf -e 'inet_interfaces = loopback-only' 'smtpd_peername_lookup = no'
 dovecot -c "$tmp/dovecot.conf"
 postfix start
 python3 /repo/drive/tests/mail_cloud_al2023_delivery.py
+php -v
+php /repo/drive/tests/mail_cloud_phase2_al2023.php
 postfix stop
 dovecot stop
 dovecot -c "$tmp/dovecot.conf"

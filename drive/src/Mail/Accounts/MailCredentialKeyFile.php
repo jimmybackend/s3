@@ -15,6 +15,7 @@ final class MailCredentialKeyFile
     /** Internal seam for offline tests; never expose to HTTP or arbitrary configuration input. */
     public static function read(string $path,int $trustedUid): MailCredentialKeyring
     {
+        if (!extension_loaded('sodium')) throw new RuntimeException('Mail encryption unavailable.');
         if ($trustedUid<0 || !str_starts_with($path,'/') || realpath($path)!==$path) throw new RuntimeException('Unsafe mail key path.');
         $dir=dirname($path);
         // All ancestors must be non-writable by untrusted principals and not symlinks.

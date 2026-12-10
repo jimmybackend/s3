@@ -1,6 +1,9 @@
 {
   "schema_version": 1,
   "enabled": false,
+  "desktop_setup_enabled": false,
+  "desktop_oauth_enabled": false,
+  "oauth_clients": {},
   "institutional": {
     "imap": {
       "connect_host": "127.0.0.1",
@@ -18,9 +21,11 @@
   },
   "providers": {
     "custom": false,
+    "institutional": false,
     "google_oauth": false,
     "microsoft_oauth": false
   },
+  "institutional_entitlements": {},
   "backup": {
     "enabled": false
   }

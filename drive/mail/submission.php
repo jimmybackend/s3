@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use ArcadeCloud\Drive\Core\ApplicationKernel;
+use ArcadeCloud\Drive\Mail\Archive\MailArchiveStore;
 use ArcadeCloud\Drive\Mail\Submission\{MailDriveAttachments, MailSubmissionController};
 
 ini_set('display_errors', '0');
@@ -13,7 +14,7 @@ require_once dirname(__DIR__).'/app_bootstrap.php';
 
 try {
     $app = ApplicationKernel::app();
-    $controller = new MailSubmissionController($app->db(), new MailDriveAttachments($app));
+    $controller = new MailSubmissionController($app->db(), new MailDriveAttachments($app), new MailArchiveStore($app));
     $data = $controller->handle($app->session(), $_SERVER, $_POST, $_FILES,
         static fn() => file_get_contents('php://input', false, null, 0, 1100001));
     $response = ['ok'=>true, 'data'=>$data];

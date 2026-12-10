@@ -1,4 +1,4 @@
-<main class="mail-layout mail-inbox" data-mail-panel="inbox" data-mail-runtime="<?= $e($runtimeCsrf) ?>"<?= !empty($mailArchiveEnabled) ? ' data-mail-archive="true"' : '' ?>>
+<main class="mail-layout mail-inbox" data-mail-panel="inbox" data-mail-runtime="<?= $e($runtimeCsrf) ?>"<?= $archivedCatalogId !== '' ? ' data-archived-catalog-id="' . $e($archivedCatalogId) . '"' : '' ?><?= !empty($mailArchiveEnabled) ? ' data-mail-archive="true"' : '' ?>>
   <nav class="mail-folders" aria-label="Cuentas y carpetas">
     <label for="mail-runtime-account">Cuenta</label>
     <select id="mail-runtime-account" aria-describedby="mail-inbox-account-status" disabled></select>
@@ -67,16 +67,4 @@
   <section class="mail-reader" aria-label="Mensaje seleccionado" data-inbox-reader tabindex="-1">
     <p>Selecciona un mensaje para leerlo.</p>
   </section>
-  <?php if (!empty($mailArchiveEnabled)): ?>
-  <dialog data-inbox-archive-dialog aria-label="Guardar en Drive">
-    <h2>Guardar en Drive</h2>
-    <p role="status" data-inbox-archive-status></p>
-    <button type="button" data-inbox-archive-parent hidden>Subir una carpeta</button>
-    <ul data-inbox-archive-folders></ul>
-    <button type="button" data-inbox-archive-more hidden>Ver más carpetas</button>
-    <button type="button" data-inbox-archive-default>Guardar en Email</button>
-    <button type="button" data-inbox-archive-current disabled>Guardar en esta carpeta</button>
-    <button type="button" data-inbox-archive-cancel>Cancelar</button>
-  </dialog>
-  <?php endif; ?>
 </main>

@@ -2,6 +2,7 @@
 declare(strict_types=1);
 namespace ArcadeCloud\Drive\Mail\Submission;
 
+use ArcadeCloud\Drive\Mail\Archive\MailArchiveStore;
 use ArcadeCloud\Drive\Mail\Accounts\{MailCredentialCipher, MailCredentialKeyring, MailRuntimeSnapshotRepository, MailRuntimeImap};
 use ArcadeCloud\Drive\Mail\Setup\{MailDesktopConfig, MailOAuthRefreshCoordinator};
 use ArcadeCloud\Drive\Mail\Transport\{ExternalMailAddressPolicy, ExternalMailConnector, MailEndpoint, SmtpSubmissionSession};
@@ -13,8 +14,12 @@ final class MailRuntimeSmtp
     private readonly MailRuntimeSnapshotRepository $snapshots;
     private readonly MailSubmissionRepository $journal;
 
-    public function __construct(private readonly mysqli $db, private readonly int $owner, private readonly MailCredentialCipher|MailCredentialKeyring $credentials)
-    {
+    public function __construct(
+        private readonly mysqli $db,
+        private readonly int $owner,
+        private readonly MailCredentialCipher|MailCredentialKeyring $credentials,
+        private readonly ?MailArchiveStore $archive = null
+    ) {
         $this->snapshots = new MailRuntimeSnapshotRepository($db, $owner);
         $this->journal = new MailSubmissionRepository($db, $owner);
     }
@@ -32,7 +37,11 @@ final class MailRuntimeSmtp
             return (new MailSendCoordinator($this->journal))->send(
                 $submissionId, $accountId, $revision, $payload,
                 fn(): array => $this->deliver($accountId, $revision, $sender, $message),
-                fn(): string => $this->copy($accountId, $revision, $initial['provider'], $message)
+                fn(): string => $this->copy($accountId, $revision, $initial['provider'], $message),
+                $this->archive === null ? null : fn(): array => $this->archive->save(
+                    $this->owner, $accountId, $revision, ['Submission', 0, 0, null, $submissionId],
+                    ['stream'=>$message['stream'], 'length'=>$message['bytes'], 'kind'=>'sent', 'filename'=>'Enviado-'.$submissionId.'.eml']
+                )
             );
         } finally {
             fclose($message['stream']);

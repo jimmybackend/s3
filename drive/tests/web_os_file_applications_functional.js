@@ -34,6 +34,10 @@ assert(service.defaultApplication({ ...image1, extension: 'misleading.txt' }).ap
 assert(service.applicationsFor({ ...image1, mime: 'application/pdf' }).every(app => app.appId === 'pdf'), 'MIME confiable contradictorio no habilita la extensión');
 assert(service.defaultApplication({ ...pdf1, mime: '' }).appId === 'pdf', 'extensión resuelve como fallback cuando MIME no existe');
 assert(service.applicationsFor({ ...image1, locked: true }).length === 0, 'archivo bloqueado no se ofrece a aplicaciones');
+const email = { fileId: '42', name: 'Correo.eml', key: 'Data/Email/Correo.eml', mime: 'application/octet-stream', extension: 'eml', openUrl: '/view/42' };
+assert(service.openFile(email).app === 'mail-file', 'un archivo EML guardado como binario abre Mail Cloud');
+assert(service.openFile({ ...email, mime: 'message/rfc822' }).app === 'mail-file', 'el tipo RFC822 abre Mail Cloud');
+assert(service.defaultApplication({ ...email, locked: true }) === null, 'un EML protegido sigue bloqueado');
 const i1 = service.openFile(image1), i2 = service.openFile(image2), p1 = service.openFile(pdf1), p2 = service.openFile(pdf2);
 assert(new Set([i1.id, i2.id, p1.id, p2.id]).size === 4, 'imágenes y PDF diferentes crean ventanas independientes');
 assert(service.openFile(image1).id === i1.id && focused === i1.id, 'reabrir mismo FileId y aplicación enfoca la instancia existente');

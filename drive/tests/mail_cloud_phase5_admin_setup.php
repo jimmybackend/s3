@@ -57,7 +57,7 @@ try {
 
     rejects(fn() => $mail->save($request)); // stale revision
     $request['revision'] = $mail->settings()['revision'];
-    rejects(fn() => $mail->save($request + ['submission_enabled'=>false]));
+    rejects(fn() => $mail->save($request + ['submission_enabled'=>'yes']));
     rejects(fn() => $mail->save(array_replace($request, ['owner_id'=>8])));
     rejects(fn() => $mail->save($request + ['archive_enabled'=>'yes']));
     $saved = $mail->save(array_replace($request, ['owner_id'=>8, 'mailboxes'=>['office@example.org'], 'archive_enabled'=>true, 'automatic_archive_enabled'=>true]));
@@ -72,6 +72,11 @@ try {
     check(file_get_contents($keys) === $createdKeys);
     check(!array_key_exists('keys', $saved) && !array_key_exists('oauth_clients', $saved));
 
+    $saved = $mail->save(array_replace($request, ['revision'=>$saved['revision'], 'submission_enabled'=>false]));
+    check($saved['submission_enabled'] === false);
+    $saved = $mail->save(array_replace($request, ['revision'=>$saved['revision'], 'submission_enabled'=>true]));
+    check($saved['submission_enabled'] === true);
+    check(MailDesktopConfig::read($config, $uid)['submission_enabled'] === true);
     unlink($config);
     check(symlink($keys, $config));
     rejects(fn() => $mail->settings());

@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace ArcadeCloud\Drive\Mail\Submission;
 
 use ArcadeCloud\Drive\Mail\Accounts\{MailAccountRepository, MailCredentialKeyFile};
+use ArcadeCloud\Drive\Mail\Archive\MailArchiveStore;
 use ArcadeCloud\Drive\Mail\MailRuntimeCapacity;
 use ArcadeCloud\Drive\Mail\Setup\{MailDesktopConfig, MailInstitutionalEntitlements, MailSetupHttpGuard};
 use ArcadeCloud\Drive\Security\SessionManager;
@@ -12,8 +13,11 @@ use Throwable;
 
 final class MailSubmissionController
 {
-    public function __construct(private readonly mysqli $db, private readonly MailDriveAttachments $drive)
-    {
+    public function __construct(
+        private readonly mysqli $db,
+        private readonly MailDriveAttachments $drive,
+        private readonly ?MailArchiveStore $archive = null
+    ) {
     }
 
     public function handle(SessionManager $session, array $server, array $post, array $files, callable $readBody): array
@@ -70,7 +74,7 @@ final class MailSubmissionController
         if ($input['action'] === 'status') {
             return (new MailSubmissionRepository($this->db, $owner))->status($input['submission_id']) ?? ['outcome'=>'unrecorded'];
         }
-        return (new MailRuntimeCapacity($this->db))->run($owner, function () use ($owner, $files, $input): array {
+        return (new MailRuntimeCapacity($this->db))->run($owner, function () use ($owner, $files, $input, $config): array {
             $attachments = $this->attachments($files);
             try {
                 if ($input['drive_keys'] !== []) {
@@ -78,7 +82,9 @@ final class MailSubmissionController
                     $remaining = MailMimeComposer::ATTACHMENT_LIMIT - array_sum(array_column($attachments, 'bytes'));
                     $attachments = [...$attachments, ...$this->drive->spool($owner, $input['drive_keys'], $remaining)];
                 }
-                return (new MailRuntimeSmtp($this->db, $owner, MailCredentialKeyFile::load()))->send(
+                $archive = ($config['runtime_enabled'] ?? false) === true && ($config['archive']['enabled'] ?? false) === true
+                    ? $this->archive : null;
+                return (new MailRuntimeSmtp($this->db, $owner, MailCredentialKeyFile::load(), $archive))->send(
                     $input['submission_id'], $input['account'], $input['revision'], $input['fields'], $attachments
                 );
             } finally {

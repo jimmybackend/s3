@@ -371,7 +371,10 @@ class MailCompose {
     this.feedback.textContent = status[receipt.outcome] || 'Resultado no disponible.';
     if (receipt.sent_copy === 'stored' || receipt.sent_copy === 'already_stored') this.feedback.textContent += ' Copia registrada en Enviados.';
     if (receipt.sent_copy === 'unavailable' || receipt.sent_copy === 'unknown') this.feedback.textContent += ' La copia en Enviados no se pudo confirmar.';
-    if (receipt.sent_copy === 'pending') this.statusButton.hidden = false;
+    const archived = receipt.drive_copy?.status;
+    if (archived === 'stored') this.feedback.textContent += ' Copia guardada en Email.';
+    if (archived === 'unavailable') this.feedback.textContent += ' No se pudo guardar la copia en Email.';
+    if (receipt.sent_copy === 'pending' || archived === 'pending') this.statusButton.hidden = false;
     if (receipt.outcome === 'unrecorded') {
       this.setEditable(true);
       this.sendButton.disabled = false;

@@ -84,10 +84,12 @@ final class MailHistoryIndex
 
     public function reference(int $catalogId): ?array
     {
-        $stmt = $this->db->prepare("SELECT a.route,a.object_name,a.bytes,a.content_hash,r.version_id
+        $stmt = $this->db->prepare("SELECT a.route,a.object_name,a.bytes,a.content_hash,r.version_id,h.account_id,h.mailbox,h.uid_validity,h.uid,
+                HEX(a.source_id) AS source_hex,c.config_revision
             FROM MailCloudHistory h
             JOIN MailCloudArchiveObjects a ON a.owner_id=h.owner_id AND a.account_id=h.account_id
                  AND a.source_id=h.source_id AND a.catalog_id=h.catalog_id
+            LEFT JOIN MailCloudAccounts c ON c.owner_id=h.owner_id AND c.id=h.account_id
             LEFT JOIN MailCloudLocalRetention r ON r.owner_id=h.owner_id AND r.account_id=h.account_id
                 AND r.uid_validity=h.uid_validity AND r.uid=h.uid AND r.catalog_id=h.catalog_id
             WHERE h.owner_id=? AND h.catalog_id=?");

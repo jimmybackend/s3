@@ -52,7 +52,7 @@ final class MailSubmissionRepository
         return $row === null ? null : $this->publicResult($row);
     }
 
-    public function finish(string $id, #[\SensitiveParameter] string $nonce, array $receipt, bool $hasCopy = false): array
+    public function finish(string $id, #[\SensitiveParameter] string $nonce, array $receipt, bool $hasCopy = false, bool $hasArchive = false): array
     {
         $this->validateId($id);
         $outcome = $receipt['outcome'] ?? null;
@@ -73,6 +73,7 @@ final class MailSubmissionRepository
         }
         $receipt = ['outcome'=>$outcome, 'accepted_recipients'=>$accepted, 'rejected_recipients'=>$rejected];
         if ($hasCopy && $outcome === 'accepted') $receipt['sent_copy'] = 'pending';
+        if ($hasArchive && $outcome === 'accepted') $receipt['drive_copy'] = ['status'=>'pending'];
         $json = json_encode($receipt, JSON_THROW_ON_ERROR);
         $statement = $this->db->prepare("UPDATE MailCloudSubmissions SET outcome=?,receipt=?,finished_at=CURRENT_TIMESTAMP
             WHERE owner_id=? AND submission_id=? AND attempt_nonce=? AND outcome='submitting'");
@@ -87,13 +88,14 @@ final class MailSubmissionRepository
         }
     }
 
-    public function finishSentCopy(string $id, #[\SensitiveParameter] string $nonce, array $receipt, string $copy): array
+    public function finishSentCopy(string $id, #[\SensitiveParameter] string $nonce, array $receipt, string $copy, ?array $archive = null): array
     {
         $this->validateId($id);
         if (!in_array($copy, ['stored','already_stored','provider_managed','unavailable','unknown'], true)) {
             throw new RuntimeException('Invalid sent copy result.');
         }
         $receipt['sent_copy'] = $copy;
+        if ($archive !== null) $receipt['drive_copy'] = $archive;
         $json = json_encode($receipt, JSON_THROW_ON_ERROR);
         $statement = $this->db->prepare("UPDATE MailCloudSubmissions SET receipt=?
             WHERE owner_id=? AND submission_id=? AND attempt_nonce=? AND outcome='accepted'

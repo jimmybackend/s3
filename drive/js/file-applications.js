@@ -12,6 +12,7 @@ class ArcadeCloudFileApplicationService {
   registerApplications() {
     const definitions = [
       ['image', 'Visor de imágenes', 'fa-file-image', ['image/*'], ['jpg','jpeg','png','gif','webp','bmp','avif','tif','tiff','svg']],
+      ['mail-file', 'Esforzados Mail Cloud', 'fa-envelope', ['message/rfc822'], ['eml']],
       ['pdf', 'Visor PDF', 'fa-file-pdf', ['application/pdf'], ['pdf']],
       ['text', 'Editor de texto', 'fa-file-lines', ['text/*','application/json','application/xml','application/javascript','application/x-javascript','application/yaml','application/x-yaml'], ['txt','md','markdown','html','htm','css','js','json','csv','sql','php','py','srt','vtt','log','xml','yaml','yml']],
       ['text-preview', 'Visor de texto', 'fa-eye', ['text/*','application/json','application/xml','application/javascript','application/x-javascript','application/yaml','application/x-yaml'], ['txt','md','markdown','html','htm','css','js','json','csv','sql','php','py','srt','vtt','log','xml','yaml','yml']],
@@ -50,6 +51,9 @@ class ArcadeCloudFileApplicationService {
     if (definition.appId === 'text-preview' && !file.openUrl) return false;
     if (definition.appId !== 'office' && !file.openUrl && !file.editUrl) return false;
     const mime = String(file.mime || '').toLowerCase();
+    if (definition.appId === 'mail-file') {
+      return /^[1-9][0-9]{0,18}$/.test(file.fileId) && (file.extension === 'eml' || mime === 'message/rfc822');
+    }
     const reliableMime = mime && mime !== 'application/octet-stream' && mime !== 'binary/octet-stream';
     const mimeMatch = reliableMime && (definition.supportedTypes || []).some(type => type.endsWith('/*') ? mime.startsWith(type.slice(0, -1)) : mime === type);
     if (reliableMime) return Boolean(mimeMatch);
@@ -63,7 +67,7 @@ class ArcadeCloudFileApplicationService {
 
   defaultApplication(file) {
     const apps = this.applicationsFor(file);
-    const order = ['image','pdf','text','audio','video','office'];
+    const order = ['mail-file','image','pdf','text','audio','video','office'];
     return order.map(id => apps.find(app => app.appId === id)).find(Boolean) || apps[0] || null;
   }
 
@@ -128,6 +132,7 @@ class ArcadeCloudFileApplicationService {
     let viewer;
     const source = application === 'pdf' && file.key
       ? 'ver_pdf.php?archivo=' + encodeURIComponent(file.key)
+      : application === 'mail-file' ? 'mail/index.php?archivo=' + encodeURIComponent(file.fileId)
       : application === 'text' && file.editUrl ? file.editUrl : file.openUrl;
     let imagePreviewUrl = '';
     if (application === 'image') {

@@ -500,9 +500,22 @@ $copyResult = $sender->send($withCopy,$outboundId,1,$hash,static fn():array=>[
 ],static function () use ($journal,$withCopy): string {
     check($journal->status($withCopy)['sent_copy']==='pending');
     return 'stored';
+}, static function () use ($journal,$withCopy): array {
+    check($journal->status($withCopy)['drive_copy'] === ['status'=>'pending']);
+    return ['id'=>'42'];
 });
 check($copyResult['sent_copy']==='stored');
+check($copyResult['drive_copy']===['status'=>'stored','catalog_id'=>'42']);
 check($journal->status($withCopy)===$copyResult);
+check($secondSender->send($withCopy,$outboundId,1,$hash,$neverSubmit,null,$neverSubmit)===$copyResult);
+$withoutDrive = str_repeat('f',32);
+$delivery = $sender->send($withoutDrive,$outboundId,1,$hash,static fn():array=>[
+    'outcome'=>'accepted','accepted_recipients'=>['one@example.org'],'rejected_recipients'=>[],
+], static fn(): string => 'stored', static function (): never {
+    throw new RuntimeException('Simulated S3 failure');
+});
+check($delivery['outcome']==='accepted' && $delivery['sent_copy']==='stored');
+check($delivery['drive_copy']===['status'=>'unavailable']);
 $drafts = new \ArcadeCloud\Drive\Mail\Submission\MailDraftRepository($db,1);
 $otherDrafts = new \ArcadeCloud\Drive\Mail\Submission\MailDraftRepository($db2,2);
 $draftId = str_repeat('d',32);

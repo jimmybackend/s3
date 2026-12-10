@@ -10,6 +10,7 @@ use ArcadeCloud\Drive\Mail\Setup\MailSetupHttpGuard;
 use ArcadeCloud\Drive\Security\SuperAdminReauthenticationService;
 use InvalidArgumentException;
 use JsonException;
+use mysqli_sql_exception;
 use RuntimeException;
 use Throwable;
 

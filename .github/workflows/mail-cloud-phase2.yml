@@ -19,3 +19,4 @@ jobs:
           coverage: none
       - run: find drive/src/Mail/Transport -name '*.php' -exec php -l {} \;
       - run: php drive/tests/mail_cloud_phase2_endpoint.php
+      - run: php drive/tests/mail_cloud_phase2_address_policy.php

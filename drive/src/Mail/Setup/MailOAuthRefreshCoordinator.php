@@ -28,14 +28,8 @@ final class MailOAuthRefreshCoordinator
     public function coordinate(int $accountId,string $provider,int $revision,int $now,callable $request):array
     {
         if ($accountId<1 || $revision<1 || $now<1 || !in_array($provider,['gmail','microsoft'],true)) throw new RuntimeException('Invalid OAuth refresh context.');
-        $row=$this->db->query('SELECT DATABASE() AS db_name')->fetch_assoc();
-        if (empty($row['db_name'])) throw new RuntimeException('OAuth database unavailable.');
-        $name='mail-refresh:'.substr(hash('sha256',$row['db_name'].':'.$this->ownerId.':'.$accountId),0,48);
-        // Reject recursive use as named locks can be reentrant on a single session.
-        if ($this->lockQuery('SELECT IS_USED_LOCK(?) = CONNECTION_ID()',$name)===1) throw new RuntimeException('Recursive OAuth refresh denied.');
-        $acquired=$this->lockQuery('SELECT GET_LOCK(?,0)',$name);
-        if ($acquired===0) return ['status'=>'busy'];
-        if ($acquired!==1) throw new RuntimeException('OAuth refresh lock unavailable.');
+        $lock=new MailOAuthAccountLock($this->db,$this->ownerId,$accountId);
+        if (!$lock->acquire()) return ['status'=>'busy'];
         $snapshot=null;$response=null;
         try {
             $snapshot=$this->tokens->refreshSnapshot($accountId,$provider,$revision,$now);
@@ -44,7 +38,7 @@ final class MailOAuthRefreshCoordinator
             $response=$request($snapshot['refresh_token'],$now);
             if (!is_array($response)) throw new RuntimeException('Invalid OAuth refresh response.');
             if (($response['scope']??null)===null) $response['scope']=$snapshot['scope'];
-            if ($this->lockQuery('SELECT IS_USED_LOCK(?) = CONNECTION_ID()',$name)!==1) throw new RuntimeException('OAuth refresh lock lost.');
+            if (!$lock->held()) throw new RuntimeException('OAuth refresh lock lost.');
             $next=$this->tokens->store($accountId,$provider,$revision,$snapshot['generation'],$response,$now);
             return ['status'=>'refreshed','generation'=>$next];
         } finally {
@@ -52,19 +46,8 @@ final class MailOAuthRefreshCoordinator
             if (is_array($response)) foreach (['access_token','refresh_token'] as $field) {
                 if (is_string($response[$field]??null)) sodium_memzero($response[$field]);
             }
-            $this->lockQuery('SELECT RELEASE_LOCK(?)',$name);
+            $lock->release();
         }
     }
 
-    private function lockQuery(string $sql,string $name):?int
-    {
-        $s=$this->db->prepare($sql);
-        if (!$s) throw new RuntimeException('OAuth lock statement unavailable.');
-        try {
-            $s->bind_param('s',$name);
-            if (!$s->execute()) throw new RuntimeException('OAuth lock query failed.');
-            $row=$s->get_result()->fetch_row();
-            return isset($row[0])?(int)$row[0]:null;
-        } finally {$s->close();}
-    }
 }

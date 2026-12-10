@@ -13,6 +13,7 @@ final class MailOAuthTokenClient
     }
 
     public function provider():string {return $this->request->provider();}
+    public function matches(MailOAuthRequest $request):bool {return $this->provider()===$request->provider() && $this->request->clientId()===$request->clientId() && $this->request->redirectUri()===$request->redirectUri();}
 
     private function fields():array
     {

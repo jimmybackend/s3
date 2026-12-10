@@ -17,7 +17,7 @@ final class MailOAuthSetupAuthorization
         if ($ownerId<1 || $ownerId>2147483647) throw new RuntimeException('Invalid mail owner.');
     }
 
-    private function account(int $accountId,string $provider,int $revision):array
+    public function account(int $accountId,string $provider,int $revision):array
     {
         $this->availability->requireAvailable($provider);
         if ($accountId<1 || $revision<1 || !in_array($provider,['gmail','microsoft'],true)) throw new RuntimeException('Invalid OAuth account context.');

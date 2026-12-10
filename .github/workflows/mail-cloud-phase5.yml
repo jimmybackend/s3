@@ -4,6 +4,8 @@ on:
     paths:
       - 'drive/mail/**'
       - 'drive/bin/mail_cloud_backup_cipher.php'
+      - 'drive/bin/install_mail_cloud_receipt_trigger.sh'
+      - 'drive/bin/mail_cloud_archive_worker.php'
       - 'drive/bin/mail_cloud_backup_restore_directory.php'
       - 'drive/tests/mail_cloud_phase8_backup.php'
       - 'drive/tests/mail_cloud_phase8_directory_restore.php'
@@ -43,3 +45,4 @@ jobs:
       - run: php drive/tests/mail_cloud_phase8_backup.php && php drive/bin/mail_cloud_backup_cipher.php --help
       - run: node --check drive/mail/js/archive-preferences.js && php -l drive/bin/mail_cloud_archive_worker.php && bash -n drive/bin/install_mail_cloud_archive_timer.sh
       - run: php drive/tests/mail_cloud_phase8_directory_restore.php && php drive/bin/mail_cloud_backup_restore_directory.php --help
+      - run: bash -n drive/bin/install_mail_cloud_receipt_trigger.sh

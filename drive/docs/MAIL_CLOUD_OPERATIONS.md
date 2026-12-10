@@ -69,3 +69,17 @@ php drive/bin/mail_cloud_backup_restore_directory.php --input /ruta/copias --own
 ```
 
 Para recuperar los EML, cambia `--verify` por `--output /ruta/carpeta-nueva`. El comando crea un directorio privado nuevo, autentica cada archivo y conserva el contenido original. Si falla un archivo o falta una clave, retira las salidas creadas por ese lote. El comando no importa mensajes a Dovecot. La importación al buzón se valida por separado.
+
+## Copia tras recepción institucional
+
+El disparador opcional de systemd observa la carpeta `Maildir/new` del buzón institucional existente. Ejecuta un lote inmediato de mensajes recientes mediante el mismo conector IMAP y las mismas reservas privadas de Drive. La preferencia del usuario para guardar recibidos sigue siendo obligatoria. El temporizador normal recupera entregas agrupadas, fallos de conexión y mensajes previos sin duplicar copias.
+
+Verifica el Maildir efectivo de Dovecot, sus IDs de propietario y cuenta en Mail Cloud y el usuario del pool antes de generar las unidades. El instalador las deja apagadas:
+
+```bash
+sudo bash drive/bin/install_mail_cloud_receipt_trigger.sh \
+  --run-user=USUARIO_PHP_FPM --owner=7 --account=13 \
+  --maildir-new=/ruta/real/Maildir/new
+```
+
+Las unidades trabajan sobre el buzón institucional que usa Maildir. Las cuentas externas permanecen en el temporizador IMAP normal. El disparador no cambia la entrega de Postfix ni Dovecot y no borra correos.

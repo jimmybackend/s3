@@ -136,4 +136,7 @@ final class SmtpSubmissionSession implements SmtpTransport
         finally { fclose($spool);$this->wire->close(); }
         return ['accepted_recipients'=>$accepted,'rejected_recipients'=>$rejected,'outcome'=>$outcome];
     }
+
+    /** Close an authenticated probe without issuing envelope or DATA commands. */
+    public function close(): void { $this->authenticated=false; $this->used=true; $this->wire->close(); }
 }

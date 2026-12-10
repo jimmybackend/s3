@@ -5,7 +5,7 @@ on:
       - 'drive/src/Mail/Setup/**'
       - 'drive/src/Mail/Accounts/**'
       - 'drive/migrations/20261210_mail_cloud_oauth.sql'
-      - 'drive/src/Mail/Transport/MailEndpoint.php'
+      - 'drive/src/Mail/Transport/**'
       - 'drive/src/Mail/Transport/InstitutionalImapConnector.php'
       - 'drive/config/mail-cloud.json.example'
       - 'drive/tests/mail_cloud_phase4*'
@@ -44,3 +44,4 @@ jobs:
         env:
           MAIL_CLOUD_DB_CI: 'YES'
           MAIL_CLOUD_DB_PASSWORD: ci-mail-disposable
+      - run: php drive/tests/mail_cloud_phase4_probe.php

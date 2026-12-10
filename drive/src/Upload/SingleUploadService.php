@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace ArcadeCloud\Drive\Upload;
 
 use ArcadeCloud\Drive\Storage\StorageObjectNameCodec;
+use Aws\Exception\AwsException;
 use Aws\S3\S3Client;
 use RuntimeException;
 
@@ -25,7 +26,8 @@ final class SingleUploadService
         string $mimeType,
         int $fileSize,
         string $remoteAddr = 'unknown',
-        string $userAgent = 'unknown'
+        string $userAgent = 'unknown',
+        ?string $reservedName = null
     ): array {
         $originalName = trim($originalName);
         if ($originalName === '') {
@@ -36,7 +38,13 @@ final class SingleUploadService
         }
 
         $route = $this->normalizePrefix($route);
-        $physicalName = $this->codec->createFileObjectName($originalName);
+        if ($reservedName !== null && (!preg_match('/\Af_[a-f0-9]{16}-.+\z/uD', $reservedName)
+            || str_contains($reservedName, '/') || str_contains($reservedName, '\\')
+            || preg_match('/[\x00-\x1f\x7f]/', $reservedName) || mb_strlen($route,'UTF-8') > 256
+            || filesize($tmpPath) !== $fileSize)) {
+            throw new RuntimeException('La reserva del objeto no es válida.');
+        }
+        $physicalName = $reservedName ?? $this->codec->createFileObjectName($originalName);
         $key = $this->normalizeKey($route . $physicalName);
         StorageObjectNameCodec::assertS3KeyLength($key);
 
@@ -48,13 +56,33 @@ final class SingleUploadService
             throw new RuntimeException('Este contenido está bloqueado por moderación y no puede volver a subirse.');
         }
 
-        $this->s3->putObject([
+        $object = [
             'Bucket' => $this->bucket,
             'Key' => $key,
             'SourceFile' => $tmpPath,
             'ContentType' => $mimeType,
             'ACL' => 'private',
-        ]);
+        ];
+        if ($reservedName !== null) {
+            $object['IfNoneMatch'] = '*';
+            $object['Metadata'] = ['arcadecloud-sha256'=>$sha256];
+        }
+        try {
+            $this->s3->putObject($object);
+        } catch (AwsException $error) {
+            if ($reservedName === null || $error->getStatusCode() !== 412) throw $error;
+            $existing = $this->s3->headObject(['Bucket'=>$this->bucket, 'Key'=>$key]);
+            if ((int)($existing['ContentLength'] ?? -1) !== $fileSize
+                || ($existing['Metadata']['arcadecloud-sha256'] ?? null) !== $sha256) {
+                throw new RuntimeException('El objeto reservado pertenece a otro contenido.');
+            }
+        }
+        $catalogKey = $reservedName === null ? $key : $physicalName;
+        $registered = $reservedName === null ? null : $this->catalog->findActiveObject($userId, $route, $catalogKey);
+        if ($registered !== null && ((int)$registered['Tamano'] !== $fileSize
+            || (json_decode((string)$registered['Metadatos'], true, 6)['hash_sha256'] ?? null) !== $sha256)) {
+            throw new RuntimeException('El catálogo contiene una referencia incompatible.');
+        }
 
         $metadata = json_encode([
             'ip_origen' => $remoteAddr,
@@ -65,9 +93,9 @@ final class SingleUploadService
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
         try {
-            $id = $this->catalog->insert([
+            $id = $registered === null ? $this->catalog->insert([
                 'Nombre' => $originalName,
-                'Encriptado' => $key,
+                'Encriptado' => $catalogKey,
                 'Tamano' => $fileSize,
                 'Metadatos' => $metadata,
                 'Ruta' => $route,
@@ -78,11 +106,13 @@ final class SingleUploadService
                 'SecureUpdatedAt' => null,
                 'Fecha' => date('Y-m-d H:i:s'),
                 'user_id_' => $userId,
-            ]);
+            ]) : (int)$registered['id_'];
         } catch (\Throwable $error) {
-            try {
-                $this->s3->deleteObject(['Bucket' => $this->bucket, 'Key' => $key]);
-            } catch (\Throwable) {
+            if ($reservedName === null) {
+                try {
+                    $this->s3->deleteObject(['Bucket' => $this->bucket, 'Key' => $key]);
+                } catch (\Throwable) {
+                }
             }
             throw $error;
         }

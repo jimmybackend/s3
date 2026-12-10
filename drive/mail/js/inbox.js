@@ -20,6 +20,7 @@ class MailInbox {
     this.applyButton = root.querySelector('[data-inbox-apply]');
     this.selectedUids = new Set();
     this.availableFolders = [];
+    this.archiveDialog = root.dataset.mailArchive === 'true' ? root.querySelector('[data-inbox-archive-dialog]') : null;
     this.accounts = [];
     this.messages = [];
     this.search = '';
@@ -47,6 +48,7 @@ class MailInbox {
       event.preventDefault();
       if (!this.unified && this.selectedUids.size) this.run(() => this.updateSelected());
     });
+    if (this.archiveDialog) this.bindArchive();
     this.document.querySelectorAll('[data-mail-view="inbox"]').forEach(button => {
       button.addEventListener('click', () => this.initialize());
     });
@@ -371,6 +373,7 @@ class MailInbox {
       account: account.id, revision: account.revision, mailbox, uid: message.uid, uid_validity: message.uid_validity,
     });
     this.reader.replaceChildren(this.element('h2', preview.headers.subject || message.subject || 'Sin asunto'));
+    if (this.archiveDialog) this.reader.append(this.archiveButton('Guardar correo en Drive', account, mailbox, message, null));
     if (preview.reply && this.document.querySelector('[data-mail-view="compose"]')) {
       this.addComposeActions(account, preview);
     }
@@ -397,11 +400,91 @@ class MailInbox {
         button.setAttribute('aria-label', 'Descargar ' + attachment.filename);
         button.addEventListener('click', () => this.run(() => this.downloadAttachment(account, mailbox, message, attachment)));
         item.append(button);
+        if (this.archiveDialog) item.append(this.archiveButton('Guardar en Drive', account, mailbox, message, attachment.part_id));
         list.append(item);
       }
       this.reader.append(this.element('h3', 'Adjuntos'), list);
     }
     this.status.textContent = 'Mensaje abierto.';
+  }
+
+  bindArchive() {
+    const dialog = this.archiveDialog;
+    this.archiveFolders = dialog.querySelector('[data-inbox-archive-folders]');
+    this.archiveFeedback = dialog.querySelector('[data-inbox-archive-status]');
+    this.archiveParent = dialog.querySelector('[data-inbox-archive-parent]');
+    this.archiveMore = dialog.querySelector('[data-inbox-archive-more]');
+    this.archiveDefault = dialog.querySelector('[data-inbox-archive-default]');
+    this.archiveCurrent = dialog.querySelector('[data-inbox-archive-current]');
+    this.archiveParent.addEventListener('click', () => this.browseArchive(this.archiveLocation.parent, 1));
+    this.archiveMore.addEventListener('click', () => this.browseArchive(this.archiveLocation.route, this.archivePage + 1));
+    this.archiveDefault.addEventListener('click', () => this.saveArchive(null));
+    this.archiveCurrent.addEventListener('click', () => this.saveArchive(this.archiveLocation.route));
+    dialog.querySelector('[data-inbox-archive-cancel]').addEventListener('click', () => dialog.close());
+  }
+
+  archiveButton(label, account, mailbox, message, part) {
+    const button = this.element('button', label);
+    button.type = 'button';
+    button.addEventListener('click', () => {
+      this.archiveSource = {
+        account: account.id, revision: account.revision, mailbox, uid: message.uid,
+        uid_validity: message.uid_validity, part_id: part,
+      };
+      this.archiveCurrent.disabled = true;
+      this.archiveFolders.replaceChildren();
+      this.archiveDialog.showModal();
+      this.browseArchive(null, 1);
+    });
+    return button;
+  }
+
+  async browseArchive(destination, page) {
+    if (this.archiveWorking) return;
+    this.archiveWorking = true;
+    this.archiveCurrent.disabled = true;
+    this.archiveFeedback.textContent = 'Consultando carpetas…';
+    try {
+      const folders = await this.request('archive_folders', {destination, page});
+      this.archiveLocation = folders;
+      this.archivePage = page;
+      if (page === 1) this.archiveFolders.replaceChildren();
+      for (const folder of folders.folders) {
+        const item = this.element('li');
+        const button = this.element('button', folder.name);
+        button.type = 'button';
+        button.addEventListener('click', () => this.browseArchive(folder.route, 1));
+        item.append(button);
+        this.archiveFolders.append(item);
+      }
+      this.archiveMore.hidden = !folders.more;
+      this.archiveParent.hidden = folders.parent === null;
+      this.archiveCurrent.disabled = false;
+      this.archiveFeedback.textContent = 'Elige la carpeta de destino.';
+    } catch (error) {
+      this.archiveFeedback.textContent = error.message;
+    } finally {
+      this.archiveWorking = false;
+    }
+  }
+
+  async saveArchive(destination) {
+    if (this.archiveWorking) return;
+    this.archiveWorking = true;
+    this.archiveDefault.disabled = true;
+    this.archiveCurrent.disabled = true;
+    this.archiveFeedback.textContent = 'Guardando en Drive…';
+    try {
+      const saved = await this.request('archive', {...this.archiveSource, destination});
+      this.archiveDialog.close();
+      this.status.textContent = 'Guardado en Drive · ' + saved.name;
+    } catch (error) {
+      this.archiveFeedback.textContent = error.message;
+    } finally {
+      this.archiveWorking = false;
+      this.archiveDefault.disabled = false;
+      this.archiveCurrent.disabled = !this.archiveLocation;
+    }
   }
 
   addComposeActions(account, preview) {

@@ -1,0 +1,27 @@
+# Fase 8. Archivo y respaldos
+
+La fase 7 quedó fusionada en 38383718f2bc1d7b682fe659cd710ed662c579bb. Esta fase comienza en feature/mail-cloud-phase8-archive.
+
+## Guardado manual
+
+La bandeja permite guardar un EML o un adjunto desde el lector. El usuario puede elegir su carpeta desde el catálogo o utilizar la ruta lógica Email / Cuenta-ID / Correos / Recibidos o Enviados. Los adjuntos usan Email / Cuenta-ID / Adjuntos. Se reutilizan UserStoragePath, FolderMutationService, UploadDestinationService, StorageObjectNameCodec y SingleUploadService. Las rutas visibles se resuelven con las carpetas existentes de ArcadeCloud.
+
+La operación comprueba el propietario y la revisión de la cuenta, la carpeta de correo, UIDVALIDITY y UID. La extracción del correo no cambia su estado de lectura. Los destinos se comprueban contra el catálogo del propietario, incluida la protección de carpetas y ancestros. El guardado conserva el contenido en una copia privada y mantiene el correo original en el buzón.
+
+## Cuotas, repetición y recuperación
+
+La migración 20261210_mail_cloud_archive.sql registra una reserva por mensaje o parte MIME y destino. Se guarda la identidad del objeto, la huella, el tamaño y la referencia a FileS3. La cuota de bytes y un máximo de 5,000 reservas por propietario incluyen los registros en curso. La reserva ocurre en una transacción breve y la aplicación escribe en S3 después de cerrarla.
+
+Si se interrumpe una carga antes de registrar FileS3, volver a guardar el mismo objeto y destino conserva la clave. La escritura se condiciona a que la clave no exista. Si S3 informa que ya existe, se comprueban los bytes y la huella de la reserva antes de reconciliar el catálogo. Un objeto con datos diferentes o una carpeta protegida se rechaza. Los archivos existentes no se sobrescriben.
+
+La operación usa archive.enabled y archive.quota_bytes del archivo externo de configuración. Su valor de ejemplo es false y 500 MiB por propietario. La cuota es para correo archivado en Drive y se contabiliza por separado de la cuota del buzón. backup.enabled permanece deshabilitado. La migración no se aplica desde las rutas web.
+
+## Verificación y estado
+
+- Programado. Guardado individual, selección de carpeta, comprobación de alcance y tamaño y reconciliación al repetir el guardado manual.
+- Probado localmente. Sintaxis PHP y JavaScript, contrato TLS, cursor y validación de la solicitud. Chromium verificó el selector y la acción de guardado a 1280 y 390 px con una API simulada.
+- En validación. La suite de MariaDB verifica la reserva estable, la cuota, los propietarios y la finalización idempotente. El mock del SDK de S3 comprueba escritura condicional y reconciliación con una sola fila en el catálogo.
+- Pendiente. Archivado automático de recibidos y enviados, respaldos de 24 horas, 7 días y 30 días, cifrado y restauración de respaldos, trabajador CLI con arrendamiento y puntos de avance, reconciliación periódica y registro en Tareas. Mantener las funciones automáticas apagadas hasta probar los escenarios de fallo y autorización.
+- Fases 9 y 10. Administración institucional, instalador de servidor nuevo, auditoría de operación, recuperación y documentación final siguen pendientes. Las pruebas reales de correo, AWS y servidor requieren autorización antes de ejecutarse.
+
+Este trabajo no aplica migraciones, no mueve correos de producción y no despliega el módulo.

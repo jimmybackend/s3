@@ -20,6 +20,7 @@ if (!$session->isAuthenticated() || $session->userId()<1) {
 $owner=$session->userId();
 $setupCsrf='';
 $runtimeCsrf='';
+$mailArchiveEnabled=false;
 $submissionCsrf='';
 $launch=(new \ArcadeCloud\Drive\Mail\MailDesktopLaunch())->load($app->db(),$owner);
 $initialView=$launch['view'];
@@ -44,6 +45,7 @@ if ($state==='available') {
                 $session->set('mail_submission_csrf', $submissionCsrf);
             }
         }
+        $mailArchiveEnabled=($settings['archive']['enabled'] ?? false) === true;
         $customSetup=($settings['enabled']??false)===true && ($settings['desktop_setup_enabled']??false)===true && ($settings['providers']['custom']??false)===true;
         $institutionalMailboxes=\ArcadeCloud\Drive\Mail\Setup\MailInstitutionalEntitlements::forOwner($settings,$owner);
         foreach (['gmail','microsoft'] as $candidate) {

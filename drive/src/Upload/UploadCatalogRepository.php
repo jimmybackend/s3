@@ -34,6 +34,19 @@ final class UploadCatalogRepository
         return $blocked;
     }
 
+    public function findActiveObject(int $userId, string $route, string $key): ?array
+    {
+        $stmt = $this->db->prepare('SELECT id_,Tamano,Metadatos FROM FileS3 WHERE user_id_=? AND Ruta=? AND Encriptado=? AND Found=1 LIMIT 1');
+        if (!$stmt) throw new RuntimeException('No se pudo reconciliar el archivo.');
+        try {
+            $stmt->bind_param('iss', $userId, $route, $key);
+            if (!$stmt->execute()) throw new RuntimeException('No se pudo reconciliar el archivo.');
+            return $stmt->get_result()->fetch_assoc() ?: null;
+        } finally {
+            $stmt->close();
+        }
+    }
+
     public function insert(array $row): int
     {
         $sql = "

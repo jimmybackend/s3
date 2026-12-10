@@ -29,7 +29,7 @@ function denied(callable $fn):void {$ok=false;try{$fn();}catch(RuntimeException 
 $db=new mysqli('127.0.0.1','mailci',getenv('MAIL_CLOUD_DB_PASSWORD'),'mailci',3306);
 $db->query("CREATE TABLE Users(id INT NOT NULL PRIMARY KEY,userstatus ENUM('Activo','Inactivo') NOT NULL) ENGINE=InnoDB");
 $db->query("INSERT INTO Users VALUES (1,'Activo'),(2,'Activo')");
-foreach (['20261209_mail_cloud_accounts.sql','20261210_mail_cloud_oauth.sql','20261210_mail_cloud_submission.sql'] as $file) {
+foreach (['20261209_mail_cloud_accounts.sql','20261210_mail_cloud_oauth.sql','20261210_mail_cloud_submission.sql','20261210_mail_cloud_archive.sql'] as $file) {
  $db->multi_query(file_get_contents(__DIR__.'/../migrations/'.$file));
  do {if ($res=$db->store_result()) $res->free();} while ($db->more_results() && $db->next_result());
 }
@@ -516,6 +516,62 @@ denied(fn()=>$preferences->saveSignature($outboundId,2,'Cambio obsoleto'));
 $preferences->saveContact('Profesor@example.org','Profesor');
 check($preferences->contacts()===[['email'=>'Profesor@example.org','display_name'=>'Profesor']]);
 check($otherPreferences->contacts()===[]);
+require_once __DIR__.'/../src/Mail/Archive/MailArchiveObjectRepository.php';
+$archive = new \ArcadeCloud\Drive\Mail\Archive\MailArchiveObjectRepository($db,1);
+$concurrentArchive = new \ArcadeCloud\Drive\Mail\Archive\MailArchiveObjectRepository($db2,1);
+$foreignArchive = new \ArcadeCloud\Drive\Mail\Archive\MailArchiveObjectRepository($db2,2);
+$archiveId = hash('sha256','synthetic mailbox identity',true);
+$archiveHash = hash('sha256','message bytes',true);
+$route = 'Data/Email/';
+$firstName = 'f_0000000000000001-Correo.eml';
+$secondName = 'f_0000000000000002-Correo.eml';
+check($archive->reserve($outboundId,1,$archiveId,$archiveHash,$route,$firstName,8,12)['object_name']===$firstName);
+check($concurrentArchive->reserve($outboundId,1,$archiveId,$archiveHash,$route,$secondName,8,12)['object_name']===$firstName);
+denied(fn()=>$foreignArchive->reserve($outboundId,1,$archiveId,$archiveHash,$route,$firstName,8,12));
+denied(fn()=>$archive->reserve($outboundId,1,hash('sha256','other identity',true),$archiveHash,$route,$secondName,5,12));
+denied(fn()=>$archive->reserve($outboundId,1,$archiveId,hash('sha256','different bytes',true),$route,$firstName,8,12));
+$archive->complete($outboundId,$archiveId,31);
+$archive->complete($outboundId,$archiveId,31);
+check((int)$concurrentArchive->reserve($outboundId,1,$archiveId,$archiveHash,$route,$secondName,8,12)['catalog_id']===31);
+if (is_file(__DIR__.'/../../vendor/autoload.php')) {
+    require_once __DIR__.'/../../vendor/autoload.php';
+    require_once __DIR__.'/../src/Storage/StorageObjectNameCodec.php';
+    require_once __DIR__.'/../src/Upload/UploadCatalogRepository.php';
+    require_once __DIR__.'/../src/Upload/SingleUploadService.php';
+    $schema = file_get_contents(__DIR__.'/../../adbbmis1_Cloud.sql');
+    foreach (['FileS3','FederationModerationBlocks'] as $table) {
+        check(preg_match('/CREATE TABLE IF NOT EXISTS \x60?'.$table.'\x60? \(.+?\) ENGINE=InnoDB[^;]*;/s',$schema,$ddl)===1);
+        $db->query(str_replace('utf8mb4_0900_ai_ci','utf8mb4_unicode_ci',$ddl[0]));
+    }
+    $mock = new \Aws\MockHandler();
+    $s3 = new \Aws\S3\S3Client(['region'=>'us-east-1','version'=>'latest','credentials'=>['key'=>'fixture','secret'=>'fixture'],'handler'=>$mock]);
+    $catalog = new \ArcadeCloud\Drive\Upload\UploadCatalogRepository($db);
+    $codec = new \ArcadeCloud\Drive\Storage\StorageObjectNameCodec();
+    $uploader = new \ArcadeCloud\Drive\Upload\SingleUploadService($s3,'isolated-mail-fixture',$catalog,$codec);
+    $eml = tmpfile();
+    try {
+        fwrite($eml,'message bytes');
+        fflush($eml);
+        $filename = stream_get_meta_data($eml)['uri'];
+        $copy = 'Correo-77-42.eml';
+        $reserved = $codec->createFileObjectName($copy);
+        $mock->append(new \Aws\Result());
+        $first = $uploader->upload($filename,$copy,$route,1,'application/octet-stream',13,'fixture','mail',$reserved);
+        check($mock->getLastCommand()['IfNoneMatch']==='*');
+        check($mock->getLastCommand()['Key']===$route.$reserved);
+        $mock->append(
+            new \Aws\S3\Exception\S3Exception('Object already exists',new \Aws\Command('PutObject'),['response'=>new \GuzzleHttp\Psr7\Response(412)]),
+            new \Aws\Result(['ContentLength'=>13,'Metadata'=>['arcadecloud-sha256'=>hash('sha256','message bytes')]])
+        );
+        $again = $uploader->upload($filename,$copy,$route,1,'application/octet-stream',13,'fixture','mail',$reserved);
+        check($again['id']===$first['id']);
+        check((int)$db->query('SELECT COUNT(*) FROM FileS3')->fetch_row()[0]===1);
+        check($catalog->findActiveObject(2,$route,$reserved)===null);
+    } finally {
+        fclose($eml);
+    }
+    echo "Archive upload and reconciliation passed with MariaDB and a simulated S3 service\n";
+}
 check($a->disable($outboundId));
 denied(fn()=>$sender->send(str_repeat('c',32),$outboundId,1,$hash,$neverSubmit));
 $db->query('DELETE FROM Users WHERE id IN (1,2)');

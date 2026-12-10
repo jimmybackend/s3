@@ -40,4 +40,8 @@ foreach ([['uids'=>[15,15]],['uids'=>[0]],['operation'=>'expunge'],['destination
 $attachment = ['action'=>'attachment','account'=>'1','revision'=>'1','mailbox'=>'INBOX','uid_validity'=>77,'uid'=>15,'part_id'=>'1.2'];
 if (MailInboxRequest::parse($attachment)['part_id']!=='1.2') throw new RuntimeException('MIME identity changed.');
 denied(fn()=>MailInboxRequest::parse(array_replace($attachment,['part_id'=>'1/2'])));
+$archive = array_replace($attachment,['action'=>'archive','part_id'=>null,'destination'=>null]);
+if (MailInboxRequest::parse($archive)['uid']!==15) throw new RuntimeException('Archive mailbox identity changed.');
+denied(fn()=>MailInboxRequest::parse(array_replace($archive,['destination'=>"Data/\r\n"])));
+denied(fn()=>MailInboxRequest::parse(['action'=>'archive_folders','destination'=>null,'page'=>0]));
 echo "Mail setup and inbox input and HTTP guard contracts passed\n";

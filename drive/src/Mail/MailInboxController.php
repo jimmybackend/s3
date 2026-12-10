@@ -2,6 +2,7 @@
 declare(strict_types=1);
 namespace ArcadeCloud\Drive\Mail;
 
+use ArcadeCloud\Drive\Mail\Archive\MailArchiveStore;
 use ArcadeCloud\Drive\Mail\Accounts\{MailAccountRepository, MailCredentialKeyFile, MailRuntimeImap};
 use ArcadeCloud\Drive\Mail\Setup\{MailDesktopConfig, MailImapActivation, MailSetupHttpGuard};
 use ArcadeCloud\Drive\Security\SessionManager;
@@ -11,7 +12,7 @@ use Throwable;
 
 final class MailInboxController
 {
-    public function __construct(private readonly mysqli $db)
+    public function __construct(private readonly mysqli $db, private readonly MailArchiveStore $archive)
     {
     }
 
@@ -35,7 +36,7 @@ final class MailInboxController
             } catch (Throwable) {
                 throw new RuntimeException('Invalid mail request.', 400);
             }
-            if ($request['action'] !== 'accounts') {
+            if (!in_array($request['action'], ['accounts','archive_folders'], true)) {
                 $now = microtime(true);
                 if ((float)$session->get('mail_runtime_last_attempt', 0) > $now - 0.25) {
                     throw new RuntimeException('Mail runtime busy.', 429);
@@ -46,6 +47,10 @@ final class MailInboxController
             $session->closeWrite();
         }
         if ($request['action'] === 'accounts') return $this->accounts($owner, $config['providers'] ?? []);
+        if ($request['action'] === 'archive_folders') return $this->archive->directories($owner, $request['destination'], $request['page']);
+        if ($request['action'] === 'archive' && ($config['archive']['enabled'] ?? false) !== true) {
+            throw new RuntimeException('Mail archive unavailable.', 503);
+        }
         return (new MailRuntimeCapacity($this->db))->run($owner, function () use ($owner, $request, $sendAttachment): array {
             $key = MailCredentialKeyFile::load();
             $account = $request['account'];
@@ -64,6 +69,18 @@ final class MailInboxController
                     fclose($download['stream']);
                 }
                 return [];
+            }
+            if ($request['action'] === 'archive') {
+                $part = $request['part_id'];
+                $file = $part === null
+                    ? $imap->exportEml($account, $revision, $request['mailbox'], $request['uid_validity'], $request['uid'])
+                    : $imap->attachment($account, $revision, $request['mailbox'], $request['uid_validity'], $request['uid'], $part) + ['kind'=>'attachment'];
+                try {
+                    $identity = [$request['mailbox'], $request['uid_validity'], $request['uid'], $part];
+                    return $this->archive->save($owner, $account, $revision, $identity, $file, $request['destination']);
+                } finally {
+                    fclose($file['stream']);
+                }
             }
             return match ($request['action']) {
                 'folders'=>$imap->folders($account, $revision),

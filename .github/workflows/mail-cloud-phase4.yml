@@ -5,6 +5,8 @@ on:
       - 'drive/src/Mail/Setup/**'
       - 'drive/src/Mail/Accounts/**'
       - 'drive/src/Mail/Submission/**'
+      - 'drive/src/Mail/Archive/**'
+      - 'drive/migrations/20261210_mail_cloud_archive.sql'
       - 'drive/migrations/20261210_mail_cloud_submission.sql'
       - 'drive/migrations/20261210_mail_cloud_oauth.sql'
       - 'drive/src/Mail/Transport/**'
@@ -36,12 +38,13 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.5'
-          extensions: curl, mysqli, sodium
+          extensions: curl, mysqli, sodium, simplexml, mbstring
           coverage: none
       - run: find drive/src/Mail/Setup -name '*.php' -exec php -l {} \;
       - run: php drive/tests/mail_cloud_phase4_profiles.php
       - run: php drive/tests/mail_cloud_phase4_oauth.php
       - run: php drive/tests/mail_cloud_phase4_tokens.php
+      - run: composer install --no-interaction --prefer-dist --no-progress --no-scripts
       - run: php drive/tests/mail_cloud_phase4_database.php
         env:
           MAIL_CLOUD_DB_CI: 'YES'

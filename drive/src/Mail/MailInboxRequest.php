@@ -12,10 +12,12 @@ final class MailInboxRequest
         $action = $input['action'] ?? null;
         $fields = match ($action) {
             'accounts'=>['action'],
+            'archive_folders'=>['action','destination','page'],
             'activate','folders'=>['action','account','revision'],
             'page'=>['action','account','revision','mailbox','before_uid','uid_validity','search','filter'],
             'preview'=>['action','account','revision','mailbox','uid','uid_validity'],
             'attachment'=>['action','account','revision','mailbox','uid','uid_validity','part_id'],
+            'archive'=>['action','account','revision','mailbox','uid','uid_validity','part_id','destination'],
             'update'=>['action','account','revision','mailbox','uids','uid_validity','operation','destination'],
             default=>throw new RuntimeException('Unknown mail action.', 400),
         };
@@ -32,7 +34,7 @@ final class MailInboxRequest
             if (!is_int($value) || $value < 1) throw new RuntimeException('Invalid mail identifier.', 400);
             $input[$field] = $value;
         }
-        if (in_array($action, ['page','preview','attachment'], true)) {
+        if (in_array($action, ['page','preview','attachment','archive'], true)) {
             if (!is_string($input['mailbox'])) throw new RuntimeException('Invalid mailbox.', 400);
             try {
                 ReadOnlyImapSession::validatePage(
@@ -51,9 +53,17 @@ final class MailInboxRequest
                 throw new RuntimeException('Invalid search.', 400);
             }
         }
-        if ($action === 'attachment' && (!is_string($input['part_id']) || strlen($input['part_id']) > 96
+        if (($action === 'attachment' || ($action === 'archive' && $input['part_id'] !== null)) && (!is_string($input['part_id']) || strlen($input['part_id']) > 96
             || !preg_match('/\A1(?:\.[1-9][0-9]*){0,11}\z/D', $input['part_id']))) {
             throw new RuntimeException('Invalid attachment.', 400);
+        }
+        if (in_array($action, ['archive','archive_folders'], true) && $input['destination'] !== null
+            && (!is_string($input['destination']) || $input['destination'] === '' || strlen($input['destination']) > 1024
+                || preg_match('/[\x00-\x1f\x7f]/',$input['destination']))) {
+            throw new RuntimeException('Invalid archive destination.', 400);
+        }
+        if ($action === 'archive_folders' && (!is_int($input['page']) || $input['page'] < 1 || $input['page'] > 1000)) {
+            throw new RuntimeException('Invalid archive folder page.', 400);
         }
         if ($action === 'update') {
             if (!is_string($input['mailbox']) || !is_string($input['operation']) || !is_array($input['uids'])

@@ -83,6 +83,29 @@ final class MailRuntimeImap
         });
     }
 
+    public function exportEml(int $id, int $revision, string $mailbox, int $uidValidity, int $uid): array
+    {
+        ReadOnlyImapSession::validatePage($mailbox, $uid, $uidValidity, 1);
+        $source = tmpfile();
+        if ($source === false) throw new RuntimeException('Mail EML spool unavailable.');
+        try {
+            $data = $this->run($id, $revision, static function (ImapTransport $session) use ($mailbox, $uidValidity, $uid, $source): array {
+                $kind = 'received';
+                foreach ($session->folders() as $folder) {
+                    if ($folder['name'] === $mailbox && $folder['role'] === 'sent') $kind = 'sent';
+                }
+                $session->fetchRaw($mailbox, $uidValidity, $uid, $source, MailMessageReader::RAW_LIMIT);
+                $length = ftell($source);
+                if ($length === false || !rewind($source)) throw new RuntimeException('Mail EML spool unavailable.');
+                return ['filename'=>'Correo-'.$uidValidity.'-'.$uid.'.eml', 'length'=>$length, 'kind'=>$kind];
+            });
+            return $data + ['stream'=>$source];
+        } catch (\Throwable $error) {
+            fclose($source);
+            throw $error;
+        }
+    }
+
     public function updateMessages(int $id, int $revision, string $mailbox, int $uidValidity, array $uids, string $action, ?string $destination): array
     {
         WritableImapSession::validateAction($mailbox, $uidValidity, $uids, $action, $destination);

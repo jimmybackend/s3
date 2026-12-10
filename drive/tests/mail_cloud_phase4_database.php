@@ -206,3 +206,33 @@ $db->query('DELETE FROM Users WHERE id=2');
 $db->query('DELETE FROM Users WHERE id=1');
 check((int)$db->query('SELECT COUNT(*) FROM MailCloudOAuthMetadata')->fetch_row()[0]===0);
 echo "Atomic OAuth token pair and metadata contracts passed\n";
+
+
+// Phase 6 admission policy: trusted metadata fixture, no network access.
+require_once __DIR__.'/../src/Mail/Setup/MailInstitutionalEntitlements.php';
+require_once __DIR__.'/../src/Mail/Accounts/MailRuntimeAdmission.php';
+$runtimeConfig=['schema_version'=>1,'enabled'=>true,'runtime_enabled'=>true,'desktop_setup_enabled'=>true,
+    'providers'=>['custom'=>true,'institutional'=>true,'google_oauth'=>true,'microsoft_oauth'=>true],
+    'institutional_entitlements'=>[1=>['existing@example.org']]];
+$admission=new \ArcadeCloud\Drive\Mail\Accounts\MailRuntimeAdmission($runtimeConfig,1);
+$runtimeAccount=['id'=>1,'owner_id'=>1,'config_revision'=>1,'status'=>'ready','provider'=>'custom','email'=>'custom@example.org'];
+$admission->requireImap($runtimeAccount,null,1000);
+foreach (['owner_id'=>2,'status'=>'pending','config_revision'=>0,'provider'=>'unknown'] as $field=>$value)
+    denied(fn()=>$admission->requireImap(array_replace($runtimeAccount,[$field=>$value]),null,1000));
+foreach (['pending','disabled','reauth_required'] as $status)
+    denied(fn()=>$admission->requireImap(array_replace($runtimeAccount,['status'=>$status]),null,1000));
+$offRuntime=new \ArcadeCloud\Drive\Mail\Accounts\MailRuntimeAdmission(array_replace($runtimeConfig,['runtime_enabled'=>false]),1);
+denied(fn()=>$offRuntime->requireImap($runtimeAccount,null,1000));
+$institutionalRuntime=array_replace($runtimeAccount,['provider'=>'institutional','email'=>'existing@example.org']);
+$admission->requireImap($institutionalRuntime,null,1000);
+denied(fn()=>$admission->requireImap(array_replace($institutionalRuntime,['email'=>'unassigned@example.org']),null,1000));
+$revoked=new \ArcadeCloud\Drive\Mail\Accounts\MailRuntimeAdmission(array_replace($runtimeConfig,['institutional_entitlements'=>[]]),1);
+denied(fn()=>$revoked->requireImap($institutionalRuntime,null,1000));
+$oauthRuntime=array_replace($runtimeAccount,['provider'=>'gmail']);
+$runtimeToken=['generation'=>1,'expires_at'=>4600,'granted_scope'=>'https://mail.google.com/'];
+$admission->requireImap($oauthRuntime,$runtimeToken,1000);
+denied(fn()=>$admission->requireImap($oauthRuntime,null,1000));
+foreach (['generation'=>0,'expires_at'=>1120,'granted_scope'=>'openid'] as $field=>$value)
+    denied(fn()=>$admission->requireImap($oauthRuntime,array_replace($runtimeToken,[$field=>$value]),1000));
+denied(fn()=>$admission->requireImap($runtimeAccount,$runtimeToken,1000));
+echo "Mail runtime admission policy contracts passed\n";

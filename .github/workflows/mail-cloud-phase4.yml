@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'drive/src/Mail/Setup/**'
+      - 'drive/src/Mail/Accounts/**'
+      - 'drive/migrations/20261210_mail_cloud_oauth.sql'
       - 'drive/src/Mail/Transport/MailEndpoint.php'
       - 'drive/src/Mail/Transport/InstitutionalImapConnector.php'
       - 'drive/config/mail-cloud.json.example'
@@ -13,15 +15,32 @@ permissions:
 jobs:
   contract:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 6
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: ci-root-disposable
+          MARIADB_DATABASE: mailci
+          MARIADB_USER: mailci
+          MARIADB_PASSWORD: ci-mail-disposable
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=15
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.5'
-          extensions: curl
+          extensions: curl, mysqli, sodium
           coverage: none
       - run: find drive/src/Mail/Setup -name '*.php' -exec php -l {} \;
       - run: php drive/tests/mail_cloud_phase4_profiles.php
       - run: php drive/tests/mail_cloud_phase4_oauth.php
       - run: php drive/tests/mail_cloud_phase4_tokens.php
+      - run: php drive/tests/mail_cloud_phase4_database.php
+        env:
+          MAIL_CLOUD_DB_CI: 'YES'
+          MAIL_CLOUD_DB_PASSWORD: ci-mail-disposable

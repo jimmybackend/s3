@@ -106,6 +106,11 @@ installerContract(str_contains($updaterInstaller, 'cmp -s "$SOURCE" "$TARGET"'),
 installerContract(str_contains($updater, "'--defer-php-restart'"), 'updater web solicita reinicio diferido de PHP-FPM');
 installerContract(str_contains($reconciler, 'arcadecloud-drive-updater'), 'reconciliador detecta updater anterior durante la primera actualización del arreglo');
 installerContract(str_contains($reconciler, 'federation_catalog_migrate.php'), 'reconciliador actualiza esquema FederationCloud después de git update');
+installerContract(
+    str_contains($reconciler, 'run_schema_migrator "$DRIVE_ROOT/bin/mail_cloud_migrate.php"')
+    && str_contains($reconciler, 'quedó pendiente el esquema Mail Cloud'),
+    'el reconciliador del checkout actualizado aplica Mail Cloud e informa si MariaDB lo deja pendiente'
+);
 installerContract(str_contains($reconciler, 'inherit_drive_fpm_environment'), 'migración hereda el entorno efectivo de php-fpm-drive');
 installerContract(str_contains($reconciler, 'import_drive_fpm_pool_environment'), 'migración importa directivas env[...] del pool php-fpm-drive');
 installerContract(str_contains($reconciler, 'php-fpm -tt -y "$conf"'), 'migración inspecciona la configuración efectiva del pool');

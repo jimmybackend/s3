@@ -6,6 +6,7 @@ namespace ArcadeCloud\Drive\Http\Controller;
 use ArcadeCloud\Drive\Admin\PrivilegedServerHelper;
 use ArcadeCloud\Drive\Core\DriveApplication;
 use ArcadeCloud\Drive\Http\JsonResponse;
+use ArcadeCloud\Drive\Mail\Setup\MailCloudSchemaMigrationService;
 use ArcadeCloud\Drive\Mail\Setup\MailSetupHttpGuard;
 use ArcadeCloud\Drive\Security\SuperAdminReauthenticationService;
 use InvalidArgumentException;
@@ -73,13 +74,13 @@ final class MailAdminSetupController
                 if (($changes['enabled'] ?? null) === true && ($changes['desktop_setup_enabled'] ?? null) === true
                     && (($changes['institutional'] ?? null) === true || ($changes['custom'] ?? null) === true)) {
                     try {
-                        $accounts = $db->query('SELECT 1 FROM MailCloudAccounts LIMIT 0');
-                        $endpoints = $db->query('SELECT 1 FROM MailCloudEndpoints LIMIT 0');
+                        (new MailCloudSchemaMigrationService($db))->reconcile();
                         $result = $db->query('SELECT 1 FROM MailCloudCredentials LIMIT 1');
-                        if ($accounts === false || $endpoints === false || $result === false) throw new RuntimeException('Esquema no disponible.');
+                        if ($result === false) throw new RuntimeException('Esquema no disponible.');
                         $changes['initialize_keys'] = $result->fetch_row() === null;
-                    } catch (Throwable) {
-                        throw new RuntimeException('Aplica primero la migración 20261209_mail_cloud_accounts.sql en MariaDB.', 503);
+                    } catch (Throwable $error) {
+                        error_log('Mail Cloud schema reconciliation failed with code ' . (int)$error->getCode());
+                        throw new RuntimeException('MariaDB no pudo preparar Mail Cloud. Verifica que el usuario de la aplicación tenga permiso para crear las tablas del módulo.', 503);
                     }
                 }
                 $settings = $helper->mailSetupSettings($changes);

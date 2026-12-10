@@ -6,6 +6,8 @@ class MailAdminSetup {
     this.fieldset = panel.querySelector('fieldset');
     this.status = panel.querySelector('[role="status"]');
     this.reload = panel.querySelector('[data-reload]');
+    this.saveButton = panel.querySelector('[data-save]');
+    this.retry = panel.querySelector('[data-retry]');
     this.flags = ['enabled', 'desktop_setup_enabled', 'institutional', 'custom', 'runtime_enabled'];
   }
 
@@ -15,22 +17,58 @@ class MailAdminSetup {
     });
     this.fields.owner_id.addEventListener('change', () => this.showMailboxes());
     this.reload.addEventListener('click', () => location.reload());
+    this.retry.addEventListener('click', () => {
+      if (!this.busy) this.load();
+    });
+    this.form.addEventListener('invalid', event => {
+      if (event.target === this.fields.password) {
+        this.feedback('Escribe tu contraseña actual de ArcadeCloud para confirmar el guardado.', 'error');
+      }
+    }, true);
     this.form.addEventListener('submit', event => {
       event.preventDefault();
       if (!this.busy && this.settings) this.save();
     });
   }
 
+  feedback(message, state, visible = false) {
+    this.status.textContent = message;
+    this.status.dataset.state = state;
+    if (visible) this.status.scrollIntoView({block: 'nearest'});
+  }
+
   async request(payload) {
-    const response = await fetch('admin-setup.php', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: {'Content-Type': 'application/json', 'X-Mail-CSRF': this.panel.dataset.csrf},
-      body: JSON.stringify(payload),
-    });
-    const result = await response.json();
-    if (!response.ok || !result.ok) throw new Error(result.error || 'No se pudo administrar la configuración.');
-    return result.settings;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const response = await fetch('admin-setup.php', {
+        method: 'POST',
+        credentials: 'same-origin',
+        redirect: 'manual',
+        cache: 'no-store',
+        signal: controller.signal,
+        headers: {'Content-Type': 'application/json', 'X-Mail-CSRF': this.panel.dataset.csrf},
+        body: JSON.stringify(payload),
+      });
+      if (response.type === 'opaqueredirect' || response.status === 401) {
+        throw new Error('La sesión no está disponible. Vuelve a iniciar sesión y abre Correo.');
+      }
+      if (!response.headers.get('Content-Type')?.includes('application/json')) {
+        throw new Error('El servidor no devolvió una confirmación válida (HTTP ' + response.status + ').');
+      }
+      const result = await response.json().catch(() => null);
+      if (!response.ok || result?.ok !== true || !result.settings) {
+        throw new Error(result?.error || 'No se pudo confirmar la configuración (HTTP ' + response.status + ').');
+      }
+      return result.settings;
+    } catch (error) {
+      if (error.name === 'AbortError' || error instanceof TypeError) {
+        throw new Error('No se recibió respuesta del servidor.');
+      }
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   showMailboxes() {
@@ -39,15 +77,18 @@ class MailAdminSetup {
 
   async load() {
     this.busy = true;
-    this.status.textContent = 'Consultando configuración…';
+    this.retry.hidden = true;
+    this.fieldset.disabled = this.saveButton.disabled = true;
+    this.feedback('Consultando configuración…', 'pending');
     try {
       this.settings = await this.request({action: 'read'});
       for (const flag of this.flags) this.fields[flag].checked = this.settings[flag];
       this.showMailboxes();
-      this.status.textContent = this.settings.exists ? '' : 'Se creará la configuración al guardar.';
-      this.fieldset.disabled = false;
+      this.feedback(this.settings.exists ? '' : 'Se creará la configuración al guardar.', 'info');
+      this.fieldset.disabled = this.saveButton.disabled = false;
     } catch (error) {
-      this.status.textContent = error.message;
+      this.retry.hidden = false;
+      this.feedback(error.message, 'error', true);
     } finally {
       this.busy = false;
     }
@@ -62,18 +103,21 @@ class MailAdminSetup {
     for (const flag of this.flags) settings[flag] = this.fields[flag].checked;
     const password = this.fields.password.value;
     this.fields.password.value = '';
-    this.busy = this.fieldset.disabled = true;
+    this.busy = this.fieldset.disabled = this.saveButton.disabled = true;
     this.reload.hidden = true;
-    this.status.textContent = 'Guardando configuración…';
+    this.feedback('Guardando configuración…', 'pending', true);
     try {
       this.settings = await this.request({action: 'save', settings, password});
       this.showMailboxes();
-      this.status.textContent = 'Configuración guardada. Recarga Correo para ver el formulario de alta.';
       this.reload.hidden = false;
+      const next = this.settings.custom && this.settings.enabled && this.settings.desktop_setup_enabled
+        ? 'Recarga Correo y selecciona «Otro proveedor» para registrar una cuenta IMAP y SMTP.'
+        : 'Recarga Correo para aplicar los cambios al formulario de alta.';
+      this.feedback('Configuración guardada. ' + next, 'success', true);
     } catch (error) {
-      this.status.textContent = error.message;
+      this.feedback(error.message + ' Si el guardado quedó sin confirmar, recarga Correo para verificarlo.', 'error', true);
     } finally {
-      this.busy = this.fieldset.disabled = false;
+      this.busy = this.fieldset.disabled = this.saveButton.disabled = false;
     }
   }
 }

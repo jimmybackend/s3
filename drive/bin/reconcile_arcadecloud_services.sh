@@ -323,35 +323,46 @@ echo "App root: $APP_ROOT"
 echo "Rol: $ROLE"
 echo "Usuario runtime: $PHP_USER"
 
-# El updater puede introducir tablas FederationCloud nuevas. La migración canónica
-# es idempotente y debe ejecutarse antes de reactivar servicios que dependan de ellas.
+run_schema_migrator() (
+  local migrator="$1" verify_db_env="${2:-no}" php_bin
+  if ! runuser -u "$PHP_USER" -- test -r "$RUNTIME_ENV"; then
+    echo "ERROR: el usuario PHP-FPM $PHP_USER no puede leer $RUNTIME_ENV." >&2
+    return 3
+  fi
+  php_bin="$(command -v php || true)"
+  [[ -n "$php_bin" ]] || { echo "ERROR: PHP CLI no está disponible para migrar MariaDB." >&2; return 3; }
+
+  # Usa el entorno efectivo del pool y aplica después el runtime administrado.
+  inherit_drive_fpm_environment
+  import_drive_fpm_pool_environment
+  export ARCADECLOUD_RUNTIME_ENV="$RUNTIME_ENV"
+
+  if [[ "$verify_db_env" == "yes" ]]; then
+    verify_migration_database_environment || return 3
+  fi
+
+  runuser --preserve-environment -u "$PHP_USER" -- "$php_bin" "$migrator"
+)
+
 FEDERATION_MIGRATOR="$DRIVE_ROOT/bin/federation_catalog_migrate.php"
 if [[ -f "$FEDERATION_MIGRATOR" ]]; then
   if [[ "$UPDATER_CONTEXT" == "yes" ]]; then
     echo "==> Esquema FederationCloud: reconciliación diferida al runtime web con conexión MySQL activa"
   else
     echo "==> Reconciliando esquema FederationCloud"
-  if ! runuser -u "$PHP_USER" -- test -r "$RUNTIME_ENV"; then
-    echo "ERROR: el usuario PHP-FPM $PHP_USER no puede leer $RUNTIME_ENV." >&2
-    exit 3
+    run_schema_migrator "$FEDERATION_MIGRATOR" yes || {
+      echo "ERROR: no se pudo reconciliar el esquema FederationCloud con el entorno CLI efectivo de php-fpm-drive." >&2
+      exit 3
+    }
   fi
-  PHP_BIN="$(command -v php || true)"
-  [[ -n "$PHP_BIN" ]] || { echo "ERROR: PHP CLI no está disponible para migrar FederationCloud." >&2; exit 3; }
+fi
 
-  # Producción puede conservar DB_*/AWS_* en el entorno efectivo de PHP-FPM
-  # aunque runtime-env.json sólo tenga variables administradas más recientes.
-  # Heredamos únicamente nombres de configuración permitidos y nunca imprimimos
-  # sus valores. app_bootstrap.php aplica después runtime-env.json como override.
-  inherit_drive_fpm_environment
-  import_drive_fpm_pool_environment
-  export ARCADECLOUD_RUNTIME_ENV="$RUNTIME_ENV"
-
-  verify_migration_database_environment || exit 3
-
-  if ! runuser --preserve-environment -u "$PHP_USER" -- "$PHP_BIN" "$FEDERATION_MIGRATOR"; then
-    echo "ERROR: no se pudo reconciliar el esquema FederationCloud con el entorno CLI efectivo de php-fpm-drive." >&2
-    exit 3
-  fi
+MAIL_SCHEMA_FAILED="no"
+if [[ "$ROLE" == "web" || "$ROLE" == "combined" ]]; then
+  # El updater ejecuta este script desde el checkout nuevo incluso en el primer update.
+  echo "==> Reconciliando esquema Mail Cloud"
+  if ! run_schema_migrator "$DRIVE_ROOT/bin/mail_cloud_migrate.php"; then
+    MAIL_SCHEMA_FAILED="yes"
   fi
 fi
 
@@ -439,6 +450,11 @@ fi
 
 if command -v nginx >/dev/null 2>&1 && nginx -t >/dev/null 2>&1; then
   systemctl is-active --quiet nginx.service && systemctl reload nginx.service || true
+fi
+
+if [[ "$MAIL_SCHEMA_FAILED" == "yes" ]]; then
+  echo "ERROR: quedó pendiente el esquema Mail Cloud. Reintenta desde Correo > Configurar el alta de correo > Guardar configuración." >&2
+  exit 3
 fi
 
 echo "✓ Reconciliación de servicios completada para rol $ROLE."

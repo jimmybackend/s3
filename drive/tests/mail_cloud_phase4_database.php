@@ -528,6 +528,16 @@ check($preferences->contacts()===[['email'=>'Profesor@example.org','display_name
 check($otherPreferences->contacts()===[]);
 check($a->disable($outboundId));
 denied(fn()=>$sender->send(str_repeat('c',32),$outboundId,1,$hash,$neverSubmit));
+$foreignAccounts = new MailAccountRepository($db2, 2);
+check(!$foreignAccounts->remove($outboundId));
+check($a->remove($outboundId) && !$a->remove($outboundId));
+foreach (['MailCloudCredentials', 'MailCloudEndpoints', 'MailCloudDrafts', 'MailCloudSignatures', 'MailCloudSubmissions'] as $table) {
+    check((int)$db->query("SELECT COUNT(*) FROM $table WHERE account_id=" . $outboundId)->fetch_row()[0] === 0);
+}
+check($preferences->contacts() === [['email'=>'Profesor@example.org','display_name'=>'Profesor']]);
+$reconnected = $setup->create('sender@example.org',$imap,'incoming','imap-password',$smtp,'sender@example.org','smtp-password');
+check($reconnected !== $outboundId);
+
 $db->query('DELETE FROM Users WHERE id IN (1,2)');
 $db2->close();
 echo "Mail SMTP admission and durable deduplication contracts passed\n";

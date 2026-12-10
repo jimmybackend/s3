@@ -44,7 +44,7 @@ final class MailDesktopLaunch
             foreach ($rows as $row) {
                 if (!is_string($row['email']??null) || strlen($row['email'])>254 || !filter_var($row['email'],FILTER_VALIDATE_EMAIL)
                     || !in_array($row['provider']??null,['institutional','custom','gmail','microsoft'],true)) throw new RuntimeException('Invalid mail account metadata.');
-                $safe[]=['email'=>$row['email'],'provider'=>$row['provider'],'status'=>$row['status']];
+                $safe[]=['id'=>(string)$row['id'],'email'=>$row['email'],'provider'=>$row['provider'],'status'=>$row['status']];
             }
             return ['view'=>$policy['view'],'accounts'=>$safe,'state'=>'available'];
         } catch (\Throwable) {return $empty;}

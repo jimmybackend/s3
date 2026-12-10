@@ -30,8 +30,18 @@ if ($session->isSuperAdmin()) {
 $runtimeCsrf='';
 $submissionCsrf='';
 $launch=(new \ArcadeCloud\Drive\Mail\MailDesktopLaunch())->load($app->db(),$owner);
-$initialView=$launch['view'];
-$state=$launch['state'];
+$initialView = ($_GET['vista'] ?? '') === 'cuentas' ? 'accounts' : $launch['view'];
+$state = $launch['state'];
+$accountRemovalCsrf = '';
+$accountRemoved = $session->get('mail_account_removed', false) === true;
+$session->remove('mail_account_removed');
+if ($state === 'available' && $launch['accounts'] !== []) {
+    $accountRemovalCsrf = (string)$session->get('mail_account_removal_csrf', '');
+    if ($accountRemovalCsrf === '') {
+        $accountRemovalCsrf = bin2hex(random_bytes(32));
+        $session->set('mail_account_removal_csrf', $accountRemovalCsrf);
+    }
+}
 $customSetup=false;
 $institutionalMailboxes=[];
 $oauthProviders=[];
@@ -75,8 +85,19 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Esforzados Mail Cloud</title><link rel="stylesheet" href="css/mail.css?v=<?= (int)filemtime(__DIR__ . '/css/mail.css') ?>"></head>
 <body data-mail-initial-view="<?= $e($initialView) ?>">
-<header class="mail-header"><strong>Esforzados Mail Cloud</strong><?php if ($runtimeCsrf === ''): ?><span>Vista preliminar</span><?php endif; ?></header>
-<nav class="mail-toolbar" aria-label="Herramientas de correo"><?php if ($submissionCsrf !== ''): ?><button type="button" data-mail-view="compose" aria-pressed="false">Redactar</button><?php endif; ?><button type="button" data-mail-view="inbox" aria-pressed="true">Bandeja de entrada</button><button type="button" data-mail-view="setup" aria-pressed="false">Agregar cuenta</button><button type="button" data-mail-view="accounts" aria-pressed="false">Mis cuentas</button><button type="button" data-mail-view="tools" aria-pressed="false">Herramientas</button></nav>
+<header class="mail-header">
+  <strong>Esforzados Mail Cloud</strong>
+  <?php if ($runtimeCsrf === ''): ?><span>Vista preliminar</span><?php endif; ?>
+  <details class="mail-navigation" data-mail-disclosure>
+    <summary><span aria-hidden="true">☰</span> Herramientas</summary>
+    <nav aria-label="Navegación de Correo">
+      <?php if ($submissionCsrf !== ''): ?><button type="button" data-mail-view="compose" aria-pressed="false">Redactar</button><?php endif; ?>
+      <button type="button" data-mail-view="inbox" aria-pressed="true">Bandeja de entrada</button>
+      <button type="button" data-mail-view="accounts" aria-pressed="false">Mis cuentas</button>
+      <button type="button" data-mail-view="tools" aria-pressed="false">Herramientas</button>
+    </nav>
+  </details>
+</header>
 <?php if ($runtimeCsrf !== ''): require __DIR__ . '/inbox-view.php'; else: ?>
 <main class="mail-layout" data-mail-panel="inbox">
 <nav class="mail-folders" aria-label="Carpetas previstas">
@@ -86,10 +107,13 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
 <section class="mail-reader"><h2>Bienvenido a Correo</h2><p>La aplicación se carga de forma independiente del escritorio. La lectura y el envío de mensajes se incorporarán en las siguientes fases.</p><p>No se han consultado buzones ni enviado mensajes.</p></section>
 </main>
 <?php endif; ?>
-<section class="mail-panel" data-mail-panel="setup" hidden>
-  <h2>Agregar una cuenta de correo</h2>
+<section class="mail-panel mail-tools" data-mail-panel="tools" hidden>
+  <h2>Herramientas</h2>
 <?php if ($adminSetupCsrf !== '') require __DIR__ . '/admin-setup-view.php'; ?>
-  <p>Selecciona el proveedor que deseas configurar. Las cuentas personalizadas solo pueden registrarse cuando el administrador autoriza la configuración.</p>
+  <details data-mail-add-account>
+    <summary>Agregar cuenta</summary>
+    <div class="mail-add-account-content">
+      <p>Elige un proveedor para conectar un buzón.</p>
   <div class="mail-provider-grid" aria-label="Proveedores de correo">
     <button type="button" data-mail-provider="institutional" aria-pressed="false"><strong>Esforzados Mail Cloud</strong><span>Buzón institucional autorizado</span></button>
     <button type="button" data-mail-provider="gmail" aria-pressed="false"><strong>Gmail</strong><span>Autorización Google OAuth 2.0</span></button>
@@ -116,30 +140,48 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
 <?php require __DIR__ . '/custom-setup-view.php'; ?>
 <?php else: ?><p>Registro personalizado deshabilitado.</p><?php endif; ?>
 </section>
-  <p role="status">No se realizan conexiones externas durante el registro.</p>
+    </div>
+  </details>
 </section>
 <section class="mail-panel" data-mail-panel="accounts" hidden>
-<h2>Mis cuentas</h2>
-<?php if ($state!=='available'): ?>
+<div class="mail-account-heading">
+  <h2>Mis cuentas</h2>
+  <button type="button" data-mail-view="tools" data-mail-open-add>Agregar cuenta</button>
+</div>
+<?php if ($accountRemoved): ?><p role="status" class="mail-account-feedback">Cuenta eliminada de ArcadeCloud.</p><?php endif; ?>
+<?php if ($state !== 'available'): ?>
 <p>El registro de cuentas no está disponible.</p>
-<?php elseif ($launch['accounts']===[]): ?>
+<?php elseif ($launch['accounts'] === []): ?>
 <p>No tienes cuentas registradas.</p>
 <?php else: ?>
 <ul class="mail-account-list">
 <?php foreach ($launch['accounts'] as $account): ?>
-<li><strong><?= $e($account['email']) ?></strong><span><?= $e(match($account['status']){'ready'=>'Configurada','pending'=>'Pendiente de verificación','reauth_required'=>'Requiere autorización','disabled'=>'Deshabilitada'}) ?></span></li>
+  <li>
+    <div class="mail-account-identity">
+      <strong><?= $e($account['email']) ?></strong>
+      <span class="mail-account-state" data-state="<?= $e($account['status']) ?>"><?= $e(match ($account['status']) {
+          'ready'=>'Configurada', 'pending'=>'Pendiente de verificación', 'reauth_required'=>'Requiere autorización', 'disabled'=>'Deshabilitada',
+      }) ?></span>
+    </div>
+    <button type="button" class="mail-remove-button" data-mail-remove="<?= $e($account['id']) ?>"
+      data-mail-address="<?= $e($account['email']) ?>" aria-label="Eliminar cuenta <?= $e($account['email']) ?>">Eliminar cuenta</button>
+  </li>
 <?php endforeach; ?>
 </ul>
+<dialog class="mail-remove-dialog" data-mail-remove-dialog data-csrf="<?= $e($accountRemovalCsrf) ?>" aria-labelledby="mail-remove-title">
+  <h2 id="mail-remove-title">Eliminar cuenta</h2>
+  <p data-mail-remove-address></p>
+  <p>Se eliminarán de ArcadeCloud las credenciales, los borradores y la firma vinculados a esta cuenta. El buzón y los mensajes del proveedor se conservarán.</p>
+  <p data-mail-remove-status role="status"></p>
+  <div class="mail-remove-actions">
+    <button type="button" data-mail-remove-cancel autofocus>Cancelar</button>
+    <button type="button" class="mail-remove-button" data-mail-remove-confirm>Eliminar cuenta</button>
+  </div>
+</dialog>
 <?php endif; ?>
-<button type="button" data-mail-view="setup">Agregar cuenta</button>
-</section>
-<section class="mail-panel" data-mail-panel="tools" hidden>
-  <h2>Herramientas</h2>
-  <button type="button" data-mail-view="setup">Agregar cuenta</button>
-  <p>Administración de cuentas, actualización, firmas, contactos, notificaciones, archivado y diagnóstico estarán disponibles conforme se integren sus servicios.</p>
 </section>
 <?php if ($submissionCsrf !== '') require __DIR__ . '/compose-view.php'; ?>
-<script src="js/mail.js"></script>
+<script src="js/mail.js?v=<?= (int)filemtime(__DIR__ . '/js/mail.js') ?>"></script>
 <?php if ($adminSetupCsrf !== ''): ?><script src="js/admin-setup.js"></script><?php endif; ?>
 <?php if ($submissionCsrf !== ''): ?><script src="js/compose.js"></script><?php endif; ?>
 <?php if ($runtimeCsrf !== ''): ?><script src="js/inbox.js?v=<?= (int)filemtime(__DIR__ . '/js/inbox.js') ?>"></script><?php endif; ?>

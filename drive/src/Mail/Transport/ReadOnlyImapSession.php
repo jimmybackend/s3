@@ -178,6 +178,57 @@ final class ReadOnlyImapSession implements ImapTransport
         return array_values($out);
     }
 
+    /** Resumable bounded UID scan. Cursor is exclusive and must be paired with UIDVALIDITY.
+     * An empty page may have a continuation in a sparse mailbox.
+     */
+    public function summaryPage(string $mailbox,?int $beforeUid,?int $uidValidity,int $limit):array
+    {
+        if ($limit<1 || $limit>100 || ($beforeUid!==null && ($beforeUid<1 || $beforeUid>4294967295))
+            || (($beforeUid===null)!==($uidValidity===null))) throw new RuntimeException('Invalid IMAP page cursor.');
+        $state=$this->examineState($mailbox);
+        $validity=$state['validity'];
+        if ($uidValidity!==null && $uidValidity!==$validity) throw new RuntimeException('Mailbox UIDVALIDITY changed.');
+        if ($state['next']===null && $state['exists']!==0) throw new RuntimeException('Mailbox UIDNEXT unavailable.');
+        $upper=$state['exists']===0?0:min($state['next']-1,($beforeUid??4294967296)-1);
+        $uids=[];
+        // At most four search commands per page, even if the UID range is sparse.
+        for ($window=0;$window<4 && $upper>0 && count($uids)<$limit;$window++) {
+            $lower=max(1,$upper-499);
+            $found=[];
+            $searchSeen=false;
+            foreach ($this->command('UID SEARCH UID '.$lower.':'.$upper) as $row) {
+                if (!preg_match('/^\* SEARCH(?: ([0-9 ]+))?$/i',$row,$m)) continue;
+                if ($searchSeen) throw new RuntimeException('Duplicate IMAP search response.');
+                $searchSeen=true;
+                foreach (explode(' ',trim($m[1]??'')) as $uid) {
+                    if ($uid==='') continue;
+                    $id=(int)$uid;
+                    if ($id<$lower || $id>$upper) throw new RuntimeException('IMAP search UID outside range.');
+                    $found[$id]=$id;
+                }
+            }
+            if (!$searchSeen) throw new RuntimeException('IMAP search result unavailable.');
+            rsort($found,SORT_NUMERIC);
+            foreach ($found as $id) {
+                $uids[]=$id;
+                if (count($uids)===$limit) break;
+            }
+            // Resume below the last consumed UID, not below the entire search window.
+            $upper=count($uids)===$limit?end($uids)-1:$lower-1;
+        }
+        $out=[];
+        if ($uids!==[]) foreach ($this->command('UID FETCH '.implode(',',$uids).' (UID FLAGS RFC822.SIZE)') as $row) {
+            if (!preg_match('/^\* \d+ FETCH \(/i',$row)) continue;
+            if (!preg_match('/\bUID (\d+)\b/i',$row,$u) || !preg_match('/\bRFC822\.SIZE (\d+)\b/i',$row,$s)
+                || !preg_match('/\bFLAGS \(([^()]*)\)/i',$row,$f) || !in_array((int)$u[1],$uids,true))
+                throw new RuntimeException('Unexpected IMAP summary.');
+            $out[(int)$u[1]]=['uid'=>(int)$u[1],'uid_validity'=>$validity,'size'=>(int)$s[1],
+                'flags'=>preg_split('/ +/',trim($f[1]),-1,PREG_SPLIT_NO_EMPTY)];
+        }
+        krsort($out,SORT_NUMERIC);
+        return ['uid_validity'=>$validity,'messages'=>array_values($out),'next_before_uid'=>$upper>0?$upper+1:null];
+    }
+
     public function fetchRaw(string $mailbox,int $uidValidity,int $uid,mixed $destination,int $maxBytes): void
     {
         if ($uid<1 || $uid>4294967295 || $maxBytes<1 || $maxBytes>26214400 || !is_resource($destination)) throw new RuntimeException('Invalid IMAP fetch.');

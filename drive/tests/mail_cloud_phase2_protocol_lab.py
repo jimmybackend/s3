@@ -52,7 +52,7 @@ def run(mode, context, ca):
                         assert rest == b"AUTHENTICATE PLAIN\r\n"
                         send(b"+ \r\n")
                         expect(base64.b64encode(b"\0ci@example.org\0synthetic-password") + b"\r\n")
-                        send(tag + b" OK authenticated\r\n")
+                        send(b"* CAPABILITY IMAP4rev1 AUTH=PLAIN\r\n* OK authentication complete\r\n" + tag + b" OK authenticated\r\n")
                         command(b'LIST "" "*"', b'* LIST (\\HasNoChildren) "/" "INBOX"\r\n')
                         command(b'EXAMINE "INBOX"', b"* 1 EXISTS\r\n* OK [UIDVALIDITY 77] valid\r\n")
                         command(b"UID SEARCH ALL", b"* SEARCH 42\r\n")

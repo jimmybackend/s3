@@ -47,14 +47,24 @@ final class ReadOnlyImapSession implements ImapTransport
             $this->wire->write($tag.' AUTHENTICATE '.$mechanism."\r\n",$deadline);
             if (!preg_match('/^\+(?: |$)/',$this->wire->line($deadline))) throw new RuntimeException('IMAP authentication refused.');
             $this->wire->write($payload."\r\n",$deadline);
-            $row = $this->wire->line($deadline);
-            if (str_starts_with($row,'+')) {
-                // XOAUTH2 error continuation: terminate exchange, never retry credentials.
-                $this->wire->write("\r\n",$deadline);
-                $this->wire->line($deadline);
-                throw new RuntimeException('IMAP authentication rejected.');
+            // Real servers may send untagged CAPABILITY/OK responses before the tagged completion.
+            $completed = false;
+            for ($i=0; $i<32; $i++) {
+                $row = $this->wire->line($deadline);
+                if (preg_match('/^'.preg_quote($tag,'/').' OK(?: |$)/i',$row)) {
+                    $completed = true;
+                    break;
+                }
+                if (str_starts_with($row,'+')) {
+                    // Complete OAuth error exchange without resending credentials.
+                    $this->wire->write($mechanism==='XOAUTH2' ? "\r\n" : "*\r\n",$deadline);
+                    throw new RuntimeException('IMAP authentication continuation rejected.');
+                }
+                if (!preg_match('/^\* (?:CAPABILITY|OK)(?: |$)/i',$row) || preg_match('/\{\d+\+?\}$/',$row)) {
+                    throw new RuntimeException('IMAP authentication rejected.');
+                }
             }
-            if (!preg_match('/^'.preg_quote($tag,'/').' OK(?: |$)/i',$row)) throw new RuntimeException('IMAP authentication rejected.');
+            if (!$completed) throw new RuntimeException('IMAP authentication completion unavailable.');
             $this->authenticated = true;
         } catch (\Throwable $e) { $this->close(); throw $e; }
     }

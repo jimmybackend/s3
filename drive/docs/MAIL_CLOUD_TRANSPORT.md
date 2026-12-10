@@ -29,3 +29,5 @@ MailWire bounds command replies and streams literals. ReadOnlyImapSession implem
 ## PHP protocol fixture integration
 
 The phase 2 workflow now runs PHP sessions against local scripted TLS peers with an ephemeral trusted test certificate. It covers SASL PLAIN IMAP authentication, LIST, UID summary and EML streaming, XOAUTH2 SMTP authentication, partial recipient rejection, dot stuffing, uncertain delivery and hostname mismatch. The fixtures are not Dovecot or Postfix and do not establish external interoperability, STARTTLS success or provider OAuth token issuance. No real accounts or AWS resources are used. The next gate remains actual mail-server integration and MIME implementation.
+
+Run 48458502669 passed IMAP, SMTP and uncertain delivery fixtures; the bad-peer server fixture incorrectly inferred acceptance from handshake completion. The corrected fixture requires no application bytes and retains the PHP assertion that connection returns false. The corrected run is required before TLS negative validation is considered complete.

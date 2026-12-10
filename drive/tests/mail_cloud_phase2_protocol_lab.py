@@ -29,7 +29,10 @@ def run(mode, context, ca):
                     raise
                 with conn, conn.makefile("rb") as reader:
                     if mode == "bad-peer":
-                        raise AssertionError("Client accepted invalid peer")
+                        # PHP may reject the hostname after the TLS handshake.
+                        # The PHP process must assert connect returned false; also ensure no application data arrives.
+                        assert reader.read(1) == b"", "Application data on invalid peer connection"
+                        return
                     def send(data):
                         conn.sendall(data)
                     def expect(value):

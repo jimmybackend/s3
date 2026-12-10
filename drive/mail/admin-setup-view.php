@@ -1,0 +1,31 @@
+<?php
+if (!defined('APP_BOOTSTRAP_LOADED') || empty($adminSetupCsrf) || !isset($e, $owner)) {
+    http_response_code(404);
+    exit;
+}
+?>
+<details id="mail-admin-setup" class="mail-provider-details" data-csrf="<?= $e($adminSetupCsrf) ?>">
+  <summary><strong>Configurar el alta de correo</strong></summary>
+  <form method="post" autocomplete="off">
+    <fieldset disabled>
+      <legend>Acceso a Correo</legend>
+      <label><input type="checkbox" name="enabled"> Habilitar Mail Cloud</label>
+      <label><input type="checkbox" name="desktop_setup_enabled"> Permitir registrar cuentas</label>
+      <label><input type="checkbox" name="institutional"> Buzones institucionales</label>
+      <label><input type="checkbox" name="custom"> Proveedores IMAP y SMTP personalizados</label>
+      <label><input type="checkbox" name="runtime_enabled"> Habilitar verificación IMAP y bandeja</label>
+      <label>ID del usuario de ArcadeCloud
+        <input name="owner_id" type="number" min="1" max="2147483647" step="1" required value="<?= $e((string)$owner) ?>">
+      </label>
+      <label>Buzones institucionales asignados, uno por línea
+        <textarea name="mailboxes" rows="3" maxlength="12000"></textarea>
+      </label>
+      <label>Contraseña actual del superusuario
+        <input name="password" type="password" autocomplete="current-password" maxlength="1024" required>
+      </label>
+      <button type="submit">Guardar configuración</button>
+    </fieldset>
+  </form>
+  <p role="status" aria-live="polite"></p>
+  <button type="button" data-reload hidden>Recargar Correo</button>
+</details>

@@ -298,6 +298,22 @@ final class PrivilegedServerHelper
         return trim((string)($decoded['output'] ?? ''));
     }
 
+    public function mailSetupSettings(?array $changes = null): array
+    {
+        if (($this->status()['capabilities']['mail_setup_settings'] ?? false) !== true) {
+            throw new RuntimeException('Actualiza el helper administrativo de ArcadeCloud para configurar Correo.');
+        }
+        $result = $this->run(
+            [$changes === null ? 'mail-setup-read' : 'mail-setup-save'],
+            $changes === null ? '' : json_encode($changes, JSON_THROW_ON_ERROR)
+        );
+        $data = json_decode($result['stdout'], true, 8, JSON_THROW_ON_ERROR);
+        if (($data['ok'] ?? false) !== true || !is_array($data['settings'] ?? null)) {
+            throw new RuntimeException('El helper no confirmó la configuración de correo.');
+        }
+        return $data['settings'];
+    }
+
     private function run(array $args, string $stdin = ''): array
     {
         if (!function_exists('proc_open')) throw new RuntimeException('proc_open no está disponible; no se puede usar el helper administrativo.');

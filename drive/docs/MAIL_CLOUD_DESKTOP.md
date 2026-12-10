@@ -32,3 +32,13 @@ All ten checks passed on 91182750df9a. OAuth begin now requires the explicit dis
 ## Final integration review
 
 On cfde33ec0356 twelve checks passed, with Android Native still running at inspection. Added disposable MariaDB integration cases to the existing phase 4 contract: owner-scoped pending-account retry, domain normalization, provider conflict, cross-owner denial, disabled/inactive denial and synthetic Gmail/Microsoft begin/consume/exchange/persistence with replay rejection. Callback now rejects unsolicited mismatched state without cancelling the legitimate pending flow; matching callbacks still consume state before provider exchange. Begin requires an active session lock. Missing sodium fails explicitly before key file reads. No real provider traffic. Operational gates remain: actual provider consent/scope/identity and personal Outlook compatibility, distributed rate limiting/account quotas, isolated bounded worker, callback log redaction, FPM group permissions, HTTP browser integration and migration/backup review. Phase 5 is a disabled-by-default foundation; no ready transition, live mail retrieval or sending. No production changes.
+
+## Configurar el alta desde Correo
+
+Entra como superusuario activo y abre **Correo → Agregar cuenta → Configurar el alta de correo**. Selecciona las capacidades necesarias, indica el ID de ArcadeCloud del titular y escribe los buzones institucionales existentes que le corresponden. Confirma tu contraseña actual y guarda. **Recargar Correo** aplica la configuración a la interfaz.
+
+El helper administrativo crea o actualiza /etc/arcadecloud-drive/mail-cloud.json como root y conserva los campos de envío, OAuth y respaldo. Al habilitar el alta verifica la migración de cuentas. Si aún no hay credenciales guardadas, puede crear el primer archivo de cifrado. Las claves existentes se conservan y sus valores quedan fuera de la interfaz.
+
+La función requiere que el helper instalado anuncie mail_setup_settings. El operador puede actualizarlo desde el checkout desplegado con sudo bash drive/bin/install_arcadecloud_admin_helper.sh --php-user=USUARIO_REAL_PHP_FPM. Conserva los argumentos personalizados de la instalación existente, si los hay. Después puedes hacer las asignaciones y cambiar los interruptores desde la web. Aplica drive/migrations/20261209_mail_cloud_accounts.sql mediante el procedimiento de migración de la instalación antes de permitir el alta.
+
+El alta institucional vincula buzones que ya existen en el servidor de correo. Los interruptores de envío y el aprovisionamiento de buzones mantienen sus procedimientos independientes.

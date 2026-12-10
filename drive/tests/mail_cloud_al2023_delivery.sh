@@ -21,11 +21,24 @@ postmap hash:/etc/postfix/esforzados-mailboxes
 cp "$tmp/postfix/main.cf" /etc/postfix/main.cf
 # Lab-only listener restriction; production candidate is unchanged.
 postconf -e 'inet_interfaces = loopback-only' 'smtpd_peername_lookup = no'
+# Lab-only authenticated submission; do not alter the production candidate.
+cat >> "$tmp/dovecot.conf" <<'DOVECOT'
+service auth {
+  unix_listener /var/spool/postfix/private/mail-cloud-ci-auth {
+    mode = 0600
+    user = postfix
+  }
+}
+DOVECOT
+postconf -M '127.0.0.1:587/inet=127.0.0.1:587 inet n - n - - smtpd'
+postconf -P '127.0.0.1:587/inet/smtpd_tls_security_level=encrypt' '127.0.0.1:587/inet/smtpd_sasl_auth_enable=yes' '127.0.0.1:587/inet/smtpd_sasl_type=dovecot' '127.0.0.1:587/inet/smtpd_sasl_path=private/mail-cloud-ci-auth' '127.0.0.1:587/inet/smtpd_tls_auth_only=yes' '127.0.0.1:587/inet/smtpd_relay_restrictions=reject_unauth_destination' '127.0.0.1:587/inet/smtpd_recipient_restrictions=permit_sasl_authenticated,reject'
 dovecot -c "$tmp/dovecot.conf"
 postfix start
 python3 /repo/drive/tests/mail_cloud_al2023_delivery.py
 php -v
 php /repo/drive/tests/mail_cloud_phase2_al2023.php
+php /repo/drive/tests/mail_cloud_phase2_submission.php
+python3 /repo/drive/tests/mail_cloud_phase2_submission_verify.py
 postfix stop
 dovecot stop
 dovecot -c "$tmp/dovecot.conf"

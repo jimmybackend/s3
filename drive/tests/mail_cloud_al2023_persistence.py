@@ -17,7 +17,7 @@ for attempt in range(30):
 with conn as imap:
     imap.login("ci@example.org", os.environ["LAB_PASSWORD"])
     assert imap.select("INBOX", readonly=True)[0] == "OK"
-    status, rows = imap.uid("SEARCH", None, "ALL")
+    status, rows = imap.uid("SEARCH", None, "SUBJECT", '"Mail Cloud synthetic integration"')
     assert status == "OK" and rows[0].split(), "Message lost on restart"
     status, data = imap.uid("FETCH", rows[0].split()[-1], "(BODY.PEEK[])")
     assert status == "OK" and any(isinstance(x, tuple) and b"mail-cloud-lmtp-ci-marker" in x[1] for x in data)

@@ -10,6 +10,8 @@ on:
       - 'drive/tests/mail_cloud_quota_parser.py'
       - 'drive/src/Mail/Transport/**'
       - 'drive/tests/mail_cloud_phase2_al2023.php'
+      - 'drive/tests/mail_cloud_phase2_submission.php'
+      - 'drive/tests/mail_cloud_phase2_submission_verify.py'
       - '.github/workflows/mail-cloud-al2023.yml'
 permissions:
   contents: read

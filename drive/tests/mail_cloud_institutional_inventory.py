@@ -32,3 +32,13 @@ assert different["postfix_domain"] == "indirect" and different["postfix_recipien
 assert different["quota"]["state"] == "unavailable"
 assert not inventory.ADDRESS.fullmatch("-u@example.org")
 print("Institutional inventory quota parsing and private-output contract passed")
+
+mailbox = "inf@campus.example"
+effective = {
+    ("doveadm", "user", "-f", "home", mailbox): (0, "/var/vmail/campus.example/inf"),
+    ("doveadm", "user", "-f", "mail", mailbox): (0, ""),
+    ("doveconf", "-h", "mail_location"): (0, "maildir:/var/vmail/%d/%n/Maildir"),
+}
+assert str(inventory.receipt_path(mailbox, lambda *args: effective[args])) == "/var/vmail/campus.example/inf/Maildir/new"
+effective[("doveadm", "user", "-f", "mail", mailbox)] = (0, "mdbox:/private/custom")
+assert inventory.receipt_path(mailbox, lambda *args: effective[args]) is None

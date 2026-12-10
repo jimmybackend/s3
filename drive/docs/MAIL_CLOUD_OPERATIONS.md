@@ -48,6 +48,21 @@ En Redactar, selecciona la cuenta remitente y completa Para, CC o CCO. Puedes gu
 
 En el commit que incluya el archivador, abre un mensaje y usa Guardar en Drive para almacenar el EML o uno de sus adjuntos. Selecciona una carpeta propia o la ruta predeterminada de Email. Una repetición utiliza la misma reserva de objeto. El cifrado local de prueba está descrito en [MAIL_CLOUD_BACKUP.md](MAIL_CLOUD_BACKUP.md).
 
+## Preflight de DNS y del disparador en el nodo
+
+La auditoría usa `dig` y consulta los registros publicados para el dominio remitente. Indica si está el MX esperado, si hay un único SPF, qué política DMARC aparece y si los selectores DKIM que el operador indica tienen una clave. La presencia de registros se valida por separado de la firma y de la entrega real.
+
+```bash
+python3 drive/bin/mail_cloud_dns_audit.py --domain escuela.example \
+  --expected-mx mail.escuela.example --dkim-selector SELECTOR_REAL
+
+sudo python3 drive/bin/mail_cloud_institutional_inventory.py \
+  --mailbox inf@escuela.example --receipt-path
+```
+
+Usa la ruta resultante únicamente si Dovecot confirma el Maildir efectivo y el directorio ya existe. Antes de activar la retención local, confirma que el correo de prueba aparece en IMAP y en Historial en S3 y ejecuta el comando de retención sin `--apply`.
+
+
 ## Despliegue y rollback después de autorización
 
 Prepara una ventana, fija el SHA y toma respaldo de los datos y permisos. Despliega con la configuración deshabilitada. Activa solamente los proveedores y capacidades cuyo flujo haya pasado el laboratorio y una prueba real expresamente aprobada. Mide memoria, CPU, disco, latencia, solicitudes S3 y errores en el nodo que vaya a servir Correo. Confirma los paquetes de Mailparse y TLS de ese nodo. Mantén apagado el respaldo periódico hasta validar la restauración y el consumo.

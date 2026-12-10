@@ -14,6 +14,7 @@ on:
       - 'drive/src/Mail/MailArchiveLayout.php'
       - 'drive/src/Mail/MailArchivePreferences.php'
       - 'drive/src/Mail/MailLaunchPolicy.php'
+      - 'drive/bin/mail_cloud_dns_audit.py'
       - 'drive/tests/mail_cloud_quota_parser.py'
       - '.github/workflows/mail-cloud-phase1.yml'
 permissions:
@@ -28,6 +29,7 @@ jobs:
       - run: python3 drive/tests/mail_cloud_phase1_stage.py
 
       - run: python3 drive/tests/mail_cloud_phase1_verify.py
+      - run: PYTHONDONTWRITEBYTECODE=1 python3 drive/tests/mail_cloud_phase1_dns_audit.py
       - run: python3 drive/tests/mail_cloud_phase1_fresh_plan.py
       - run: python3 drive/tests/mail_cloud_phase1_fresh_candidate.py
       - run: python3 drive/tests/mail_cloud_phase1_quota_parser.py

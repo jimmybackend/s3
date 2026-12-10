@@ -9,6 +9,7 @@ class MailAdminSetup {
     this.saveButton = panel.querySelector('[data-save]');
     this.retry = panel.querySelector('[data-retry]');
     this.archiveSetting = panel.querySelector('[data-mail-archive-setting]');
+    this.diagnosticsPanel = panel.querySelector('[data-mail-diagnostics]');
     this.flags = ['enabled', 'desktop_setup_enabled', 'institutional', 'custom', 'runtime_enabled'];
   }
 
@@ -17,6 +18,10 @@ class MailAdminSetup {
       if (this.panel.open && !this.settings && !this.busy) this.load();
     });
     this.fields.owner_id.addEventListener('change', () => this.showMailboxes());
+    this.diagnosticsPanel?.addEventListener('toggle', () => {
+      if (this.diagnosticsPanel.open && !this.diagnosticsLoaded) this.loadDiagnostics();
+    });
+    this.diagnosticsPanel?.querySelector('[data-diagnostics-refresh]').addEventListener('click', () => this.loadDiagnostics());
     this.reload.addEventListener('click', () => location.reload());
     this.retry.addEventListener('click', () => {
       if (!this.busy) this.load();
@@ -96,6 +101,44 @@ class MailAdminSetup {
       this.feedback(error.message, 'error', true);
     } finally {
       this.busy = false;
+    }
+  }
+
+  async loadDiagnostics() {
+    const update = this.diagnosticsPanel.querySelector('[data-diagnostics-refresh]');
+    if (update.disabled) return;
+    const status = this.diagnosticsPanel.querySelector('[data-diagnostics-status]');
+    const results = this.diagnosticsPanel.querySelector('[data-diagnostics-results]');
+    update.disabled = true;
+    status.textContent = 'Consultando estado…';
+    results.replaceChildren();
+    try {
+      const report = await this.request({action: 'diagnostics'});
+      const missing = Object.entries(report.extensions).filter(([, available]) => !available).map(([name]) => name);
+      const state = value => value ? 'Habilitado' : 'Deshabilitado';
+      const items = [
+        ['PHP de Correo', report.php_version],
+        ['Extensiones de PHP', missing.length ? 'Faltan: ' + missing.join(', ') : 'Disponibles'],
+        ['Esquema MariaDB', report.schema === null ? 'Sin respuesta' : report.schema ? 'Preparado' : 'Pendiente'],
+        ['Configuración de Mail Cloud', report.configured ? 'Disponible' : 'Pendiente'],
+        ['Archivo de claves', report.keys ? 'Disponible' : 'Pendiente'],
+        ['Bandeja IMAP', state(report.inbox)],
+        ['Envío SMTP', state(report.submission)],
+        ['Guardado manual en Drive', state(report.archive)],
+      ];
+      for (const [label, value] of items) {
+        const title = this.panel.ownerDocument.createElement('dt');
+        const detail = this.panel.ownerDocument.createElement('dd');
+        title.textContent = label;
+        detail.textContent = value;
+        results.append(title, detail);
+      }
+      this.diagnosticsLoaded = true;
+      status.textContent = '';
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      update.disabled = false;
     }
   }
 

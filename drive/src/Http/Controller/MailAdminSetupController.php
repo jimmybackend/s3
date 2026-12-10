@@ -6,11 +6,14 @@ namespace ArcadeCloud\Drive\Http\Controller;
 use ArcadeCloud\Drive\Admin\PrivilegedServerHelper;
 use ArcadeCloud\Drive\Core\DriveApplication;
 use ArcadeCloud\Drive\Http\JsonResponse;
+use ArcadeCloud\Drive\Mail\Accounts\MailCredentialKeyFile;
 use ArcadeCloud\Drive\Mail\Setup\MailCloudSchemaMigrationService;
+use ArcadeCloud\Drive\Mail\Setup\MailDesktopConfig;
 use ArcadeCloud\Drive\Mail\Setup\MailSetupHttpGuard;
 use ArcadeCloud\Drive\Security\SuperAdminReauthenticationService;
 use InvalidArgumentException;
 use JsonException;
+use mysqli;
 use mysqli_sql_exception;
 use RuntimeException;
 use Throwable;
@@ -45,7 +48,9 @@ final class MailAdminSetupController
             $data = json_decode($raw, true, 8, JSON_THROW_ON_ERROR);
             if (!is_array($data)) throw new RuntimeException('Solicitud inválida.', 400);
             $helper = new PrivilegedServerHelper();
-            if ($data === ['action'=>'read']) {
+            if ($data === ['action'=>'diagnostics']) {
+                $settings = $this->diagnostics($db);
+            } elseif ($data === ['action'=>'read']) {
                 $settings = $helper->mailSetupSettings();
             } elseif (($data['action'] ?? null) === 'save') {
                 $changes = $data['settings'] ?? null;
@@ -119,4 +124,45 @@ final class MailAdminSetupController
         }
         JsonResponse::send($response, $status);
     }
+
+    private function diagnostics(mysqli $db): array
+    {
+        $extensions = [];
+        foreach (['mailparse', 'mbstring', 'sodium', 'curl', 'mysqli'] as $name) {
+            $extensions[$name] = extension_loaded($name);
+        }
+        $extensions['dom'] = class_exists(\Dom\HTMLDocument::class);
+
+        $schema = null;
+        $config = null;
+        $keys = false;
+        try {
+            $schema = (new MailCloudSchemaMigrationService($db))->isReady();
+        } catch (Throwable) {
+            // A failed check is distinct from a confirmed incomplete schema.
+        }
+        try {
+            $config = MailDesktopConfig::load();
+        } catch (Throwable) {
+            // Keep the runtime report available before initial configuration.
+        }
+        try {
+            MailCredentialKeyFile::load();
+            $keys = true;
+        } catch (Throwable) {
+            // Never include key metadata, filenames or loader error details.
+        }
+
+        return [
+            'php_version'=>PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION . '.' . PHP_RELEASE_VERSION,
+            'extensions'=>$extensions,
+            'schema'=>$schema,
+            'keys'=>$keys,
+            'configured'=>is_array($config),
+            'inbox'=>($config['enabled'] ?? false) && ($config['runtime_enabled'] ?? false),
+            'submission'=>($config['enabled'] ?? false) && ($config['submission_enabled'] ?? false),
+            'archive'=>($config['enabled'] ?? false) && ($config['archive']['enabled'] ?? false),
+        ];
+    }
+
 }

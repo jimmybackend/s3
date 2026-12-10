@@ -32,4 +32,10 @@ if (!defined('APP_BOOTSTRAP_LOADED') || empty($adminSetupCsrf) || !isset($e, $ow
       <button type="button" data-retry hidden>Volver a consultar</button>
     </div>
   </form>
+  <details class="mail-provider-details" data-mail-diagnostics>
+    <summary>Diagnóstico de Mail Cloud</summary>
+    <p role="status" data-diagnostics-status></p>
+    <dl data-diagnostics-results></dl>
+    <button type="button" data-diagnostics-refresh>Actualizar diagnóstico</button>
+  </details>
 </details>

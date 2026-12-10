@@ -93,3 +93,15 @@ sudo python3 drive/bin/mail_cloud_institutional_inventory.py --mailbox inf@examp
 ```
 
 El resultado informa si Postfix lista el dominio, si la consulta al mapa institucional encontró el destinatario y si Dovecot reconoce al usuario y reporta su cuota. Expresa la cuota en KiB y omite rutas, credenciales y mensajes. Un mapa alternativo queda como no verificado y debe identificarse en el servidor antes de incorporar altas o cambios de cuota.
+
+## Administrar el perfil institucional de Postfix y Dovecot
+
+El comando institucional trabaja con el mapa dedicado `esforzados-mailboxes`, el archivo `esforzados-users` y la entrega LMTP del perfil documentado. Verifica los backends activos y se detiene ante un mapa alternativo. Por defecto muestra si la operación es admisible. Solo una ejecución con `--apply` publica los cambios.
+
+```bash
+sudo python3 drive/bin/mail_cloud_institutional_admin.py domain escuela.example
+sudo python3 drive/bin/mail_cloud_institutional_admin.py add inf@escuela.example --quota-mib 500
+sudo python3 drive/bin/mail_cloud_institutional_admin.py quota inf@escuela.example --quota-mib 400
+```
+
+El alta solicita la contraseña por terminal al aplicar y valida el mapa temporal antes de publicar el destinatario. El cambio de cuota conserva el hash y los demás campos simples del usuario. Cambiar un dominio en Postfix no modifica el MX público. Verifica el DNS autorizado y la cuenta en Dovecot antes de anunciar el buzón.

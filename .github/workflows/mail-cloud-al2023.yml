@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'drive/bin/mail_cloud_fresh_candidate.py'
+      - 'drive/bin/mail_cloud_institutional_admin.py'
+      - 'drive/tests/mail_cloud_institutional_admin_live.py'
       - 'drive/tests/mail_cloud_al2023_lab.sh'
       - 'drive/tests/mail_cloud_al2023_delivery.sh'
       - 'drive/tests/mail_cloud_al2023_delivery.py'

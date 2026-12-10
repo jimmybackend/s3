@@ -1,0 +1,24 @@
+name: Mail Cloud phase 4 setup contract
+on:
+  pull_request:
+    paths:
+      - 'drive/src/Mail/Setup/**'
+      - 'drive/src/Mail/Transport/MailEndpoint.php'
+      - 'drive/src/Mail/Transport/InstitutionalImapConnector.php'
+      - 'drive/config/mail-cloud.json.example'
+      - 'drive/tests/mail_cloud_phase4*'
+      - '.github/workflows/mail-cloud-phase4.yml'
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+      - run: find drive/src/Mail/Setup -name '*.php' -exec php -l {} \;
+      - run: php drive/tests/mail_cloud_phase4_profiles.php

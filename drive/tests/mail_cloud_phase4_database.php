@@ -273,3 +273,40 @@ $db->query("DELETE FROM MailCloudCredentials WHERE owner_id=1 AND account_id=".(
 denied(fn()=>$snapshot->imap($oauthFixture,1));
 $db->query('DELETE FROM Users WHERE id IN (1,2)');
 echo "Mail runtime snapshot database contracts passed\n";
+
+
+// IMAP activation: synthetic probes and disposable database only.
+require_once __DIR__.'/../src/Mail/Setup/MailImapActivation.php';
+$db->query("INSERT INTO Users VALUES (1,'Activo'),(2,'Activo')");
+$activation=new \ArcadeCloud\Drive\Mail\Setup\MailImapActivation($db,1,$cipher);
+$foreignActivation=new \ArcadeCloud\Drive\Mail\Setup\MailImapActivation($db,2,$cipher);
+$load=static fn():array=>$runtimeConfig;
+$fixture=$setup->create('activate@example.org',$imap,'incoming','activate-password',$smtp,'outgoing','activate-smtp');
+$neverActivate=static function():void {throw new LogicException('Unexpected network probe');};
+denied(fn()=>$foreignActivation->coordinate($fixture,1,$load,$neverActivate));
+denied(fn()=>$activation->coordinate($fixture,2,$load,$neverActivate));
+denied(fn()=>$activation->coordinate($fixture,1,static fn()=>array_replace($runtimeConfig,['runtime_enabled'=>false]),$neverActivate));
+denied(fn()=>$activation->coordinate($fixture,1,$load,static function():void {throw new RuntimeException('Synthetic authentication failure');}));
+check($snapshot->pendingImap($fixture,1)['status']==='pending');
+denied(fn()=>$activation->coordinate($fixture,1,$load,function()use($c,$fixture):void {$c->store($fixture,'imap_password','changed',1);}));
+check($snapshot->pendingImap($fixture,1)['status']==='pending');
+$reads=0;
+$changingConfig=function()use(&$reads,$runtimeConfig):array {return array_replace($runtimeConfig,['runtime_enabled'=>++$reads===1]);};
+denied(fn()=>$activation->coordinate($fixture,1,$changingConfig,static function():void {}));
+check($snapshot->pendingImap($fixture,1)['status']==='pending');
+$activation->coordinate($fixture,1,$load,static function(string $provider,?MailEndpoint $endpoint,string $identity,string $secret):void {
+    check($provider==='custom' && $endpoint->host==='imap.example.org' && $identity==='incoming' && $secret==='changed');
+});
+check($snapshot->imap($fixture,1)['status']==='ready');
+denied(fn()=>$activation->coordinate($fixture,1,$load,$neverActivate));
+$race=$setup->create('activation-race@example.org',$imap,'incoming','password',$smtp,'outgoing','password');
+denied(fn()=>$activation->coordinate($race,1,$load,function()use($a,$race):void {check($a->disable($race));}));
+denied(fn()=>$snapshot->imap($race,1));
+$inst=$institutional->adopt('existing@example.org','institutional-password');
+denied(fn()=>$activation->coordinate($inst,1,static fn()=>array_replace($runtimeConfig,['institutional_entitlements'=>[]]),$neverActivate));
+$activation->coordinate($inst,1,$load,static function(string $provider,?MailEndpoint $endpoint,string $identity,string $secret):void {
+    check($provider==='institutional' && $endpoint===null && $identity==='existing@example.org' && $secret==='institutional-password');
+});
+check($snapshot->imap($inst,1)['status']==='ready');
+$db->query('DELETE FROM Users WHERE id IN (1,2)');
+echo "IMAP activation contracts passed\n";

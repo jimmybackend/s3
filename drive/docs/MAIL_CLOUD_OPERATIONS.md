@@ -59,3 +59,13 @@ Para volver atrás, deshabilita los interruptores del módulo autorizados para l
 1. Completar el archivado automático y el trabajador CLI de respaldos por cuenta. Guardar puntos por carpeta y UID, retención, recuperación de revocaciones y registro en Tareas.
 2. Implementar el administrador institucional con operaciones permitidas y privilegios mínimos. Ejercitarlo en un servidor desechable antes de exponerlo.
 3. Completar la auditoría de seguridad y consumo en EC2 pequeña. Preparar la prueba real de correo, DNS y SES, junto con un ensayo documentado de rollback y de restauración.
+
+## Verificar y restaurar una carpeta de respaldos
+
+Descarga los archivos `.acmail` de una sola cuenta a una carpeta local y conserva sus nombres. El operador necesita el archivo protegido de claves de Mail Cloud, el ID de usuario de ArcadeCloud y el ID de cuenta que aparece en la carpeta Cuenta-ID. Primero verifica todas las copias sin generar archivos de salida:
+
+```bash
+php drive/bin/mail_cloud_backup_restore_directory.php --input /ruta/copias --owner 7 --account 13 --verify
+```
+
+Para recuperar los EML, cambia `--verify` por `--output /ruta/carpeta-nueva`. El comando crea un directorio privado nuevo, autentica cada archivo y conserva el contenido original. Si falla un archivo o falta una clave, retira las salidas creadas por ese lote. El comando no importa mensajes a Dovecot. La importación al buzón se valida por separado.

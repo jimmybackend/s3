@@ -19,6 +19,8 @@ final class MailCredentialKeyring
         }
     }
 
+    public function activeKeyId(): string { return $this->activeId; }
+
     public function encrypt(int $ownerId,int $accountId,string $purpose,#[\SensitiveParameter] string $secret): string
     {
         return $this->ciphers[$this->activeId]->encrypt($ownerId,$accountId,$purpose,$secret);

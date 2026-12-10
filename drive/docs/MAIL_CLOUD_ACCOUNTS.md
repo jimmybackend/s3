@@ -30,3 +30,19 @@ Run 48465395064 passed key-file and atomic rotation contracts. Optional schema a
 ## Explicit custom account reset and configuration revisions
 
 All four workflows passed on 8762bdf6c499, including MariaDB run 48465831261. Add config_revision to the not-yet-deployed optional schema. Every endpoint insertion and credential write now requires the expected revision; the local custom reset advances it, returns the account to pending, and deletes old endpoint metadata and encrypted credentials inside one transaction. The account ID, owner and archive preferences remain unchanged. Tests cover owner denial, stale revision, removal of old secrets, reconfiguration and preference preservation. Reset is server-side only and must use a dedicated connection outside an enclosing transaction; there is no HTTP endpoint or remote password/token revocation. Before runtime activation, enforce revision checks in any network job, credential snapshot and readiness transition, and test concurrent transactions/lock ordering. This prevents stale sequential writes, but does not claim full in-flight session revocation. No production schema, key or mailbox changed.
+
+
+## Offline rotation runbook and bounded verification
+
+The reset database contract passed on 4bd9bdcf5ff9 (run 48466066951). Rotation batch scans at most 100 rows using a stable owner/account/purpose cursor, including disabled accounts and inactive owners. Default is verify-only. It authenticates every envelope, rotates only old-key rows on explicit write mode, returns counts/cursor without secrets, and stops on any failure. Per-row CAS is not an all-or-nothing batch. A failure can leave prior rows rotated; retain both keys and restart from the beginning.
+
+Operator gates (not an automated production command):
+1. Keep Mail Cloud disabled and stop all credential writers/maintenance jobs. Confirm exclusive maintenance access.
+2. Obtain and test a consistent encrypted database backup and separately protected key escrow. Never include the key file in database backups or Git. Verify restore in an isolated environment.
+3. Provision the new key through approved root-only atomic file replacement, retaining old keys, and validate permissions/group/ACLs. Do not overwrite the only copy of prior keys.
+4. Verify every page with both keys; stop on unknown keys, invalid ciphertext or permission failures. Restart at null cursor for explicit rotation. Continue until complete.
+5. Repeat a full verification pass from null cursor using only the new key in an isolated keyring. Require zero old keys and reconcile row counts with the quiescent database.
+6. Test recovery of the pre-rotation backup with escrowed old keys and post-rotation backup with the new key. Retain old keys securely for the backup retention window. Only then consider retiring them from the live keyring.
+7. On failure preserve both keys, keep writers stopped and investigate; do not blindly restore a stale database over newer data.
+
+CI tests bounded pagination across purposes and owners, explicit rotation, and verification with only the new key. Full backup/restore rehearsal, production key provisioning, job coordination, concurrency and runtime authorization remain deployment gates. No real database, key file or AWS resource changed.

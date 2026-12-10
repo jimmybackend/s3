@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-use ArcadeCloud\Drive\Mail\Setup\{MailDesktopConfig,MailSetupHttpGuard,MailCustomSetupInput,MailCustomAccountSetup,MailSetupAvailability};
+use ArcadeCloud\Drive\Mail\Setup\{MailDesktopConfig,MailSetupHttpGuard,MailCustomSetupInput,MailCustomAccountSetup,MailSetupAvailability,MailInstitutionalEntitlements,MailInstitutionalAccountSetup};
 use ArcadeCloud\Drive\Mail\Accounts\MailCredentialKeyFile;
 ini_set('display_errors','0');
 header('Content-Type: application/json; charset=UTF-8');
@@ -28,10 +28,25 @@ try {
     try {
         $decoded=json_decode($raw,true,8,JSON_THROW_ON_ERROR);
         if (!is_array($decoded)) throw new RuntimeException('Invalid JSON.');
-        $input=MailCustomSetupInput::parse($decoded);
+        $institutional=($decoded['provider']??null)==='institutional';
+        if ($institutional) {
+            if (count($decoded)!==3 || !is_string($decoded['email']??null) || !is_string($decoded['imap_password']??null)
+                || strlen($decoded['email'])>254 || !filter_var($decoded['email'],FILTER_VALIDATE_EMAIL)
+                || $decoded['imap_password']==='' || strlen($decoded['imap_password'])>16384 || preg_match('/[\x00-\x1f\x7f]/',$decoded['imap_password'])) throw new RuntimeException('Invalid institutional input.');
+            $input=$decoded;
+        } else {
+            $input=MailCustomSetupInput::parse($decoded);
+        }
     } catch (Throwable) {throw new RuntimeException('Revisa los datos y los puertos TLS.',400);}
-    $setup=new MailCustomAccountSetup($app->db(),$owner,MailCredentialKeyFile::load(),new MailSetupAvailability($config));
-    $setup->create($input['email'],$input['imap'],$input['imap_login'],$input['imap_password'],$input['smtp'],$input['smtp_login'],$input['smtp_password']);
+    if ($institutional) {
+        $allowed=MailInstitutionalEntitlements::forOwner($config,$owner);
+        if (!in_array($input['email'],$allowed,true)) throw new RuntimeException('Mailbox not authorized.',403);
+        $setup=new MailInstitutionalAccountSetup($app->db(),$owner,MailCredentialKeyFile::load(),new MailSetupAvailability($config),$allowed);
+        $setup->adopt($input['email'],$input['imap_password']);
+    } else {
+        $setup=new MailCustomAccountSetup($app->db(),$owner,MailCredentialKeyFile::load(),new MailSetupAvailability($config));
+        $setup->create($input['email'],$input['imap'],$input['imap_login'],$input['imap_password'],$input['smtp'],$input['smtp_login'],$input['smtp_password']);
+    }
     $status=201;$response=['ok'=>true,'status'=>'pending','message'=>'Cuenta registrada. Verificación pendiente.'];
 } catch (Throwable $error) {
     $code=$error->getCode();

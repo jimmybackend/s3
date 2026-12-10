@@ -23,18 +23,20 @@ $launch=(new \ArcadeCloud\Drive\Mail\MailDesktopLaunch())->load($app->db(),$owne
 $initialView=$launch['view'];
 $state=$launch['state'];
 $customSetup=false;
+$institutionalMailboxes=[];
 if ($state==='available') {
     try {
         $settings=\ArcadeCloud\Drive\Mail\Setup\MailDesktopConfig::load();
         $customSetup=($settings['enabled']??false)===true && ($settings['desktop_setup_enabled']??false)===true && ($settings['providers']['custom']??false)===true;
-        if ($customSetup) {
+        $institutionalMailboxes=\ArcadeCloud\Drive\Mail\Setup\MailInstitutionalEntitlements::forOwner($settings,$owner);
+        if ($customSetup || $institutionalMailboxes!==[]) {
             $setupCsrf=(string)$session->get('mail_setup_csrf','');
             if (!preg_match('/\A[a-f0-9]{64}\z/D',$setupCsrf)) {
                 $setupCsrf=bin2hex(random_bytes(32));
                 $session->set('mail_setup_csrf',$setupCsrf);
             }
         }
-    } catch (Throwable) {$customSetup=false;$setupCsrf='';}
+    } catch (Throwable) {$customSetup=false;$institutionalMailboxes=[];$setupCsrf='';}
 }
 $session->closeWrite();
 $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
@@ -60,7 +62,11 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
     <button type="button" data-mail-provider="microsoft" aria-pressed="false"><strong>Microsoft</strong><span>Outlook / Hotmail / Microsoft 365</span></button>
     <button type="button" data-mail-provider="custom" aria-pressed="false"><strong>Otro proveedor</strong><span>HostGator u otro servidor IMAP / SMTP</span></button>
   </div>
-  <section class="mail-provider-details" data-mail-provider-panel="institutional" hidden><h3>Cuenta institucional</h3><p>Se requiere autorización administrativa y verificación del buzón existente. El envío por SES sigue deshabilitado.</p></section>
+  <section class="mail-provider-details" data-mail-provider-panel="institutional" hidden><h3>Cuenta institucional</h3><p>Se requiere autorización administrativa y verificación del buzón existente. El envío por SES sigue deshabilitado.</p>
+<?php if ($institutionalMailboxes!==[]): ?>
+<?php require __DIR__ . '/institutional-setup-view.php'; ?>
+<?php else: ?><p>No hay buzones institucionales autorizados para configurar.</p><?php endif; ?>
+</section>
   <section class="mail-provider-details" data-mail-provider-panel="gmail" hidden><h3>Gmail</h3><p>El acceso se realizará con autorización de Google, sin guardar la contraseña de Gmail. La conexión aún no está habilitada.</p></section>
   <section class="mail-provider-details" data-mail-provider-panel="microsoft" hidden><h3>Microsoft</h3><p>El acceso utilizará OAuth. La compatibilidad con cuentas personales Outlook y Hotmail todavía requiere validación.</p></section>
   <section class="mail-provider-details" data-mail-provider-panel="custom" hidden><h3>IMAP y SMTP personalizado</h3><p>Se configurarán servidores entrante y saliente, puertos TLS, identidades de acceso y credenciales independientes.</p><dl><dt>IMAP</dt><dd>993 TLS / 143 STARTTLS</dd><dt>SMTP</dt><dd>465 TLS / 587 STARTTLS</dd></dl>

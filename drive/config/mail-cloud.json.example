@@ -19,9 +19,11 @@
   },
   "providers": {
     "custom": false,
+    "institutional": false,
     "google_oauth": false,
     "microsoft_oauth": false
   },
+  "institutional_entitlements": {},
   "backup": {
     "enabled": false
   }

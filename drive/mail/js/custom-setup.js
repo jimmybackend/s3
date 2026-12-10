@@ -6,8 +6,10 @@ class MailCustomSetupForm {
     const button=this.form.querySelector('button[type="submit"]');
     const status=this.form.querySelector('[data-mail-setup-status]');
     const data=Object.fromEntries(new FormData(this.form));
-    data.imap_port=data.imap_security==='implicit_tls'?993:143;
-    data.smtp_port=data.smtp_security==='implicit_tls'?465:587;
+    if(data.provider!=='institutional') {
+      data.imap_port=data.imap_security==='implicit_tls'?993:143;
+      data.smtp_port=data.smtp_security==='implicit_tls'?465:587;
+    }
     this.busy=true;button.disabled=true;status.textContent='Registrando cuenta…';
     try {
       const response=await fetch('setup.php',{method:'POST',credentials:'same-origin',redirect:'error',cache:'no-store',headers:{'Content-Type':'application/json','X-Mail-CSRF':this.form.dataset.csrf},body:JSON.stringify(data)});
@@ -24,7 +26,7 @@ class MailCustomSetupForm {
     finally {
       delete data.imap_password;delete data.smtp_password;
       this.form.elements.imap_password.value='';
-      this.form.elements.smtp_password.value='';
+      if(this.form.elements.smtp_password) this.form.elements.smtp_password.value='';
       this.busy=false;button.disabled=false;
     }
   }
@@ -35,3 +37,6 @@ class MailCustomSetupForm {
 }
 const mailCustomSetupForm=document.getElementById('mail-custom-setup');
 if(mailCustomSetupForm) new MailCustomSetupForm(mailCustomSetupForm).bind();
+
+const mailInstitutionalSetupForm=document.getElementById('mail-institutional-setup');
+if(mailInstitutionalSetupForm) new MailCustomSetupForm(mailInstitutionalSetupForm).bind();

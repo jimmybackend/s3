@@ -34,9 +34,13 @@ final class MailDesktopConfig
             if (!is_array($data) || ($data['schema_version']??null)!==1 || !is_bool($data['enabled']??null)) throw new RuntimeException('Mail configuration invalid.');
             $result=['schema_version'=>1,'enabled'=>$data['enabled']];
             // An explicit additional write gate, independent of read-only preview.
-            if (($data['desktop_setup_enabled']??false)===true && ($data['providers']['custom']??false)===true) {
+            if (($data['desktop_setup_enabled']??false)===true) {
                 $result['desktop_setup_enabled']=true;
-                $result['providers']=['custom'=>true];
+                $result['providers']=[];
+                foreach (['custom','institutional'] as $provider) {
+                    if (($data['providers'][$provider]??false)===true) $result['providers'][$provider]=true;
+                }
+                if (($result['providers']['institutional']??false)===true) $result['institutional_entitlements']=$data['institutional_entitlements']??[];
             }
             return $result;
         } catch (\JsonException $e) {

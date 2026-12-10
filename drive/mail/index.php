@@ -73,7 +73,7 @@ $session->closeWrite();
 $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
 ?><!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Esforzados Mail Cloud</title><link rel="stylesheet" href="css/mail.css"></head>
+<title>Esforzados Mail Cloud</title><link rel="stylesheet" href="css/mail.css?v=<?= (int)filemtime(__DIR__ . '/css/mail.css') ?>"></head>
 <body data-mail-initial-view="<?= $e($initialView) ?>">
 <header class="mail-header"><strong>Esforzados Mail Cloud</strong><?php if ($runtimeCsrf === ''): ?><span>Vista preliminar</span><?php endif; ?></header>
 <nav class="mail-toolbar" aria-label="Herramientas de correo"><?php if ($submissionCsrf !== ''): ?><button type="button" data-mail-view="compose" aria-pressed="false">Redactar</button><?php endif; ?><button type="button" data-mail-view="inbox" aria-pressed="true">Bandeja de entrada</button><button type="button" data-mail-view="setup" aria-pressed="false">Agregar cuenta</button><button type="button" data-mail-view="accounts" aria-pressed="false">Mis cuentas</button><button type="button" data-mail-view="tools" aria-pressed="false">Herramientas</button></nav>
@@ -142,7 +142,7 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
 <script src="js/mail.js"></script>
 <?php if ($adminSetupCsrf !== ''): ?><script src="js/admin-setup.js"></script><?php endif; ?>
 <?php if ($submissionCsrf !== ''): ?><script src="js/compose.js"></script><?php endif; ?>
-<?php if ($runtimeCsrf !== ''): ?><script src="js/inbox.js"></script><?php endif; ?>
+<?php if ($runtimeCsrf !== ''): ?><script src="js/inbox.js?v=<?= (int)filemtime(__DIR__ . '/js/inbox.js') ?>"></script><?php endif; ?>
 <script src="js/custom-setup.js"></script>
 <script src="js/oauth-setup.js"></script>
 </body></html>

@@ -55,11 +55,14 @@ if ($mode==='imap') {
     } catch (RuntimeException $error) {
         check($error->getMessage()==='Mailbox UIDVALIDITY changed.');
     }
-    $out=tmpfile();
-    $session->fetchRaw('INBOX',77,42,$out,4096);
-    rewind($out);
-    check(stream_get_contents($out)==="From: ci@example.org\r\nSubject: test\r\n\r\nhello\r\n");
-    fclose($out);
+    // Fixture exercises UID before and after the literal.
+    for ($reply = 0; $reply < 2; $reply++) {
+        $out=tmpfile();
+        $session->fetchRaw('INBOX',77,42,$out,4096);
+        rewind($out);
+        check(stream_get_contents($out)==="From: ci@example.org\r\nSubject: test\r\n\r\nhello\r\n");
+        fclose($out);
+    }
     check($session->updateMessages('INBOX',77,[42],'read',null) === ['updated'=>1]);
     foreach ([
         [77,[42],'flag','Mailbox UIDVALIDITY changed.'],

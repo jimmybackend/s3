@@ -65,6 +65,12 @@ const Inbox = vm.runInContext('MailInbox', context);
   assert.deepEqual(JSON.parse(requests[2][1].body), {
     action: 'preview', account: '9007199254740993', revision: '2', mailbox: 'INBOX', uid: 42, uid_validity: 7,
   });
+  inbox.request = async () => { throw new Error('El lector de correo requiere la extensión mailparse de PHP.'); };
+  await inbox.openMessage({uid: 42, uid_validity: 7, subject: 'Correo de prueba'});
+  assert.equal(inbox.reader.children[1].attributes.role, 'alert');
+  assert.match(inbox.reader.children[1].textContent, /mailparse/);
+  assert.equal(inbox.reader.children[2].textContent, 'Reintentar');
+  delete inbox.request;
   inbox.unified = true;
   inbox.accounts = [inbox.account, {id: '18', revision: '1', status: 'ready', email: 'two@example.org'}];
   inbox.accounts[0].status = 'ready';

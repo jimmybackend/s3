@@ -5,7 +5,7 @@ header('Content-Type: text/html; charset=UTF-8');
 header('Cache-Control: private, no-store');
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: SAMEORIGIN');
-header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
+header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
 header('Referrer-Policy: no-referrer');
 require_once dirname(__DIR__).'/app_bootstrap.php';
 $app=\ArcadeCloud\Drive\Core\ApplicationKernel::app();
@@ -18,10 +18,25 @@ if (!$session->isAuthenticated() || $session->userId()<1) {
     exit;
 }
 $owner=$session->userId();
-$session->closeWrite();
+$setupCsrf='';
 $launch=(new \ArcadeCloud\Drive\Mail\MailDesktopLaunch())->load($app->db(),$owner);
 $initialView=$launch['view'];
 $state=$launch['state'];
+$customSetup=false;
+if ($state==='available') {
+    try {
+        $settings=\ArcadeCloud\Drive\Mail\Setup\MailDesktopConfig::load();
+        $customSetup=($settings['enabled']??false)===true && ($settings['desktop_setup_enabled']??false)===true && ($settings['providers']['custom']??false)===true;
+        if ($customSetup) {
+            $setupCsrf=(string)$session->get('mail_setup_csrf','');
+            if (!preg_match('/\A[a-f0-9]{64}\z/D',$setupCsrf)) {
+                $setupCsrf=bin2hex(random_bytes(32));
+                $session->set('mail_setup_csrf',$setupCsrf);
+            }
+        }
+    } catch (Throwable) {$customSetup=false;$setupCsrf='';}
+}
+$session->closeWrite();
 $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
 ?><!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -34,11 +49,11 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
 <h2>Correo</h2><span>Mis cuentas</span><span>Recibidos</span><span>Enviados</span><span>Borradores</span><span>Archivados</span><span>Papelera</span>
 </nav>
 <section class="mail-list"><h2>Bandeja de entrada</h2><p><?= $state==='disabled'?'El módulo todavía no está habilitado.':($state==='available'?'La lectura de mensajes se integrará en una fase posterior.':'Configuración o registro de cuentas no disponible. Consulta al administrador.') ?></p></section>
-<section class="mail-reader"><h2>Bienvenido a Correo</h2><p>La aplicación se carga de forma independiente del escritorio. La configuración de cuentas estará disponible después de integrar y validar los controles de acceso.</p><p>No se han consultado buzones ni enviado mensajes.</p></section>
+<section class="mail-reader"><h2>Bienvenido a Correo</h2><p>La aplicación se carga de forma independiente del escritorio. La lectura y el envío de mensajes se incorporarán en las siguientes fases.</p><p>No se han consultado buzones ni enviado mensajes.</p></section>
 </main>
 <section class="mail-panel" data-mail-panel="setup" hidden>
   <h2>Agregar una cuenta de correo</h2>
-  <p>Selecciona el proveedor que deseas configurar. Esta vista preliminar no solicita ni almacena contraseñas.</p>
+  <p>Selecciona el proveedor que deseas configurar. Las cuentas personalizadas solo pueden registrarse cuando el administrador autoriza la configuración.</p>
   <div class="mail-provider-grid" aria-label="Proveedores de correo">
     <button type="button" data-mail-provider="institutional" aria-pressed="false"><strong>Esforzados Mail Cloud</strong><span>Buzón institucional autorizado</span></button>
     <button type="button" data-mail-provider="gmail" aria-pressed="false"><strong>Gmail</strong><span>Autorización Google OAuth 2.0</span></button>
@@ -48,8 +63,12 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
   <section class="mail-provider-details" data-mail-provider-panel="institutional" hidden><h3>Cuenta institucional</h3><p>Se requiere autorización administrativa y verificación del buzón existente. El envío por SES sigue deshabilitado.</p></section>
   <section class="mail-provider-details" data-mail-provider-panel="gmail" hidden><h3>Gmail</h3><p>El acceso se realizará con autorización de Google, sin guardar la contraseña de Gmail. La conexión aún no está habilitada.</p></section>
   <section class="mail-provider-details" data-mail-provider-panel="microsoft" hidden><h3>Microsoft</h3><p>El acceso utilizará OAuth. La compatibilidad con cuentas personales Outlook y Hotmail todavía requiere validación.</p></section>
-  <section class="mail-provider-details" data-mail-provider-panel="custom" hidden><h3>IMAP y SMTP personalizado</h3><p>Se configurarán servidores entrante y saliente, puertos TLS, identidades de acceso y credenciales independientes.</p><dl><dt>IMAP</dt><dd>993 TLS / 143 STARTTLS</dd><dt>SMTP</dt><dd>465 TLS / 587 STARTTLS</dd></dl></section>
-  <p role="status">Configuración todavía deshabilitada. No se realizan conexiones externas.</p>
+  <section class="mail-provider-details" data-mail-provider-panel="custom" hidden><h3>IMAP y SMTP personalizado</h3><p>Se configurarán servidores entrante y saliente, puertos TLS, identidades de acceso y credenciales independientes.</p><dl><dt>IMAP</dt><dd>993 TLS / 143 STARTTLS</dd><dt>SMTP</dt><dd>465 TLS / 587 STARTTLS</dd></dl>
+<?php if ($customSetup): ?>
+<?php require __DIR__ . '/custom-setup-view.php'; ?>
+<?php else: ?><p>Registro personalizado deshabilitado.</p><?php endif; ?>
+</section>
+  <p role="status">No se realizan conexiones externas durante el registro.</p>
 </section>
 <section class="mail-panel" data-mail-panel="accounts" hidden>
 <h2>Mis cuentas</h2>
@@ -72,4 +91,5 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
   <p>Administración de cuentas, actualización, firmas, contactos, notificaciones, archivado y diagnóstico estarán disponibles conforme se integren sus servicios.</p>
 </section>
 <script src="js/mail.js"></script>
+<script src="js/custom-setup.js"></script>
 </body></html>

@@ -40,7 +40,7 @@ try {
         $response=['ok'=>false,'message'=>match($code){400=>'Revisa los datos y los puertos TLS.',401=>'Sesión no disponible.',403=>'Solicitud no autorizada.',405=>'Método no permitido.',413=>'Solicitud demasiado grande.',415=>'Formato no permitido.',429=>'Espera antes de intentar nuevamente.',default=>'Configuración de correo no disponible.'}];
     }
 } finally {
-    foreach (['imap_password','smtp_password'] as $key) {
+    if (function_exists('sodium_memzero')) foreach (['imap_password','smtp_password'] as $key) {
         if (isset($input[$key]) && is_string($input[$key])) sodium_memzero($input[$key]);
         if (isset($decoded[$key]) && is_string($decoded[$key])) sodium_memzero($decoded[$key]);
     }

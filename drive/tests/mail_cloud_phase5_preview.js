@@ -15,4 +15,7 @@ assert.equal(providerButtons[3].attrs['aria-pressed'],'true');
 viewButtons[2].click();assert.deepEqual(views.map(x=>x.hidden),[true,true,false]);
 const html=fs.readFileSync('drive/mail/index.php','utf8');
 assert.ok(!html.includes('type="password"')&&!html.includes('<form'));
+assert.ok(html.includes('if ($customSetup)') && html.includes('custom-setup-view.php'));
+const form=fs.readFileSync('drive/mail/custom-setup-view.php','utf8');
+assert.ok(form.includes('type="password"') && form.includes('data-csrf') && form.includes('type="submit" disabled'));
 console.log('Mail preview navigation contract passed');

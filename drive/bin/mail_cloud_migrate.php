@@ -12,9 +12,16 @@ if (PHP_SAPI !== 'cli') {
 
 try {
     require_once dirname(__DIR__) . '/app_bootstrap.php';
-    (new MailCloudSchemaMigrationService(ApplicationKernel::app()->db()))->reconcile();
+    $db = ApplicationKernel::app()->db();
+} catch (Throwable) {
+    fwrite(STDERR, "ERROR: PHP CLI no pudo iniciar la conexión administrada de ArcadeCloud.\n");
+    exit(1);
+}
+
+try {
+    (new MailCloudSchemaMigrationService($db))->reconcile();
     fwrite(STDOUT, "OK: esquema Mail Cloud preparado.\n");
 } catch (Throwable $error) {
-    fwrite(STDERR, "ERROR: MariaDB no pudo preparar Mail Cloud (código " . (int)$error->getCode() . ").\n");
+    fwrite(STDERR, 'ERROR: ' . MailCloudSchemaMigrationService::failureMessage($error) . "\n");
     exit(1);
 }

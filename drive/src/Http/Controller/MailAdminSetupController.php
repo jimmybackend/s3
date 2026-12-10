@@ -80,7 +80,7 @@ final class MailAdminSetupController
                         $changes['initialize_keys'] = $result->fetch_row() === null;
                     } catch (Throwable $error) {
                         error_log('Mail Cloud schema reconciliation failed with code ' . (int)$error->getCode());
-                        throw new RuntimeException('MariaDB no pudo preparar Mail Cloud. Verifica que el usuario de la aplicación tenga permiso para crear las tablas del módulo.', 503);
+                        throw new RuntimeException(MailCloudSchemaMigrationService::failureMessage($error), 503);
                     }
                 }
                 $settings = $helper->mailSetupSettings($changes);

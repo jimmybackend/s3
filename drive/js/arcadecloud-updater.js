@@ -133,6 +133,10 @@ class ArcadeCloudUpdaterModule {
           || (data.office_schema_ready ? 'Esquema Office preparado.' : 'Esquema Office pendiente.');
         schemaLine += `<div class="${officeClass}"><strong>ArcadeCloud Office DB:</strong> ${this.escape(officeMessage)}</div>`;
       }
+      if (Object.prototype.hasOwnProperty.call(data, 'mail_schema_ready')) {
+        const mailClass = data.mail_schema_ready ? 'text-success' : 'text-warning';
+        schemaLine += `<div class="${mailClass}"><strong>Mail Cloud DB:</strong> ${this.escape(data.mail_schema_message)}</div>`;
+      }
       const dirtyFiles = Array.isArray(data.dirty_files) ? data.dirty_files : [];
       const dirtyList = dirty && dirtyFiles.length
         ? `<div class="mt-1"><strong>Cambios locales:</strong><ul class="mb-1 pl-4">${dirtyFiles.map((line) => `<li><code>${this.escape(line)}</code></li>`).join('')}</ul></div>`

@@ -357,12 +357,12 @@ if [[ -f "$FEDERATION_MIGRATOR" ]]; then
   fi
 fi
 
-MAIL_SCHEMA_FAILED="no"
 if [[ "$ROLE" == "web" || "$ROLE" == "combined" ]]; then
-  # El updater ejecuta este script desde el checkout nuevo incluso en el primer update.
-  echo "==> Reconciliando esquema Mail Cloud"
-  if ! run_schema_migrator "$DRIVE_ROOT/bin/mail_cloud_migrate.php"; then
-    MAIL_SCHEMA_FAILED="yes"
+  if [[ "$UPDATER_CONTEXT" == "yes" || "$DEFER_PHP_RESTART" == "yes" ]]; then
+    echo "==> Esquema Mail Cloud: reconciliación desde PHP-FPM con la conexión MariaDB activa"
+  else
+    echo "==> Reconciliando esquema Mail Cloud"
+    run_schema_migrator "$DRIVE_ROOT/bin/mail_cloud_migrate.php" yes || exit 3
   fi
 fi
 
@@ -450,11 +450,6 @@ fi
 
 if command -v nginx >/dev/null 2>&1 && nginx -t >/dev/null 2>&1; then
   systemctl is-active --quiet nginx.service && systemctl reload nginx.service || true
-fi
-
-if [[ "$MAIL_SCHEMA_FAILED" == "yes" ]]; then
-  echo "ERROR: quedó pendiente el esquema Mail Cloud. Reintenta desde Correo > Configurar el alta de correo > Guardar configuración." >&2
-  exit 3
 fi
 
 echo "✓ Reconciliación de servicios completada para rol $ROLE."

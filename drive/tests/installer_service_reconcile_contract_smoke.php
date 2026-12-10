@@ -108,8 +108,8 @@ installerContract(str_contains($reconciler, 'arcadecloud-drive-updater'), 'recon
 installerContract(str_contains($reconciler, 'federation_catalog_migrate.php'), 'reconciliador actualiza esquema FederationCloud después de git update');
 installerContract(
     str_contains($reconciler, 'run_schema_migrator "$DRIVE_ROOT/bin/mail_cloud_migrate.php"')
-    && str_contains($reconciler, 'quedó pendiente el esquema Mail Cloud'),
-    'el reconciliador del checkout actualizado aplica Mail Cloud e informa si MariaDB lo deja pendiente'
+    && str_contains($reconciler, 'Esquema Mail Cloud: reconciliación desde PHP-FPM'),
+    'instalador conserva la migración CLI y el updater deriva Mail Cloud al runtime web'
 );
 installerContract(str_contains($reconciler, 'inherit_drive_fpm_environment'), 'migración hereda el entorno efectivo de php-fpm-drive');
 installerContract(str_contains($reconciler, 'import_drive_fpm_pool_environment'), 'migración importa directivas env[...] del pool php-fpm-drive');
@@ -134,6 +134,9 @@ installerContract(str_contains($updaterService, 'withOfficeSchemaState($state, t
 installerContract(str_contains($officeSchemaMigrator, 'ARCADECLOUD:OFFICE_SCHEMA:BEGIN'), 'migrador Office usa sección marcada del SQL canónico');
 installerContract(str_contains($officeSchemaMigrator, 'OfficeDocumentSessions'), 'migrador Office verifica la tabla documental');
 installerContract(str_contains($updaterJs, 'ArcadeCloud Office DB:'), 'UI del updater muestra estado del esquema Office');
+installerContract(str_contains($updaterService, 'withMailSchemaState($result, true)'), 'actualizar aplica el esquema Mail Cloud usando MariaDB desde PHP-FPM');
+installerContract(str_contains($updaterService, 'withMailSchemaState($state, false)'), 'buscar actualizaciones consulta el esquema Mail Cloud sin escribir');
+installerContract(str_contains($updaterJs, 'Mail Cloud DB:'), 'updater informa si la base de Mail Cloud está preparada');
 installerContract(str_contains($schemaMigrator, 'ARCADECLOUD:FEDERATION_SCHEMA:BEGIN'), 'servicio web usa la sección FederationCloud del SQL canónico');
 installerContract(str_contains($schemaMigrator, 'FederationAbuseReports'), 'servicio web verifica tablas de moderación');
 installerContract(str_contains($catalogMigrator, 'FederationSchemaMigrationService'), 'CLI reutiliza el mismo migrador de esquema que la web');

@@ -1,12 +1,16 @@
-<section class="mail-panel mail-compose" data-mail-panel="compose" data-mail-submission="<?= $e($submissionCsrf) ?>" hidden>
+<section class="mail-panel mail-compose" data-mail-panel="compose" data-mail-submission="<?= $e($submissionCsrf) ?>"
+  data-institutional-submission-status="<?= $e($institutionalSubmissionStatus) ?>" hidden>
   <h2>Redactar correo</h2>
-  <label>Borradores guardados <select data-compose-drafts><option value="">Elige un borrador</option></select></label>
+  <details class="mail-draft-picker">
+    <summary>Borradores</summary>
+    <label>Abrir borrador <select data-compose-drafts><option value="">Elige un borrador</option></select></label>
+  </details>
   <form data-compose-form>
     <label>De <select name="account" required></select></label>
-    <label>Para <input name="to" type="text" autocomplete="off"></label>
+    <label>Para <input name="to" type="text" inputmode="email" autocapitalize="none" autocomplete="off"></label>
     <div class="mail-compose-recipients">
-      <label>CC <input name="cc" type="text" autocomplete="off"></label>
-      <label>CCO <input name="bcc" type="text" autocomplete="off"></label>
+      <label>CC <input name="cc" type="text" inputmode="email" autocapitalize="none" autocomplete="off"></label>
+      <label>CCO <input name="bcc" type="text" inputmode="email" autocapitalize="none" autocomplete="off"></label>
     </div>
     <label>Asunto <input name="subject" type="text" maxlength="180"></label>
     <label>Mensaje <textarea name="text" rows="12" maxlength="120000"></textarea></label>

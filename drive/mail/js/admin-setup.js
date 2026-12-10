@@ -132,6 +132,8 @@ class MailAdminSetup {
         ['Archivo de claves', report.keys ? 'Disponible' : 'Pendiente'],
         ['Bandeja IMAP', state(report.inbox)],
         ['Envío SMTP', state(report.submission)],
+        ['Salida institucional SES', report.institutional_smtp_configured ? 'Configurada' : 'Pendiente'],
+        ['Credenciales de SES en PHP-FPM', report.institutional_smtp_credentials ? 'Disponibles' : 'Pendientes'],
         ['Guardado manual en Drive', state(report.archive)],
       ];
       for (const [label, value] of items) {

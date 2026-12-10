@@ -17,7 +17,20 @@ final class MailRuntimeSnapshotRepository
 
     public function imap(int $accountId,int $revision):array
     {
+        return $this->snapshot($accountId,$revision,false,false);
+    }
+
+    /** Activation only, before a fresh IMAP probe or inside its final transaction. */
+    public function pendingImap(int $accountId,int $revision,bool $lock=false):array
+    {
+        return $this->snapshot($accountId,$revision,true,$lock);
+    }
+
+    private function snapshot(int $accountId,int $revision,bool $pending,bool $lock):array
+    {
         if ($accountId<1 || $revision<1) throw new RuntimeException('Invalid mail context.');
+        $status=$pending?"IN ('pending','reauth_required')":"='ready'";
+        $locking=$lock?' FOR UPDATE':'';
         $s=$this->db->prepare("SELECT a.id,a.owner_id,a.email,a.provider,a.status,a.config_revision,
             c.purpose,c.envelope,e.host,e.port,e.security,e.login_identity,
             m.generation,m.expires_at,m.granted_scope
@@ -26,7 +39,7 @@ final class MailRuntimeSnapshotRepository
                 AND c.purpose=IF(a.provider IN ('gmail','microsoft'),'oauth_access','imap_password')
             LEFT JOIN MailCloudEndpoints e ON e.owner_id=a.owner_id AND e.account_id=a.id AND e.protocol='imap'
             LEFT JOIN MailCloudOAuthMetadata m ON m.owner_id=a.owner_id AND m.account_id=a.id
-            WHERE a.owner_id=? AND a.id=? AND a.config_revision=? AND a.status='ready' AND u.userstatus='Activo'");
+            WHERE a.owner_id=? AND a.id=? AND a.config_revision=? AND a.status $status AND u.userstatus='Activo'".$locking);
         if (!$s) throw new RuntimeException('Mail runtime lookup unavailable.');
         try {
             $owner=$this->ownerId;

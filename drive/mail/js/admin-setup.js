@@ -8,7 +8,8 @@ class MailAdminSetup {
     this.reload = panel.querySelector('[data-reload]');
     this.saveButton = panel.querySelector('[data-save]');
     this.retry = panel.querySelector('[data-retry]');
-    this.archiveSettings = {
+    this.optionalSettings = {
+      submission_enabled: panel.querySelector('[data-mail-submission-setting]'),
       archive_enabled: panel.querySelector('[data-mail-archive-setting]'),
       automatic_archive_enabled: panel.querySelector('[data-mail-automatic-archive-setting]'),
       backup_enabled: panel.querySelector('[data-mail-backup-setting]'),
@@ -93,8 +94,9 @@ class MailAdminSetup {
     try {
       this.settings = await this.request({action: 'read'});
       for (const flag of this.flags) this.fields[flag].checked = this.settings[flag];
-      for (const [flag, label] of Object.entries(this.archiveSettings)) {
-        const supported = typeof this.settings[flag] === 'boolean';
+      for (const [flag, label] of Object.entries(this.optionalSettings)) {
+        const supported = Boolean(label) && typeof this.settings[flag] === 'boolean';
+        if (!label) continue;
         label.hidden = !supported;
         this.fields[flag].disabled = !supported;
         this.fields[flag].checked = this.settings[flag] === true;
@@ -155,8 +157,8 @@ class MailAdminSetup {
       mailboxes: this.fields.mailboxes.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean),
     };
     for (const flag of this.flags) settings[flag] = this.fields[flag].checked;
-    for (const flag of Object.keys(this.archiveSettings)) {
-      if (!this.fields[flag].disabled) settings[flag] = this.fields[flag].checked;
+    for (const flag of Object.keys(this.optionalSettings)) {
+      if (this.fields[flag] && !this.fields[flag].disabled) settings[flag] = this.fields[flag].checked;
     }
     const password = this.fields.password.value;
     this.fields.password.value = '';

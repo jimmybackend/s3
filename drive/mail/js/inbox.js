@@ -23,7 +23,7 @@ class MailInbox {
     this.selectedUids = new Set();
     this.availableFolders = [];
     this.history = root.querySelector('[data-inbox-history]');
-    this.archiveDialog = root.dataset.mailArchive === 'true' ? root.querySelector('[data-inbox-archive-dialog]') : null;
+    this.archiveEnabled = root.dataset.mailArchive === 'true';
     this.accounts = [];
     this.messages = [];
     this.search = '';
@@ -63,7 +63,6 @@ class MailInbox {
         this.run(() => this.updateSelected());
       }
     });
-    if (this.archiveDialog) this.bindArchive();
     this.document.querySelectorAll('[data-mail-view="inbox"]').forEach(button => {
       button.addEventListener('click', () => this.initialize());
     });
@@ -73,6 +72,7 @@ class MailInbox {
   initialize() {
     if (this.initialized) return;
     this.run(async () => {
+      const archivedCatalogId = this.root.dataset.archivedCatalogId;
       this.accounts = await this.request('accounts');
       this.accountSelect.replaceChildren(...this.accounts.map(account => {
         const option = this.element('option', account.email);
@@ -84,7 +84,10 @@ class MailInbox {
         combined.value = 'unified';
         this.accountSelect.prepend(combined);
       }
-      if (!this.accounts.length) {
+      if (archivedCatalogId) {
+        this.title.textContent = 'Copia de Drive';
+        await this.openArchivedMessage({catalog_id: archivedCatalogId});
+      } else if (!this.accounts.length) {
         this.status.textContent = 'Agrega una cuenta para consultar el correo.';
         this.accountSelect.disabled = true;
       } else {
@@ -502,17 +505,7 @@ class MailInbox {
         this.element('span', [message.email || 'Cuenta ' + message.account_id, message.direction === 'sent' ? 'Enviado' : 'Recibido'].join(' · ')),
         this.element('span', [message.sender, message.date_label].filter(Boolean).join(' · '))
       );
-      button.addEventListener('click', () => this.run(async () => {
-        this.reader.replaceChildren(this.element('p', 'Abriendo copia de Drive…'));
-        try {
-          const preview = await this.request('history_preview', {catalog_id: message.catalog_id});
-          this.renderPreview(preview, message, null, null);
-          if (this.document.defaultView?.matchMedia('(max-width: 720px)').matches) this.reader.focus();
-        } catch (error) {
-          this.reader.replaceChildren(this.element('h2', message.subject || 'Sin asunto'), this.element('p', error.message));
-          this.status.textContent = 'No se pudo abrir la copia.';
-        }
-      }));
+      button.addEventListener('click', () => this.run(() => this.openArchivedMessage(message)));
       const row = this.element('li');
       row.append(button);
       this.messageList.append(row);
@@ -520,6 +513,21 @@ class MailInbox {
     this.status.textContent = this.messageList.childElementCount
       ? this.messageList.childElementCount + ' copias en vista.'
       : 'No hay copias disponibles en esta página.';
+  }
+
+  async openArchivedMessage(message) {
+    this.reader.replaceChildren(this.element('p', 'Abriendo copia de Drive…'));
+    try {
+      const preview = await this.request('history_preview', {catalog_id: message.catalog_id});
+      this.renderPreview(preview, message, null, null);
+      if (this.document.defaultView?.matchMedia('(max-width: 720px)').matches) this.reader.focus();
+    } catch (error) {
+      const retry = this.element('button', 'Reintentar');
+      retry.type = 'button';
+      retry.addEventListener('click', () => this.run(() => this.openArchivedMessage(message)));
+      this.reader.replaceChildren(this.element('h2', message.subject || 'Copia de Drive'), this.element('p', error.message), retry);
+      this.status.textContent = 'No se pudo abrir la copia.';
+    }
   }
 
   async openMessage(message, account = this.account, mailbox = this.folder, button = null) {
@@ -548,7 +556,10 @@ class MailInbox {
 
   renderPreview(preview, message, account, mailbox) {
     this.reader.replaceChildren(this.element('h2', preview.headers.subject || message.subject || 'Sin asunto'));
-    if (account && this.archiveDialog) this.reader.append(this.archiveButton('Guardar correo en Drive', account, mailbox, message, null));
+    const source = account ? {
+      account: account.id, revision: account.revision, mailbox, uid: message.uid, uid_validity: message.uid_validity,
+    } : {catalog_id: message.catalog_id};
+    if (account && this.archiveEnabled) this.reader.append(this.archiveButton('Guardar correo en Email', 'archive', {...source, part_id: null}));
     if (account && preview.reply && this.document.querySelector('[data-mail-view="compose"]')) {
       this.addComposeActions(account, preview);
     }
@@ -577,7 +588,11 @@ class MailInbox {
           ? this.downloadAttachment(account, mailbox, message, attachment)
           : this.downloadHistoryAttachment(message, attachment)));
         item.append(button);
-        if (account && this.archiveDialog) item.append(this.archiveButton('Guardar en Drive', account, mailbox, message, attachment.part_id));
+        if (this.archiveEnabled) {
+          item.append(this.archiveButton('Guardar adjunto en Email', account ? 'archive' : 'history_archive_attachment', {
+            ...source, part_id: attachment.part_id,
+          }));
+        }
         list.append(item);
       }
       this.reader.append(this.element('h3', 'Adjuntos'), list);
@@ -585,83 +600,23 @@ class MailInbox {
     this.status.textContent = 'Mensaje abierto.';
   }
 
-  bindArchive() {
-    const dialog = this.archiveDialog;
-    this.archiveFolders = dialog.querySelector('[data-inbox-archive-folders]');
-    this.archiveFeedback = dialog.querySelector('[data-inbox-archive-status]');
-    this.archiveParent = dialog.querySelector('[data-inbox-archive-parent]');
-    this.archiveMore = dialog.querySelector('[data-inbox-archive-more]');
-    this.archiveDefault = dialog.querySelector('[data-inbox-archive-default]');
-    this.archiveCurrent = dialog.querySelector('[data-inbox-archive-current]');
-    this.archiveParent.addEventListener('click', () => this.browseArchive(this.archiveLocation.parent, 1));
-    this.archiveMore.addEventListener('click', () => this.browseArchive(this.archiveLocation.route, this.archivePage + 1));
-    this.archiveDefault.addEventListener('click', () => this.saveArchive(null));
-    this.archiveCurrent.addEventListener('click', () => this.saveArchive(this.archiveLocation.route));
-    dialog.querySelector('[data-inbox-archive-cancel]').addEventListener('click', () => dialog.close());
-  }
-
-  archiveButton(label, account, mailbox, message, part) {
+  archiveButton(label, action, fields) {
     const button = this.element('button', label);
     button.type = 'button';
-    button.addEventListener('click', () => {
-      this.archiveSource = {
-        account: account.id, revision: account.revision, mailbox, uid: message.uid,
-        uid_validity: message.uid_validity, part_id: part,
-      };
-      this.archiveCurrent.disabled = true;
-      this.archiveFolders.replaceChildren();
-      this.archiveDialog.showModal();
-      this.browseArchive(null, 1);
-    });
-    return button;
-  }
-
-  async browseArchive(destination, page) {
-    if (this.archiveWorking) return;
-    this.archiveWorking = true;
-    this.archiveCurrent.disabled = true;
-    this.archiveFeedback.textContent = 'Consultando carpetas…';
-    try {
-      const folders = await this.request('archive_folders', {destination, page});
-      this.archiveLocation = folders;
-      this.archivePage = page;
-      if (page === 1) this.archiveFolders.replaceChildren();
-      for (const folder of folders.folders) {
-        const item = this.element('li');
-        const button = this.element('button', folder.name);
-        button.type = 'button';
-        button.addEventListener('click', () => this.browseArchive(folder.route, 1));
-        item.append(button);
-        this.archiveFolders.append(item);
+    button.addEventListener('click', () => this.run(async () => {
+      button.disabled = true;
+      button.textContent = 'Guardando en Email…';
+      try {
+        const saved = await this.request(action, fields);
+        this.status.textContent = 'Guardado en Email · ' + saved.name;
+        button.textContent = 'Guardado en Email';
+      } catch (error) {
+        button.textContent = label;
+        button.disabled = false;
+        throw error;
       }
-      this.archiveMore.hidden = !folders.more;
-      this.archiveParent.hidden = folders.parent === null;
-      this.archiveCurrent.disabled = false;
-      this.archiveFeedback.textContent = 'Elige la carpeta de destino.';
-    } catch (error) {
-      this.archiveFeedback.textContent = error.message;
-    } finally {
-      this.archiveWorking = false;
-    }
-  }
-
-  async saveArchive(destination) {
-    if (this.archiveWorking) return;
-    this.archiveWorking = true;
-    this.archiveDefault.disabled = true;
-    this.archiveCurrent.disabled = true;
-    this.archiveFeedback.textContent = 'Guardando en Drive…';
-    try {
-      const saved = await this.request('archive', {...this.archiveSource, destination});
-      this.archiveDialog.close();
-      this.status.textContent = 'Guardado en Drive · ' + saved.name;
-    } catch (error) {
-      this.archiveFeedback.textContent = error.message;
-    } finally {
-      this.archiveWorking = false;
-      this.archiveDefault.disabled = false;
-      this.archiveCurrent.disabled = !this.archiveLocation;
-    }
+    }));
+    return button;
   }
 
   addComposeActions(account, preview) {

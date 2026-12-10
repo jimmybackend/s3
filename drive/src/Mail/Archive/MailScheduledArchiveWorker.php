@@ -115,7 +115,7 @@ final class MailScheduledArchiveWorker
                             if ($backup) {
                                 $store->saveBackup($owner, $account, $revision, $identity, $file, $keys);
                             } else {
-                                $store->save($owner, $account, $revision, $identity, $file, null);
+                                $store->save($owner, $account, $revision, $identity, $file);
                             }
                         } finally {
                             fclose($file['stream']);
@@ -151,7 +151,7 @@ final class MailScheduledArchiveWorker
             $file = $imap->exportEml($account, $revision, $mailbox, $validity, $uid);
             try {
                 if ($file['kind'] !== 'received' || !self::isEnabled(MailDesktopConfig::load())) break;
-                $store->save($owner, $account, $revision, [$mailbox, $validity, $uid, null], $file, null);
+                $store->save($owner, $account, $revision, [$mailbox, $validity, $uid, null], $file);
                 $saved++;
             } finally {
                 fclose($file['stream']);
@@ -175,7 +175,7 @@ final class MailScheduledArchiveWorker
                 if (!rewind($eml)) throw new RuntimeException('Archive EML source unavailable.');
                 $metadata = $reader->extractAttachment($eml, $part['part_id'], $target);
                 $store->save($owner, $account, $revision, [$mailbox, $validity, $uid, $part['part_id']],
-                    $metadata + ['kind'=>'attachment', 'stream'=>$target], null);
+                    $metadata + ['kind'=>'attachment', 'stream'=>$target]);
             } finally {
                 fclose($target);
             }

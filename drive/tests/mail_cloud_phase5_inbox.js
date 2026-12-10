@@ -7,7 +7,8 @@ function element() {
     children: [],
     attributes: {},
     classList: {add() {}, toggle() {}},
-    addEventListener() {},
+    addEventListener(type, handler) { this[type] = handler; },
+    removeAttribute(key) { delete this.attributes[key]; },
     setAttribute(key, value) { this.attributes[key] = value; },
     append(...items) { this.children.push(...items); },
     replaceChildren(...items) { this.children = items; },
@@ -17,6 +18,7 @@ function element() {
 
 const elements = new Map();
 const root = {
+  ...element(),
   dataset: {mailRuntime: 'csrf-fixture'},
   querySelector(selector) {
     if (!elements.has(selector)) elements.set(selector, element());
@@ -101,6 +103,26 @@ const Inbox = vm.runInContext('MailInbox', context);
   ]);
   assert.deepEqual(Array.from(conversation, group => Array.from(group, row => row.message.uid)),
     [[3, 2, 1], [5], [6], [7]]);
+  inbox.archiveEnabled = true;
+  inbox.renderPreview({headers: {}, text: 'Cuerpo', html: null, attachments: []},
+    {uid: 42, uid_validity: 7}, inbox.account, 'INBOX');
+  responses.push({name: 'Correo.eml'});
+  inbox.reader.children[1].click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(JSON.parse(requests.at(-1)[1].body), {
+    action: 'archive', account: '9007199254740993', revision: '2', mailbox: 'INBOX',
+    uid: 42, uid_validity: 7, part_id: null,
+  });
+  responses.push({headers: {}, text: 'Cuerpo de la copia', html: null, attachments: [{part_id: '1.2', filename: 'documento.pdf'}]});
+  await inbox.openArchivedMessage({catalog_id: '95'});
+  assert.deepEqual(JSON.parse(requests.at(-1)[1].body), {action: 'history_preview', catalog_id: '95'});
+  const attachment = inbox.reader.children.at(-1).children[0];
+  responses.push({name: 'documento.pdf'});
+  attachment.children[1].click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(JSON.parse(requests.at(-1)[1].body), {
+    action: 'history_archive_attachment', catalog_id: '95', part_id: '1.2',
+  });
   console.log('Mail inbox cursors, unified accounts and sandbox rendering contracts passed');
 })().catch(error => {
   console.error(error);

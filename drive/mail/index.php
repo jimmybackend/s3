@@ -33,7 +33,9 @@ $mailAutomaticArchive=false;
 $mailPeriodicBackup=false;
 $submissionCsrf='';
 $launch=(new \ArcadeCloud\Drive\Mail\MailDesktopLaunch())->load($app->db(),$owner);
-$initialView = ($_GET['vista'] ?? '') === 'cuentas' ? 'accounts' : $launch['view'];
+$archivedCatalogId = $_GET['archivo'] ?? '';
+if (!is_string($archivedCatalogId) || !preg_match('/\A[1-9][0-9]{0,18}\z/D', $archivedCatalogId)) $archivedCatalogId = '';
+$initialView = $archivedCatalogId !== '' ? 'inbox' : (($_GET['vista'] ?? '') === 'cuentas' ? 'accounts' : $launch['view']);
 $state = $launch['state'];
 $accountRemovalCsrf = '';
 $accountRemoved = $session->get('mail_account_removed', false) === true;
@@ -126,7 +128,7 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
     <button type="button" data-mail-provider="microsoft" aria-pressed="false"><strong>Microsoft</strong><span>Outlook / Hotmail / Microsoft 365</span></button>
     <button type="button" data-mail-provider="custom" aria-pressed="false"><strong>Otro proveedor</strong><span>HostGator u otro servidor IMAP / SMTP</span></button>
   </div>
-  <section class="mail-provider-details" data-mail-provider-panel="institutional" hidden><h3>Cuenta institucional</h3><p>Se requiere autorización administrativa y verificación del buzón existente. El envío por SES sigue deshabilitado.</p>
+  <section class="mail-provider-details" data-mail-provider-panel="institutional" hidden><h3>Cuenta institucional</h3><p>Se requiere autorización administrativa y verificación del buzón existente. El envío institucional requiere que el administrador configure Amazon SES.</p>
 <?php if ($institutionalMailboxes!==[]): ?>
 <?php require __DIR__ . '/institutional-setup-view.php'; ?>
 <?php else: ?><p>No hay buzones institucionales autorizados para configurar.</p><?php endif; ?>
@@ -191,7 +193,7 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
 <script src="js/mail.js?v=<?= (int)filemtime(__DIR__ . '/js/mail.js') ?>"></script>
 <?php if (($mailAutomaticArchive || $mailPeriodicBackup) && $runtimeCsrf !== ''): ?><script src="js/archive-preferences.js?v=<?= (int)filemtime(__DIR__ . '/js/archive-preferences.js') ?>"></script><?php endif; ?>
 <?php if ($adminSetupCsrf !== ''): ?><script src="js/admin-setup.js?v=<?= (int)filemtime(__DIR__ . '/js/admin-setup.js') ?>"></script><?php endif; ?>
-<?php if ($submissionCsrf !== ''): ?><script src="js/compose.js"></script><?php endif; ?>
+<?php if ($submissionCsrf !== ''): ?><script src="js/compose.js?v=<?= (int)filemtime(__DIR__ . '/js/compose.js') ?>"></script><?php endif; ?>
 <?php if ($runtimeCsrf !== ''): ?><script src="js/inbox.js?v=<?= (int)filemtime(__DIR__ . '/js/inbox.js') ?>"></script><?php endif; ?>
 <script src="js/custom-setup.js"></script>
 <script src="js/oauth-setup.js"></script>

@@ -36,7 +36,7 @@ final class MailInboxController
             } catch (Throwable) {
                 throw new RuntimeException('Invalid mail request.', 400);
             }
-            if (!in_array($request['action'], ['accounts','archive_folders'], true)) {
+            if ($request['action'] !== 'accounts') {
                 $now = microtime(true);
                 if ((float)$session->get('mail_runtime_last_attempt', 0) > $now - 0.25) {
                     throw new RuntimeException('Mail runtime busy.', 429);
@@ -61,7 +61,10 @@ final class MailInboxController
                 return [];
             });
         }
-        if ($request['action'] === 'archive_folders') return $this->archive->directories($owner, $request['destination'], $request['page']);
+        if ($request['action'] === 'history_archive_attachment') {
+            return (new MailRuntimeCapacity($this->db))->run($owner, fn(): array =>
+                $this->archive->saveHistoryAttachment($owner, $request['catalog_id'], $request['part_id']));
+        }
         if (in_array($request['action'], ['archive_preferences', 'archive_preferences_save'], true)) {
             if (!MailScheduledArchiveWorker::isEnabled($config) && !MailScheduledArchiveWorker::backupEnabled($config)) {
                 throw new RuntimeException('Automatic archive disabled.', 503);
@@ -103,7 +106,7 @@ final class MailInboxController
                     : $imap->attachment($account, $revision, $request['mailbox'], $request['uid_validity'], $request['uid'], $part) + ['kind'=>'attachment'];
                 try {
                     $identity = [$request['mailbox'], $request['uid_validity'], $request['uid'], $part];
-                    return $this->archive->save($owner, $account, $revision, $identity, $file, $request['destination']);
+                    return $this->archive->save($owner, $account, $revision, $identity, $file);
                 } finally {
                     fclose($file['stream']);
                 }

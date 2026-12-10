@@ -1393,6 +1393,7 @@ final class ArcadeCloudMailSetupFiles
             'runtime_enabled' => ($config->runtime_enabled ?? false) === true,
             'institutional' => ($config->providers->institutional ?? false) === true,
             'custom' => ($config->providers->custom ?? false) === true,
+            'submission_enabled' => ($config->submission_enabled ?? false) === true,
             'archive_enabled' => ($config->archive->enabled ?? false) === true,
             'automatic_archive_enabled' => ($config->archive->automatic_enabled ?? false) === true,
             'backup_enabled' => ($config->backup->enabled ?? false) === true,
@@ -1402,15 +1403,15 @@ final class ArcadeCloudMailSetupFiles
 
     public function save(array $request): array
     {
-        if (array_diff(array_keys($request), ['revision', 'owner_id', 'mailboxes', 'initialize_keys', 'archive_enabled', 'automatic_archive_enabled', 'backup_enabled', ...self::FLAGS]) !== []
+        if (array_diff(array_keys($request), ['revision', 'owner_id', 'mailboxes', 'initialize_keys', 'submission_enabled', 'archive_enabled', 'automatic_archive_enabled', 'backup_enabled', ...self::FLAGS]) !== []
             || !is_string($request['revision'] ?? null) || !is_bool($request['initialize_keys'] ?? null)
             || !is_int($request['owner_id'] ?? null) || $request['owner_id'] < 1 || $request['owner_id'] > 2147483647
             || !is_array($request['mailboxes'] ?? null) || !array_is_list($request['mailboxes'])) {
             throw new RuntimeException('Solicitud de correo inválida.');
         }
-        foreach (['archive_enabled', 'automatic_archive_enabled', 'backup_enabled'] as $flag) {
+        foreach (['submission_enabled', 'archive_enabled', 'automatic_archive_enabled', 'backup_enabled'] as $flag) {
             if (array_key_exists($flag, $request) && !is_bool($request[$flag])) {
-                throw new RuntimeException('Interruptor de archivo de correo inválido.');
+                throw new RuntimeException('Interruptor opcional de correo inválido.');
             }
         }
         foreach (self::FLAGS as $flag) {
@@ -1429,6 +1430,9 @@ final class ArcadeCloudMailSetupFiles
             $config->enabled = $request['enabled'];
             $config->desktop_setup_enabled = $request['desktop_setup_enabled'];
             $config->runtime_enabled = $request['runtime_enabled'];
+            if (array_key_exists('submission_enabled', $request)) {
+                $config->submission_enabled = $request['submission_enabled'];
+            }
             $config->providers ??= new stdClass();
             $config->providers->institutional = $request['institutional'];
             $config->providers->custom = $request['custom'];

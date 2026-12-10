@@ -17,7 +17,7 @@ final class MailArchiveStore
     {
     }
 
-    public function save(int $owner, int $account, int $revision, array $identity, array $source, ?string $destination): array
+    public function save(int $owner, int $account, int $revision, array $identity, array $source): array
     {
         $quota = $this->requireEnabled();
         $path = stream_get_meta_data($source['stream'])['uri'] ?? null;
@@ -27,7 +27,7 @@ final class MailArchiveStore
         }
         $hash = hash_file('sha256', $path, true);
         if (!is_string($hash)) throw new RuntimeException('Mail archive integrity unavailable.');
-        $route = $this->destination($owner, $account, $source['kind'], $destination);
+        $route = $this->destination($owner, $account, $source['kind']);
         $sourceId = hash('sha256', json_encode([$identity,$route], JSON_THROW_ON_ERROR), true);
         $name = mb_strcut($source['filename'],0,180,'UTF-8');
         $reserveName = $this->app->storageObjectNameCodec()->createFileObjectName($name);
@@ -41,8 +41,9 @@ final class MailArchiveStore
             $this->indexMessage($owner, $account, $sourceId, (int)$row['id_'], $identity, $source);
             return ['id'=>(string)$row['id_'], 'name'=>$name, 'stored'=>true];
         }
+        $mime = in_array($source['kind'], ['received','sent'], true) ? 'message/rfc822' : 'application/octet-stream';
         $result = $this->app->singleUploadService()->upload(
-            $path, $name, $route, $owner, 'application/octet-stream', $size, 'mail-cloud', 'manual-archive', $reservation['object_name']
+            $path, $name, $route, $owner, $mime, $size, 'mail-cloud', 'manual-archive', $reservation['object_name']
         );
         $repo->complete($account, $sourceId, $result['id']);
         $this->indexMessage($owner, $account, $sourceId, $result['id'], $identity, $source);
@@ -99,6 +100,22 @@ final class MailArchiveStore
             }
         } finally {
             fclose($source);
+        }
+    }
+
+    public function saveHistoryAttachment(int $owner, int $catalogId, string $part): array
+    {
+        $reference = (new MailHistoryIndex($this->app->db(), $owner))->reference($catalogId);
+        if ($reference === null || $reference['config_revision'] === null) {
+            throw new RuntimeException('Archive account unavailable.', 403);
+        }
+        $file = $this->readHistory($owner, $catalogId, $part) + ['kind'=>'attachment'];
+        try {
+            $identity = [$reference['mailbox'], (int)$reference['uid_validity'], (int)$reference['uid'], $part];
+            if ((int)$reference['uid'] === 0) $identity[] = $reference['source_hex'];
+            return $this->save($owner, (int)$reference['account_id'], (int)$reference['config_revision'], $identity, $file);
+        } finally {
+            fclose($file['stream']);
         }
     }
 
@@ -192,7 +209,7 @@ final class MailArchiveStore
         $cipher = new MailBackupCipher();
         $size = $cipher->encodedSize($rawBytes);
         if ($size > $quota) throw new RuntimeException('La cuota de archivos de correo se agotó.', 413);
-        $route = $this->destination($owner, $account, 'backup', null);
+        $route = $this->destination($owner, $account, 'backup');
         $identity = hash('sha256', json_encode([$owner,$account,$messageIdentity], JSON_THROW_ON_ERROR), true);
         $identityHex = bin2hex($identity);
         $sourceId = hash('sha256', "backup\0" . $identity . $route, true);
@@ -251,21 +268,6 @@ final class MailArchiveStore
         }
     }
 
-    public function directories(int $owner, ?string $requested, int $page): array
-    {
-        $this->requireEnabled();
-        $root = $this->app->userStoragePath()->rootForUser($owner);
-        $route = $requested ?? $root;
-        if ($route !== $root) $this->destination($owner, 0, 'message', $route);
-        $rows = $this->app->folderRepository()->listChildrenPage($owner, $route, 31, ($page - 1) * 30);
-        return [
-            'route'=>$route,
-            'parent'=>$route === $root ? null : rtrim(dirname(rtrim($route, '/')), '/').'/',
-            'more'=>count($rows) > 30,
-            'folders'=>array_map(static fn(array $row): array=>['route'=>$row['Prefix'], 'name'=>$row['Nombre']], array_slice($rows, 0, 30)),
-        ];
-    }
-
     private function requireEnabled(): int
     {
         $config = MailDesktopConfig::load();
@@ -277,14 +279,8 @@ final class MailArchiveStore
         return $quota;
     }
 
-    private function destination(int $owner, int $account, string $kind, ?string $requested): string
+    private function destination(int $owner, int $account, string $kind): string
     {
-        if ($requested !== null) {
-            $route = $this->app->uploadDestinationService()->resolve($owner, $requested);
-            if ($route !== $requested) throw new RuntimeException('Invalid archive destination.');
-            $this->requireWritable($owner, $route);
-            return $route;
-        }
         $layout = (new MailArchiveLayout($this->app->userStoragePath()))->destination($owner, $account, $kind);
         $route = $layout['root'];
         foreach ($layout['folders'] as $name) {

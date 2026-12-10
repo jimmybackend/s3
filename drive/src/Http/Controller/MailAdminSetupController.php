@@ -76,7 +76,7 @@ final class MailAdminSetupController
 
                 $needsKeys = ($changes['enabled'] ?? null) === true && ($changes['desktop_setup_enabled'] ?? null) === true
                     && (($changes['institutional'] ?? null) === true || ($changes['custom'] ?? null) === true);
-                if ($needsKeys || ($changes['archive_enabled'] ?? false) === true
+                if ($needsKeys || ($changes['submission_enabled'] ?? false) === true || ($changes['archive_enabled'] ?? false) === true
                     || ($changes['automatic_archive_enabled'] ?? false) === true || ($changes['backup_enabled'] ?? false) === true) {
                     try {
                         (new MailCloudSchemaMigrationService($db))->reconcile();

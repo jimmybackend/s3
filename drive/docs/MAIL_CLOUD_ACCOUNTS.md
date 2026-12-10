@@ -1,0 +1,8 @@
+# Phase 3 — owner-scoped mail accounts
+Base: merged phase 2 commit 5d4a53afd22806ae895f80bb7bf8b2a17ea91afb. Transport remains experimental and disabled.
+
+Existing AuthenticationRepository uses mysqli and Users.id, userstatus='Activo', role and system_role. Reuse authenticated server-side identity; never accept owner_id from request parameters. Existing MailLaunchPolicy expects integer account IDs, integer owner_id and pending/ready/reauth_required/disabled. Existing MailArchivePreferences remains opt-in.
+
+First implementation: MailCredentialCipher uses libsodium XChaCha20-Poly1305 with random nonce and authenticated associated data containing version, key ID, immutable owner ID, account ID and credential purpose. Ciphertext substitution across owners/accounts/purposes fails authentication. Separate IMAP/SMTP passwords and OAuth access/refresh tokens. Versioned key ID permits future rotation but this class alone does not implement a keyring. No key stored in repository. Constructor only accepts externally supplied key; runtime key loading, permissions, rotation, recovery and process isolation remain gates. PHP memory erasure is best effort, not a guarantee that copies never exist. No DB migration, endpoints, real credentials or network requests in this commit.
+
+Next: inspect exact canonical Users schema, add additive opt-in schema and mysqli repositories with ownership in every query, active-user enforcement, metadata-only projections and integration tests against disposable MariaDB. Do not modify live databases or activate transport. No account becomes ready merely because a secret was stored.

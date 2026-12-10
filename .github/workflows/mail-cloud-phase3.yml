@@ -1,0 +1,22 @@
+name: Mail Cloud phase 3 account contract
+on:
+  pull_request:
+    paths:
+      - 'drive/src/Mail/Accounts/**'
+      - 'drive/tests/mail_cloud_phase3*'
+      - '.github/workflows/mail-cloud-phase3.yml'
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: sodium
+          coverage: none
+      - run: find drive/src/Mail/Accounts -name '*.php' -exec php -l {} \;
+      - run: php drive/tests/mail_cloud_phase3_cipher.php

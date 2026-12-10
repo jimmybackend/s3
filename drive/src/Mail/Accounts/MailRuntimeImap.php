@@ -1,0 +1,103 @@
+<?php
+declare(strict_types=1);
+namespace ArcadeCloud\Drive\Mail\Accounts;
+
+use ArcadeCloud\Drive\Mail\Setup\{MailDesktopConfig,MailProviderCatalog};
+use ArcadeCloud\Drive\Mail\Transport\{MailEndpoint,ExternalMailConnector,ExternalMailAddressPolicy,InstitutionalImapConnector,ReadOnlyImapSession,ImapTransport};
+use mysqli;
+use RuntimeException;
+
+/** Internal bounded read operations. No HTTP wiring or persistent sessions.
+ * Caller must enforce authenticated owner, worker isolation and rate limits.
+ * Configuration is reloaded before connection and before returning results.
+ */
+final class MailRuntimeImap
+{
+    private MailRuntimeSnapshotRepository $snapshots;
+    public function __construct(mysqli $db,private readonly int $ownerId,private MailCredentialCipher|MailCredentialKeyring $cipher)
+    {
+        $this->snapshots=new MailRuntimeSnapshotRepository($db,$ownerId);
+    }
+
+    public function folders(int $id,int $revision):array
+    {
+        return $this->run($id,$revision,static fn(ImapTransport $session):array=>$session->folders());
+    }
+
+    public function summaries(int $id,int $revision,string $mailbox,?int $beforeUid,int $limit):array
+    {
+        if ($limit<1 || $limit>100 || $mailbox==='' || strlen($mailbox)>512
+            || preg_match('/[^\x20-\x7e]/',$mailbox)
+            || ($beforeUid!==null && ($beforeUid<1 || $beforeUid>4294967295))) throw new RuntimeException('Invalid mailbox page.');
+        return $this->run($id,$revision,static fn(ImapTransport $session):array=>$session->summaries($mailbox,$beforeUid,$limit));
+    }
+
+    private function run(int $id,int $revision,callable $operation):array
+    {
+        return $this->coordinate($id,$revision,static fn():array=>MailDesktopConfig::load(),
+            static function(string $provider,MailEndpoint $endpoint,string $mode,string $identity,#[\SensitiveParameter] string $secret):ImapTransport {
+                if ($provider==='institutional') $socket=(new InstitutionalImapConnector())->connect();
+                else {
+                    $connector=new ExternalMailConnector(new ExternalMailAddressPolicy());
+                    $socket=$endpoint->security==='implicit_tls'?$connector->connectImplicitTls($endpoint):$connector->connectStartTls($endpoint);
+                }
+                $session=null;
+                try {
+                    $session=new ReadOnlyImapSession($socket,$endpoint);
+                    $session->authenticate($mode,$identity,$secret);
+                    return $session;
+                } catch (\Throwable $e) {
+                    if ($session!==null) $session->close();
+                    elseif (is_resource($socket)) fclose($socket);
+                    throw $e;
+                }
+            },$operation);
+    }
+
+    /** Internal test seam. Callbacks are trusted code, never HTTP input. */
+    public function coordinate(int $id,int $revision,callable $loadConfig,callable $connect,callable $operation):array
+    {
+        $row=$this->snapshots->imap($id,$revision);
+        $this->requireAllowed($row,$loadConfig());
+        $provider=$row['provider'];
+        $oauth=in_array($provider,['gmail','microsoft'],true);
+        $identity=$row['email'];
+        if ($provider==='custom') {
+            if (!is_string($row['host']) || !is_int($row['port']) || !is_string($row['security'])
+                || !is_string($row['login_identity']) || $row['login_identity']==='') throw new RuntimeException('IMAP endpoint unavailable.');
+            $endpoint=new MailEndpoint($row['host'],$row['port'],'imap',$row['security']);
+            $identity=$row['login_identity'];
+        } else {
+            $endpoint=(new MailProviderCatalog())->profile($provider)['imap'];
+        }
+        $this->assertCurrent($id,$revision,$row,$loadConfig);
+        $secret=$this->cipher->decrypt($this->ownerId,$id,$row['purpose'],$row['envelope']);
+        try {$session=$connect($provider,$endpoint,$oauth?'oauth2':'password',$identity,$secret);}
+        finally {sodium_memzero($secret);}
+        if (!$session instanceof ImapTransport) throw new RuntimeException('IMAP transport unavailable.');
+        try {
+            $this->assertCurrent($id,$revision,$row,$loadConfig);
+            $result=$operation($session);
+            if (!is_array($result)) throw new RuntimeException('Invalid IMAP result.');
+            $this->assertCurrent($id,$revision,$row,$loadConfig);
+            return $result;
+        } finally {$session->close();}
+    }
+
+    private function assertCurrent(int $id,int $revision,#[\SensitiveParameter] array $expected,callable $loadConfig):void
+    {
+        $current=$this->snapshots->imap($id,$revision);
+        if ($current!==$expected) throw new RuntimeException('Mail account changed.');
+        $this->requireAllowed($current,$loadConfig());
+    }
+
+    private function requireAllowed(#[\SensitiveParameter] array $row,array $config):void
+    {
+        $oauth=in_array($row['provider'],['gmail','microsoft'],true);
+        (new MailRuntimeAdmission($config,$this->ownerId))->requireImap($row,$oauth?$row:null,time());
+        if ($row['purpose']!==($oauth?'oauth_access':'imap_password')) throw new RuntimeException('IMAP credential unavailable.');
+        if (!$oauth && ($row['generation']!==null || $row['expires_at']!==null || $row['granted_scope']!==null)) throw new RuntimeException('Unexpected OAuth metadata.');
+        if ($row['provider']!=='custom' && ($row['host']!==null || $row['port']!==null || $row['security']!==null || $row['login_identity']!==null))
+            throw new RuntimeException('Unexpected fixed-provider endpoint.');
+    }
+}

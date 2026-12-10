@@ -3,6 +3,7 @@ class MailInbox {
     this.root = root;
     this.document = document;
     this.accountSelect = root.querySelector('#mail-runtime-account');
+    this.accountStatus = root.querySelector('[data-inbox-account-status]');
     this.activateButton = root.querySelector('[data-inbox-activate]');
     this.folders = root.querySelector('[data-inbox-folders]');
     this.folderRefresh = root.querySelector('[data-inbox-folder-refresh]');
@@ -15,7 +16,6 @@ class MailInbox {
     this.options = root.querySelector('[data-inbox-options]');
     this.searchForm = root.querySelector('[data-inbox-search]');
     this.sort = root.querySelector('[data-inbox-sort]');
-    this.sortLabel = root.querySelector('[data-inbox-sort-label]');
     this.actions = root.querySelector('[data-inbox-actions]');
     this.destination = root.querySelector('[data-inbox-destination]');
     this.applyButton = root.querySelector('[data-inbox-apply]');
@@ -34,9 +34,13 @@ class MailInbox {
     this.folderRefresh.addEventListener('click', () => this.run(() => this.loadFolders()));
     this.refresh.addEventListener('click', () => this.run(() => this.loadPage(true)));
     this.more.addEventListener('click', () => this.run(() => this.loadPage(false)));
-    this.sort.addEventListener('change', () => this.renderMessages());
+    this.sort.addEventListener('change', () => {
+      this.renderMessages();
+      this.closeOptions();
+    });
     this.searchForm.addEventListener('submit', event => {
       event.preventDefault();
+      this.closeOptions();
       this.run(() => {
         this.search = this.searchForm.elements.query.value.trim();
         this.filter = this.searchForm.elements.filter.value;
@@ -46,7 +50,10 @@ class MailInbox {
     this.actions.addEventListener('change', () => this.renderActionChoices());
     this.actions.addEventListener('submit', event => {
       event.preventDefault();
-      if (!this.unified && this.selectedUids.size) this.run(() => this.updateSelected());
+      if (!this.unified && this.selectedUids.size) {
+        this.closeOptions();
+        this.run(() => this.updateSelected());
+      }
     });
     this.document.querySelectorAll('[data-mail-view="inbox"]').forEach(button => {
       button.addEventListener('click', () => this.initialize());
@@ -134,6 +141,7 @@ class MailInbox {
     this.resetFolder();
     this.activateButton.hidden = !this.account || this.account.status === 'ready';
     this.folderRefresh.hidden = this.account?.status !== 'ready';
+    this.showAccountStatus();
     if (this.unified) {
       this.openFolder('INBOX', 'Bandeja unificada');
       await this.loadPage(true);
@@ -149,27 +157,74 @@ class MailInbox {
     this.account.status = 'ready';
     this.activateButton.hidden = true;
     this.folderRefresh.hidden = false;
-    this.addFolderButton('INBOX', 'Bandeja de entrada');
-    this.status.textContent = 'Acceso verificado. Selecciona la bandeja de entrada.';
+    this.showAccountStatus();
+    await this.waitBetweenRequests();
+    await this.loadFolders();
   }
 
   async loadFolders() {
     const folders = await this.request('folders', this.accountFields);
-    const names = {
+    const labels = {
       inbox: 'Bandeja de entrada', sent: 'Enviados', drafts: 'Borradores',
-      trash: 'Papelera', junk: 'Correo no deseado', archive: 'Archivados',
+      archive: 'Archivados', junk: 'Correo no deseado', trash: 'Papelera',
     };
-    this.availableFolders = folders.filter(folder => folder.selectable);
+    const aliases = new Map([
+      ['sent', 'sent'], ['sent items', 'sent'], ['sent mail', 'sent'], ['enviados', 'sent'],
+      ['drafts', 'drafts'], ['borradores', 'drafts'],
+      ['archive', 'archive'], ['archived', 'archive'], ['archivados', 'archive'],
+      ['junk', 'junk'], ['spam', 'junk'], ['correo no deseado', 'junk'],
+      ['trash', 'trash'], ['deleted items', 'trash'], ['papelera', 'trash'],
+    ]);
+    const order = Object.keys(labels);
+    const listed = folders.filter(folder => folder.selectable).map(folder => {
+      const leaf = (folder.delimiter ? folder.name.split(folder.delimiter).at(-1) : folder.name).toLowerCase();
+      return {...folder, role: folder.role || aliases.get(leaf)};
+    });
+    const priority = folder => order.includes(folder.role) ? order.indexOf(folder.role) : order.length;
+    this.availableFolders = listed.sort((a, b) => priority(a) - priority(b));
     this.folders.replaceChildren();
     for (const folder of this.availableFolders) {
-      this.addFolderButton(folder.name, names[folder.role] || folder.name);
+      this.addFolderButton(folder.name, labels[folder.role] || folder.name);
     }
-    this.status.textContent = this.folders.childElementCount ? 'Selecciona una carpeta.' : 'No hay carpetas disponibles.';
+
+    if (this.availableFolders.some(folder => folder.name === this.folder)) {
+      this.status.textContent = 'Carpetas actualizadas.';
+      return;
+    }
+    this.resetFolder();
+    const inbox = this.availableFolders.find(folder => folder.role === 'inbox');
+    if (inbox) {
+      this.openFolder(inbox.name, labels.inbox);
+      await this.waitBetweenRequests();
+      await this.loadPage(true);
+    } else {
+      this.status.textContent = listed.length ? 'Selecciona una carpeta.' : 'No hay carpetas disponibles.';
+    }
+  }
+
+  showAccountStatus() {
+    const labels = {ready:'Configurada', pending:'Pendiente de verificación', reauth_required:'Requiere autorización'};
+    this.accountStatus.hidden = !this.account && !this.unified;
+    this.accountStatus.textContent = this.unified
+      ? this.accounts.filter(account => account.status === 'ready').length + ' cuentas configuradas'
+      : this.account ? this.account.email + ' · ' + (labels[this.account.status] || 'Revisa el estado de la cuenta') : '';
+    this.accountStatus.dataset.state = this.account?.status || '';
+  }
+
+  waitBetweenRequests() {
+    return new Promise(resolve => setTimeout(resolve, 300));
+  }
+
+  closeOptions() {
+    this.options.open = false;
+    this.options.querySelector('summary')?.focus();
   }
 
   addFolderButton(name, label) {
     const button = this.element('button', label);
     button.type = 'button';
+    button.dataset.mailbox = name;
+    button.setAttribute('aria-current', String(name === this.folder));
     button.addEventListener('click', () => this.run(async () => {
       this.resetFolder();
       this.openFolder(name, label);
@@ -185,8 +240,9 @@ class MailInbox {
     this.title.textContent = label;
     this.refresh.disabled = false;
     this.options.hidden = false;
-    this.searchForm.hidden = false;
-    this.sortLabel.hidden = false;
+    this.folders.querySelectorAll('[data-mailbox]').forEach(button => {
+      button.setAttribute('aria-current', String(button.dataset.mailbox === name));
+    });
     if (!this.unified) this.renderActionChoices();
   }
 
@@ -197,8 +253,6 @@ class MailInbox {
     this.searchForm.reset();
     this.options.hidden = true;
     this.options.open = false;
-    this.searchForm.hidden = true;
-    this.sortLabel.hidden = true;
     this.actions.hidden = true;
     this.selectedUids.clear();
     this.messages = [];
@@ -249,7 +303,7 @@ class MailInbox {
     // Advance at most three accounts per user action with independent cursors.
     const count = Math.min(3, this.unifiedQueue.length);
     for (let i = 0; i < count; i++) {
-      if (i !== 0) await new Promise(resolve => setTimeout(resolve, 300));
+      if (i !== 0) await this.waitBetweenRequests();
       const next = this.unifiedQueue.shift();
       try {
         const page = await this.requestPage(next.account, next.beforeUid, next.uidValidity);
@@ -362,7 +416,7 @@ class MailInbox {
     });
     this.selectedUids.clear();
     this.updateActionButton();
-    await new Promise(resolve => setTimeout(resolve, 300));
+    await this.waitBetweenRequests();
     await this.loadPage(true);
     this.status.textContent = result.updated + ' mensajes actualizados.';
   }

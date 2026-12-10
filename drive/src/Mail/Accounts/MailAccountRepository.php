@@ -47,6 +47,24 @@ final class MailAccountRepository
         } finally {$stmt->close();}
     }
 
+    public function remove(int $accountId): bool
+    {
+        if ($accountId < 1) throw new RuntimeException('Invalid account ID.');
+        $statement = $this->db->prepare(
+            "DELETE a FROM MailCloudAccounts a INNER JOIN Users u ON u.id=a.owner_id AND u.userstatus='Activo'
+             WHERE a.owner_id=? AND a.id=?"
+        );
+        if (!$statement) throw new RuntimeException('Mail account statement unavailable.');
+        try {
+            $ownerId = $this->ownerId;
+            $statement->bind_param('ii', $ownerId, $accountId);
+            if (!$statement->execute()) throw new RuntimeException('Mail account removal failed.');
+            return $statement->affected_rows === 1;
+        } finally {
+            $statement->close();
+        }
+    }
+
     public function disable(int $accountId): bool
     {
         if ($accountId<1) throw new RuntimeException('Invalid account ID.');

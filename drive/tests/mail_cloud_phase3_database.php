@@ -1,0 +1,46 @@
+<?php
+declare(strict_types=1);
+if (getenv('MAIL_CLOUD_DB_CI')!=='YES') exit(2);
+mysqli_report(MYSQLI_REPORT_ERROR|MYSQLI_REPORT_STRICT);
+foreach (['MailCredentialCipher','MailCredentialRepository','MailAccountRepository','MailArchivePreferencesRepository'] as $name) require_once __DIR__.'/../src/Mail/Accounts/'.$name.'.php';
+require_once __DIR__.'/../src/Mail/MailArchivePreferences.php';
+use ArcadeCloud\Drive\Mail\Accounts\{MailCredentialCipher,MailCredentialRepository,MailAccountRepository,MailArchivePreferencesRepository};
+use ArcadeCloud\Drive\Mail\MailArchivePreferences;
+function check(bool $ok):void {if (!$ok) throw new RuntimeException('Database contract failed');}
+function denied(callable $fn):void {$rejected=false;try{$fn();}catch(RuntimeException $e){$rejected=true;}check($rejected);}
+$db=new mysqli('127.0.0.1','mailci',getenv('MAIL_CLOUD_DB_PASSWORD'),'mailci',3306);
+$db->query("CREATE TABLE Users (id INT NOT NULL PRIMARY KEY,userstatus ENUM('Activo','Inactivo') NOT NULL) ENGINE=InnoDB");
+$db->query("INSERT INTO Users VALUES (1,'Activo'),(2,'Activo'),(3,'Inactivo')");
+$db->multi_query(file_get_contents(__DIR__.'/../migrations/20261209_mail_cloud_accounts.sql'));
+do {if ($result=$db->store_result()) $result->free();} while ($db->more_results() && $db->next_result());
+$a=new MailAccountRepository($db,1);$b=new MailAccountRepository($db,2);
+$id=$a->createPending('ci@EXAMPLE.ORG','custom');$other=$b->createPending('ci@example.org','gmail');
+check($id!==$other && count($a->listAccounts())===1 && $a->listAccounts()[0]['email']==='ci@example.org');
+check($b->listAccounts()[0]['id']===$other && !$b->disable($id));
+denied(fn()=>(new MailAccountRepository($db,3))->createPending('inactive@example.org','custom'));
+$cipher=new MailCredentialCipher('ci',random_bytes(32));
+$c=new MailCredentialRepository($db,1,$cipher);$d=new MailCredentialRepository($db,2,$cipher);
+$c->store($id,'imap_password','synthetic-secret');
+check($c->readForSetup($id,'imap_password')==='synthetic-secret');
+denied(fn()=>$d->readForSetup($id,'imap_password'));
+denied(fn()=>$d->store($id,'imap_password','different'));
+denied(fn()=>$c->store($id,'oauth_access','invalid-mode'));
+$d->store($other,'oauth_refresh','synthetic-token');
+check($d->readForSetup($other,'oauth_refresh')==='synthetic-token');
+$raw=$db->query("SELECT envelope FROM MailCloudCredentials WHERE owner_id=1")->fetch_assoc()['envelope'];
+check(!str_contains($raw,'synthetic-secret'));
+denied(fn()=>$db->query("INSERT INTO MailCloudCredentials(owner_id,account_id,purpose,envelope) VALUES (2,$id,'imap_password','invalid')"));
+$p=new MailArchivePreferencesRepository($db,1);$q=new MailArchivePreferencesRepository($db,2);
+check($p->read($id)===MailArchivePreferences::DEFAULTS);
+$p->store($id,['received'=>true,'attachments'=>true,'backup_interval_hours'=>24]);
+$p->store($id,['received'=>true,'attachments'=>true,'backup_interval_hours'=>24]);
+check($p->read($id)['received']===true && $p->read($id)['backup_interval_hours']===24);
+check($q->read($other)===MailArchivePreferences::DEFAULTS);
+denied(fn()=>$q->read($id));denied(fn()=>$q->store($id,[]));
+check($a->disable($id));denied(fn()=>$c->readForSetup($id,'imap_password'));denied(fn()=>$p->store($id,[]));
+$db->query("UPDATE Users SET userstatus='Inactivo' WHERE id=2");
+check($b->listAccounts()===[]);denied(fn()=>$d->readForSetup($other,'oauth_refresh'));
+$db->query("DELETE FROM Users WHERE id=1");
+check((int)$db->query("SELECT COUNT(*) FROM MailCloudCredentials WHERE owner_id=1")->fetch_row()[0]===0);
+check((int)$db->query("SELECT COUNT(*) FROM MailCloudArchivePreferences WHERE owner_id=1")->fetch_row()[0]===0);
+echo "MariaDB owner isolation, encryption, preferences and cascade contracts passed\n";

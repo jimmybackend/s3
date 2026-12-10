@@ -4,19 +4,37 @@ on:
     paths:
       - 'drive/src/Mail/Accounts/**'
       - 'drive/tests/mail_cloud_phase3*'
+      - 'drive/migrations/20261209_mail_cloud_accounts.sql'
       - '.github/workflows/mail-cloud-phase3.yml'
 permissions:
   contents: read
 jobs:
   contract:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 6
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: ci-root-disposable
+          MARIADB_DATABASE: mailci
+          MARIADB_USER: mailci
+          MARIADB_PASSWORD: ci-mail-disposable
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd='healthcheck.sh --connect --innodb_initialized'
+          --health-interval=5s --health-timeout=5s --health-retries=15
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.5'
-          extensions: sodium
+          extensions: sodium, mysqli
           coverage: none
       - run: find drive/src/Mail/Accounts -name '*.php' -exec php -l {} \;
       - run: php drive/tests/mail_cloud_phase3_cipher.php
+      - run: php drive/tests/mail_cloud_phase3_database.php
+        env:
+          MAIL_CLOUD_DB_CI: 'YES'
+          MAIL_CLOUD_DB_PASSWORD: ci-mail-disposable

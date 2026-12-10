@@ -32,14 +32,17 @@ $db=new mysqli('127.0.0.1','mailci',getenv('MAIL_CLOUD_DB_PASSWORD'),'mailci',33
 $db->query("CREATE TABLE Users(id INT NOT NULL PRIMARY KEY,userstatus ENUM('Activo','Inactivo') NOT NULL) ENGINE=InnoDB");
 $db->query("INSERT INTO Users VALUES (1,'Activo'),(2,'Activo')");
 $migration = new MailCloudSchemaMigrationService($db);
+check(!$migration->isReady());
 $migration->reconcile();
+check($migration->isReady());
 $a=new MailAccountRepository($db,1);$id=$a->createPending('ci@example.org','gmail');
 $migration->reconcile();
 check((int) $a->listAccounts()[0]['id'] === $id);
 // Simulate a partial rollout in the disposable CI database.
 $db->query('DROP TABLE MailCloudContacts');
+check(!$migration->isReady());
 $migration->reconcile();
-check($db->query('SELECT 1 FROM MailCloudContacts LIMIT 0') instanceof mysqli_result);
+check($migration->isReady());
 check(count($a->listAccounts()) === 1);
 $cipher=new MailCredentialCipher('ci',random_bytes(32));
 $o=new MailOAuthTokenRepository($db,1,$cipher);$foreign=new MailOAuthTokenRepository($db,2,$cipher);

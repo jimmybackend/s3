@@ -5,6 +5,7 @@ namespace ArcadeCloud\Drive\Mail\Setup;
 
 use mysqli;
 use RuntimeException;
+use Throwable;
 
 final class MailCloudSchemaMigrationService
 {
@@ -22,6 +23,21 @@ final class MailCloudSchemaMigrationService
     {
     }
 
+    public function isReady(): bool
+    {
+        return array_diff(array_merge(...array_values(self::MIGRATIONS)), $this->existingTables()) === [];
+    }
+
+    public static function failureMessage(Throwable $error): string
+    {
+        return match ((int)$error->getCode()) {
+            1044, 1142, 1143, 1227 => 'MariaDB denegó un permiso para preparar las tablas de Mail Cloud.',
+            1005, 1215, 1824, 3780 => 'MariaDB no pudo crear una tabla o una clave foránea de Mail Cloud. Revisa que el esquema de ArcadeCloud esté completo.',
+            1205, 1213 => 'MariaDB está ocupada preparando Mail Cloud. Espera unos segundos y vuelve a guardar.',
+            default => 'MariaDB no pudo preparar las tablas de Mail Cloud.',
+        };
+    }
+
     public function reconcile(): void
     {
         $database = $this->db->query('SELECT DATABASE()');
@@ -33,7 +49,7 @@ final class MailCloudSchemaMigrationService
         $lock = 'arcadecloud-mail-' . substr(hash('sha256', $name), 0, 40);
         $result = $this->db->query("SELECT GET_LOCK('$lock', 5)");
         if ($result === false || (int)($result->fetch_row()[0] ?? 0) !== 1) {
-            throw new RuntimeException('Otra operación está preparando Mail Cloud. Reintenta en unos segundos.');
+            throw new RuntimeException('Otra operación está preparando Mail Cloud. Reintenta en unos segundos.', 1205);
         }
 
         try {
@@ -44,7 +60,7 @@ final class MailCloudSchemaMigrationService
                 }
             }
 
-            if (array_diff(array_merge(...array_values(self::MIGRATIONS)), $this->existingTables()) !== []) {
+            if (!$this->isReady()) {
                 throw new RuntimeException('Faltan tablas de Mail Cloud después de migrar.');
             }
         } finally {
@@ -58,7 +74,7 @@ final class MailCloudSchemaMigrationService
             "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'"
         );
         if ($result === false) {
-            throw new RuntimeException('No se pudo consultar el esquema de Mail Cloud.');
+            throw new RuntimeException('No se pudo consultar el esquema de Mail Cloud.', $this->db->errno);
         }
 
         return array_column($result->fetch_all(MYSQLI_NUM), 0);
@@ -73,7 +89,7 @@ final class MailCloudSchemaMigrationService
 
         // Los archivos de la lista contienen exclusivamente CREATE TABLE IF NOT EXISTS.
         if (!$this->db->multi_query($sql)) {
-            throw new RuntimeException('No se pudo iniciar la migración ' . $file);
+            throw new RuntimeException('No se pudo iniciar la migración ' . $file, $this->db->errno);
         }
         do {
             $result = $this->db->store_result();
@@ -84,7 +100,7 @@ final class MailCloudSchemaMigrationService
                 break;
             }
             if (!$this->db->next_result()) {
-                throw new RuntimeException('No se pudo terminar la migración ' . $file);
+                throw new RuntimeException('No se pudo terminar la migración ' . $file, $this->db->errno);
             }
         } while (true);
     }

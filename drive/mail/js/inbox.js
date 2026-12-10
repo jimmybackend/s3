@@ -16,6 +16,7 @@ class MailInbox {
     this.options = root.querySelector('[data-inbox-options]');
     this.searchForm = root.querySelector('[data-inbox-search]');
     this.sort = root.querySelector('[data-inbox-sort]');
+    this.threads = root.querySelector('[data-inbox-threads]');
     this.actions = root.querySelector('[data-inbox-actions]');
     this.destination = root.querySelector('[data-inbox-destination]');
     this.applyButton = root.querySelector('[data-inbox-apply]');
@@ -36,6 +37,10 @@ class MailInbox {
     this.refresh.addEventListener('click', () => this.run(() => this.loadPage(true)));
     this.more.addEventListener('click', () => this.run(() => this.loadPage(false)));
     this.sort.addEventListener('change', () => {
+      this.renderMessages();
+      this.closeOptions();
+    });
+    this.threads.addEventListener('change', () => {
       this.renderMessages();
       this.closeOptions();
     });
@@ -349,7 +354,52 @@ class MailInbox {
     const entries = [...this.messages].sort((a, b) => direction * (
       messageDate(b.message) - messageDate(a.message) || b.message.uid - a.message.uid
     ));
-    this.messageList.replaceChildren(...entries.map(entry => this.messageRow(entry)));
+    const rows = this.threads.checked
+      ? this.threadGroups(entries).map(group => group.length === 1 ? this.messageRow(group[0]) : this.threadRow(group))
+      : entries.map(entry => this.messageRow(entry));
+    this.messageList.replaceChildren(...rows);
+  }
+
+  threadGroups(entries) {
+    const roots = entries.map((_, index) => index);
+    const find = index => {
+      while (roots[index] !== index) {
+        roots[index] = roots[roots[index]];
+        index = roots[index];
+      }
+      return index;
+    };
+    const keys = new Map();
+    for (let index = 0; index < entries.length; index++) {
+      const {account, mailbox, message} = entries[index];
+      for (const key of message.thread_keys || []) {
+        const identity = JSON.stringify([account.id, mailbox, message.uid_validity, key]);
+        const earlier = keys.get(identity);
+        if (earlier === undefined) keys.set(identity, index);
+        else roots[find(index)] = find(earlier);
+      }
+    }
+
+    const groups = new Map();
+    entries.forEach((entry, index) => {
+      const root = find(index);
+      if (!groups.has(root)) groups.set(root, []);
+      groups.get(root).push(entry);
+    });
+    return [...groups.values()];
+  }
+
+  threadRow(group) {
+    const item = this.element('li');
+    const details = this.element('details');
+    details.className = 'mail-inbox-thread';
+    const title = this.element('summary', (group[0].message.subject || 'Sin asunto') + ' · ' + group.length + ' mensajes');
+    if (group.some(entry => !entry.message.seen)) title.className = 'mail-unread';
+    const messages = this.element('ul');
+    messages.append(...group.map(entry => this.messageRow(entry)));
+    details.append(title, messages);
+    item.append(details);
+    return item;
   }
 
   messageRow({message, account, mailbox}) {

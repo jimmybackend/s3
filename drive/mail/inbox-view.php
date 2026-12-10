@@ -35,6 +35,7 @@
                 <option value="oldest">Más antiguos</option>
               </select>
             </label>
+            <label class="mail-thread-option"><input type="checkbox" data-inbox-threads> Agrupar mensajes por conversación</label>
             <form data-inbox-actions hidden>
               <label><span class="mail-visually-hidden">Acción para los mensajes seleccionados</span>
                 <select name="operation">

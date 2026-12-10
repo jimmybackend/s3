@@ -39,6 +39,7 @@ if ($mode==='imap') {
     check(array_column($page['messages'],'uid')===[10000] && $page['next_before_uid']===10000);
     $message=$page['messages'][0];
     check($message['from']==='ci@example.org' && $message['to']==='receiver@example.org' && $message['subject']==='test folded' && $message['has_attachments']===true && $message['seen']===false);
+    check($message['thread_keys']===array_map(static fn(string $id): string => hash('sha256', $id), ['<test@ci.example.org>', '<root@ci.example.org>']));
     $page=$session->summaryPage('INBOX',$page['next_before_uid'],$page['uid_validity'],10);
     check(array_column($page['messages'],'uid')===[9999] && $page['next_before_uid']===8000);
     $message=$page['messages'][0];

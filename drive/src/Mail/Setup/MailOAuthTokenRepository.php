@@ -89,4 +89,26 @@ final class MailOAuthTokenRepository
             return ['generation'=>(int)$row['generation'],'expires_at'=>(int)$row['expires_at'],'granted_scope'=>$row['granted_scope']];
         } finally {$s->close();}
     }
+
+    /** Internal coherent snapshot for setup refresh. Never expose or log its result. */
+    public function refreshSnapshot(int $accountId,string $provider,int $revision,int $now,int $leadSeconds=120):?array
+    {
+        if ($accountId<1 || $revision<1 || $now<1 || $now>PHP_INT_MAX-600 || $leadSeconds<0 || $leadSeconds>600 || !in_array($provider,['gmail','microsoft'],true)) throw new RuntimeException('Invalid OAuth refresh context.');
+        $owner=$this->ownerId;
+        $s=$this->db->prepare("SELECT m.generation,m.expires_at,m.granted_scope,c.envelope FROM MailCloudOAuthMetadata m
+            JOIN MailCloudAccounts a ON a.owner_id=m.owner_id AND a.id=m.account_id
+            JOIN Users u ON u.id=a.owner_id
+            JOIN MailCloudCredentials c ON c.owner_id=m.owner_id AND c.account_id=m.account_id AND c.purpose='oauth_refresh'
+            WHERE m.owner_id=? AND m.account_id=? AND a.provider=? AND a.config_revision=? AND a.status IN ('pending','reauth_required') AND u.userstatus='Activo'");
+        if (!$s) throw new RuntimeException('OAuth refresh lookup unavailable.');
+        try {
+            $s->bind_param('iisi',$owner,$accountId,$provider,$revision);
+            if (!$s->execute()) throw new RuntimeException('OAuth refresh lookup failed.');
+            $row=$s->get_result()->fetch_assoc();
+            if (!$row) throw new RuntimeException('OAuth refresh account unavailable.');
+            if ((int)$row['expires_at']>$now+$leadSeconds) return null;
+            return ['generation'=>(int)$row['generation'],'scope'=>$row['granted_scope'],
+                'refresh_token'=>$this->cipher->decrypt($owner,$accountId,'oauth_refresh',$row['envelope'])];
+        } finally {$s->close();}
+    }
 }

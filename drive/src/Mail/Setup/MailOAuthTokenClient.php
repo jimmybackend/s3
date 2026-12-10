@@ -12,6 +12,8 @@ final class MailOAuthTokenClient
         if ($clientSecret==='' || strlen($clientSecret)>4096 || preg_match('/[\x00-\x20\x7f]/',$clientSecret)) throw new RuntimeException('Invalid OAuth client secret.');
     }
 
+    public function provider():string {return $this->request->provider();}
+
     private function fields():array
     {
         return ['client_id'=>$this->request->clientId(),'client_secret'=>$this->clientSecret];

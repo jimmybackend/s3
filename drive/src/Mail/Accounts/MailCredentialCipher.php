@@ -44,7 +44,8 @@ final class MailCredentialCipher
     }
 
     public function __serialize(): array { throw new RuntimeException('Credential cipher cannot be serialized.'); }
+    public function __unserialize(array $data): void { throw new RuntimeException('Credential cipher cannot be unserialized.'); }
     public function __debugInfo(): array { return ['keyId'=>$this->keyId]; }
     private function __clone() {}
-    public function __destruct() { sodium_memzero($this->key); }
+    public function __destruct() { if (isset($this->key) && function_exists('sodium_memzero')) sodium_memzero($this->key); }
 }

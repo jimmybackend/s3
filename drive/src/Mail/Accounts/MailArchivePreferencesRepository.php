@@ -22,7 +22,8 @@ final class MailArchivePreferencesRepository
           WHERE a.owner_id=? AND a.id=? AND u.userstatus='Activo'");
         if (!$stmt) throw new RuntimeException('Archive preference statement unavailable.');
         try {
-            $stmt->bind_param('ii',$this->ownerId,$accountId);
+            $ownerId=$this->ownerId;
+            $stmt->bind_param('ii',$ownerId,$accountId);
             if (!$stmt->execute()) throw new RuntimeException('Archive preference lookup failed.');
             $row=$stmt->get_result()->fetch_assoc();
             if (!$row) throw new RuntimeException('Mail account unavailable.');
@@ -44,14 +45,16 @@ final class MailArchivePreferencesRepository
            ON DUPLICATE KEY UPDATE received=VALUES(received),sent=VALUES(sent),attachments=VALUES(attachments),periodic_backup=VALUES(periodic_backup),backup_interval_hours=VALUES(backup_interval_hours)");
         if (!$stmt) throw new RuntimeException('Archive preference statement unavailable.');
         try {
-            $stmt->bind_param('iiiiiii',$r,$s,$a,$b,$h,$this->ownerId,$accountId);
+            $ownerId=$this->ownerId;
+            $stmt->bind_param('iiiiiii',$r,$s,$a,$b,$h,$ownerId,$accountId);
             if (!$stmt->execute()) throw new RuntimeException('Archive preference update failed.');
             if ($stmt->affected_rows===0) {
                 // Idempotent writes may affect zero rows; verify eligibility explicitly.
                 $check=$this->db->prepare("SELECT 1 FROM MailCloudAccounts m JOIN Users u ON u.id=m.owner_id WHERE m.owner_id=? AND m.id=? AND u.userstatus='Activo' AND m.status<>'disabled'");
                 if (!$check) throw new RuntimeException('Archive eligibility unavailable.');
                 try {
-                    $check->bind_param('ii',$this->ownerId,$accountId);
+                    $ownerId=$this->ownerId;
+                    $check->bind_param('ii',$ownerId,$accountId);
                     if (!$check->execute() || !$check->get_result()->fetch_row()) throw new RuntimeException('Archive preference update denied.');
                 } finally {$check->close();}
             }

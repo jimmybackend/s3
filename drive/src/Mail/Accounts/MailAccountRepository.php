@@ -22,7 +22,8 @@ final class MailAccountRepository
         $stmt=$this->db->prepare("INSERT INTO MailCloudAccounts (owner_id,email,provider,status) SELECT id,?,?,'pending' FROM Users WHERE id=? AND userstatus='Activo'");
         if (!$stmt) throw new RuntimeException('Mail account statement unavailable.');
         try {
-            $stmt->bind_param('ssi',$email,$provider,$this->ownerId);
+            $ownerId=$this->ownerId;
+            $stmt->bind_param('ssi',$email,$provider,$ownerId);
             if (!$stmt->execute() || $stmt->affected_rows!==1) throw new RuntimeException('Mail account creation denied.');
             return (int)$stmt->insert_id;
         } finally {$stmt->close();}
@@ -35,7 +36,8 @@ final class MailAccountRepository
         $stmt=$this->db->prepare("SELECT a.id,a.owner_id,a.email,a.provider,a.status FROM MailCloudAccounts a INNER JOIN Users u ON u.id=a.owner_id AND u.userstatus='Activo' WHERE a.owner_id=? AND a.id>? ORDER BY a.id LIMIT ?");
         if (!$stmt) throw new RuntimeException('Mail account statement unavailable.');
         try {
-            $stmt->bind_param('iii',$this->ownerId,$cursor,$limit);
+            $ownerId=$this->ownerId;
+            $stmt->bind_param('iii',$ownerId,$cursor,$limit);
             if (!$stmt->execute()) throw new RuntimeException('Mail account listing failed.');
             $result=$stmt->get_result();$rows=[];
             while ($row=$result->fetch_assoc()) {
@@ -51,7 +53,8 @@ final class MailAccountRepository
         $stmt=$this->db->prepare("UPDATE MailCloudAccounts a INNER JOIN Users u ON u.id=a.owner_id AND u.userstatus='Activo' SET a.status='disabled' WHERE a.owner_id=? AND a.id=? AND a.status<>'disabled'");
         if (!$stmt) throw new RuntimeException('Mail account statement unavailable.');
         try {
-            $stmt->bind_param('ii',$this->ownerId,$accountId);
+            $ownerId=$this->ownerId;
+            $stmt->bind_param('ii',$ownerId,$accountId);
             if (!$stmt->execute()) throw new RuntimeException('Mail account update failed.');
             return $stmt->affected_rows===1;
         } finally {$stmt->close();}

@@ -8,7 +8,7 @@ use RuntimeException;
 /** Server-side only. Never expose decrypted results to an HTTP response. */
 final class MailCredentialRepository
 {
-    public function __construct(private mysqli $db,private readonly int $ownerId,private MailCredentialCipher $cipher)
+    public function __construct(private mysqli $db,private readonly int $ownerId,private MailCredentialCipher|MailCredentialKeyring $cipher)
     {
         if ($ownerId<1 || $ownerId>2147483647) throw new RuntimeException('Invalid mail owner.');
     }
@@ -24,7 +24,8 @@ final class MailCredentialRepository
             ON DUPLICATE KEY UPDATE envelope=VALUES(envelope)");
         if (!$stmt) throw new RuntimeException('Credential statement unavailable.');
         try {
-            $stmt->bind_param('ssiiss',$purpose,$envelope,$this->ownerId,$accountId,$purpose,$purpose);
+            $ownerId=$this->ownerId;
+            $stmt->bind_param('ssiiss',$purpose,$envelope,$ownerId,$accountId,$purpose,$purpose);
             if (!$stmt->execute() || $stmt->affected_rows<1) throw new RuntimeException('Credential storage denied.');
         } finally { $stmt->close(); }
     }
@@ -38,7 +39,8 @@ final class MailCredentialRepository
             AND a.status IN ('pending','reauth_required')");
         if (!$stmt) throw new RuntimeException('Credential statement unavailable.');
         try {
-            $stmt->bind_param('iis',$this->ownerId,$accountId,$purpose);
+            $ownerId=$this->ownerId;
+            $stmt->bind_param('iis',$ownerId,$accountId,$purpose);
             if (!$stmt->execute()) throw new RuntimeException('Credential lookup failed.');
             $row=$stmt->get_result()->fetch_assoc();
             if (!$row) throw new RuntimeException('Credential unavailable.');

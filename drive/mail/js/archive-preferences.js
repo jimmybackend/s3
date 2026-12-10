@@ -4,6 +4,7 @@ class MailArchivePreferencesForm {
     this.fields = section.querySelector('fieldset');
     this.received = section.querySelector('[name="received"]');
     this.sent = section.querySelector('[name="sent"]');
+    this.attachments = section.querySelector('[name="attachments"]');
     this.status = section.querySelector('[data-archive-preferences-status]');
   }
 
@@ -20,7 +21,7 @@ class MailArchivePreferencesForm {
     this.status.textContent = save ? 'Guardando…' : 'Consultando…';
     const {account, revision, csrf} = this.section.dataset;
     const body = {action: save ? 'archive_preferences_save' : 'archive_preferences', account, revision};
-    if (save) Object.assign(body, {received: this.received.checked, sent: this.sent.checked});
+    if (save) Object.assign(body, {received: this.received.checked, sent: this.sent.checked, attachments: this.attachments.checked});
     try {
       const response = await fetch('inbox.php', {
         method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
@@ -31,6 +32,7 @@ class MailArchivePreferencesForm {
       if (!response.ok || !result.ok) throw new Error(result.message || 'Solicitud de archivado no disponible.');
       this.received.checked = result.data.received;
       this.sent.checked = result.data.sent;
+      this.attachments.checked = result.data.attachments;
       this.loaded = true;
       this.status.textContent = save ? 'Preferencias guardadas. Las copias se crearán en los próximos lotes.' : '';
     } catch (error) {

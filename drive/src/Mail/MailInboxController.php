@@ -55,7 +55,7 @@ final class MailInboxController
             $revision = $request['revision'];
             if ($request['action'] === 'archive_preferences') return $preferences->read($account, $revision);
             return (new MailRuntimeCapacity($this->db))->run($owner, static fn(): array =>
-                $preferences->save($account, $revision, $request['received'], $request['sent']));
+                $preferences->save($account, $revision, $request['received'], $request['sent'], $request['attachments']));
         }
         if ($request['action'] === 'archive' && ($config['archive']['enabled'] ?? false) !== true) {
             throw new RuntimeException('Mail archive unavailable.', 503);

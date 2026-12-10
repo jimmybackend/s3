@@ -7,6 +7,7 @@ use ArcadeCloud\Drive\Core\DriveApplication;
 use ArcadeCloud\Drive\Mail\Accounts\{MailCredentialKeyFile, MailRuntimeImap};
 use ArcadeCloud\Drive\Mail\MailRuntimeCapacity;
 use ArcadeCloud\Drive\Mail\Setup\MailDesktopConfig;
+use ArcadeCloud\Drive\Mail\Transport\{MailMessageReader, MailparseMimeDecoder};
 use RuntimeException;
 use Throwable;
 
@@ -21,16 +22,23 @@ final class MailScheduledArchiveWorker
         if (!self::isEnabled(MailDesktopConfig::load())) return ['state'=>'disabled', 'saved'=>0];
 
         $db = $this->app->db();
-        $jobs = new MailArchiveJobRepository($db);
-        $jobs->seed();
-        $target = $jobs->next();
+        $messages = new MailArchiveJobRepository($db);
+        $attachments = new MailArchiveJobRepository($db, true);
+        $messages->seed();
+        $attachments->seed();
+        $target = $messages->next();
+        $attachmentTarget = $attachments->next();
+        $saveAttachments = $attachmentTarget !== null
+            && ($target === null || $attachmentTarget['next_run_at'] < $target['next_run_at']);
+        if ($saveAttachments) $target = $attachmentTarget;
         if ($target === null) return ['state'=>'idle', 'saved'=>0];
+        $jobs = $saveAttachments ? $attachments : $messages;
 
         $owner = (int)$target['owner_id'];
         $account = (int)$target['account_id'];
         $direction = $target['direction'];
         try {
-            return (new MailRuntimeCapacity($db))->run($owner, function () use ($jobs, $owner, $account, $direction): array {
+            return (new MailRuntimeCapacity($db))->run($owner, function () use ($jobs, $owner, $account, $direction, $saveAttachments): array {
                 $job = $jobs->due($owner, $account, $direction);
                 if ($job === null || !self::isEnabled(MailDesktopConfig::load())) return ['state'=>'idle', 'saved'=>0];
 
@@ -49,6 +57,27 @@ final class MailScheduledArchiveWorker
                     $validity = $sameFolder && $job['uid_validity'] !== null ? (int)$job['uid_validity'] : null;
                     $window = $imap->archiveWindow($account, $revision, $mailbox, $validity, $sameFolder ? (int)$job['last_uid'] : 0);
                     $store = new MailArchiveStore($this->app);
+                    if ($saveAttachments && $window['uids'] !== []) {
+                        $uid = $window['uids'][0];
+                        $offset = $validity === $window['validity'] && (int)$job['last_uid'] + 1 === $uid
+                            ? (int)$job['part_offset'] : 0;
+                        $eml = $imap->exportEml($account, $revision, $mailbox, $window['validity'], $uid);
+                        try {
+                            if ($eml['kind'] !== $direction) throw new RuntimeException('Scheduled archive direction changed.');
+                            $page = $this->saveAttachments($store, $owner, $account, $revision, $mailbox, $window['validity'], $uid, $eml['stream'], $offset);
+                        } finally {
+                            fclose($eml['stream']);
+                        }
+                        $saved = $page['saved'];
+                        $pending = $page['offset'] < $page['total'];
+                        $remainingUids = count($window['uids']) > 1;
+                        $through = $pending ? $uid - 1 : ($remainingUids ? $uid : $window['through']);
+                        $delay = $pending || $remainingUids || $window['more'] ? 1 : 15;
+                        $jobs->record($owner, $account, $direction, $mailbox, $window['validity'], $through, $delay,
+                            $pending ? $page['offset'] : 0);
+                        return ['state'=>'processed_attachments', 'saved'=>$saved];
+                    }
+
                     foreach ($window['uids'] as $uid) {
                         if (!self::isEnabled(MailDesktopConfig::load())) return ['state'=>'disabled', 'saved'=>$saved];
                         $file = $imap->exportEml($account, $revision, $mailbox, $window['validity'], $uid);
@@ -63,7 +92,7 @@ final class MailScheduledArchiveWorker
                         $jobs->record($owner, $account, $direction, $mailbox, $window['validity'], $uid, 0);
                         $saved++;
                     }
-                    $jobs->record($owner, $account, $direction, $mailbox, $window['validity'], $window['through'], $window['more'] ? 1 : 15);
+                    $jobs->record($owner, $account, $direction, $mailbox, $window['validity'], $window['through'], $window['more'] ? 1 : 15, 0);
                     return ['state'=>'processed', 'saved'=>$saved];
                 } catch (Throwable $error) {
                     $quota = $error instanceof RuntimeException && $error->getCode() === 413;
@@ -75,6 +104,31 @@ final class MailScheduledArchiveWorker
             if ($error->getCode() === 429) return ['state'=>'busy', 'saved'=>0];
             throw $error;
         }
+    }
+
+    private function saveAttachments(
+        MailArchiveStore $store, int $owner, int $account, int $revision,
+        string $mailbox, int $validity, int $uid, mixed $eml, int $offset
+    ): array {
+        if (!extension_loaded('mbstring')) throw new RuntimeException('Attachment decoder unavailable.');
+        $reader = new MailMessageReader(new MailparseMimeDecoder());
+        $page = $reader->attachmentPage($eml, $offset);
+        foreach ($page['parts'] as $part) {
+            if (!self::isEnabled(MailDesktopConfig::load())) throw new RuntimeException('Scheduled archive disabled.');
+            $target = tmpfile();
+            if ($target === false) throw new RuntimeException('Attachment spool unavailable.');
+            try {
+                if (!rewind($eml)) throw new RuntimeException('Archive EML source unavailable.');
+                $metadata = $reader->extractAttachment($eml, $part['part_id'], $target);
+                $store->save($owner, $account, $revision, [$mailbox, $validity, $uid, $part['part_id']],
+                    $metadata + ['kind'=>'attachment', 'stream'=>$target], null);
+            } finally {
+                fclose($target);
+            }
+        }
+
+        $saved = count($page['parts']);
+        return ['saved'=>$saved, 'offset'=>$offset + $saved, 'total'=>$page['total']];
     }
 
     public static function isEnabled(array $config): bool

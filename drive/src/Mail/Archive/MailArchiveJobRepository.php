@@ -8,31 +8,42 @@ use RuntimeException;
 
 final class MailArchiveJobRepository
 {
-    private const ELIGIBLE = " FROM MailCloudArchiveJobs j
-        JOIN MailCloudAccounts a ON a.owner_id=j.owner_id AND a.id=j.account_id AND a.status='ready'
-        JOIN Users u ON u.id=a.owner_id AND u.userstatus='Activo'
-        JOIN MailCloudArchivePreferences p ON p.owner_id=j.owner_id AND p.account_id=j.account_id
-        WHERE j.next_run_at<=UTC_TIMESTAMP() AND
-        ((j.direction='received' AND p.received=1) OR (j.direction='sent' AND p.sent=1))";
+    private readonly string $table;
 
-    public function __construct(private readonly mysqli $db)
+    public function __construct(private readonly mysqli $db, private readonly bool $attachments = false)
     {
+        $this->table = $attachments ? 'MailCloudAttachmentJobs' : 'MailCloudArchiveJobs';
+    }
+
+    private function enabled(string $direction): string
+    {
+        return $this->attachments ? 'p.attachments=1'
+            : "(($direction='received' AND p.received=1) OR ($direction='sent' AND p.sent=1))";
+    }
+
+    private function eligible(): string
+    {
+        return " FROM {$this->table} j
+            JOIN MailCloudAccounts a ON a.owner_id=j.owner_id AND a.id=j.account_id AND a.status='ready'
+            JOIN Users u ON u.id=a.owner_id AND u.userstatus='Activo'
+            JOIN MailCloudArchivePreferences p ON p.owner_id=j.owner_id AND p.account_id=j.account_id
+            WHERE j.next_run_at<=UTC_TIMESTAMP() AND " . $this->enabled('j.direction');
     }
 
     public function seed(): void
     {
-        if (!$this->db->query("INSERT INTO MailCloudArchiveJobs (owner_id,account_id,direction,next_run_at)
+        $eligible = $this->enabled('d.direction');
+        if (!$this->db->query("INSERT INTO {$this->table} (owner_id,account_id,direction,next_run_at)
             SELECT p.owner_id,p.account_id,d.direction,UTC_TIMESTAMP()
             FROM MailCloudArchivePreferences p
             JOIN MailCloudAccounts a ON a.owner_id=p.owner_id AND a.id=p.account_id AND a.status='ready'
             JOIN Users u ON u.id=p.owner_id AND u.userstatus='Activo'
             CROSS JOIN (SELECT 'received' AS direction UNION ALL SELECT 'sent') d
-            LEFT JOIN MailCloudArchiveJobs j
+            LEFT JOIN {$this->table} j
                 ON j.owner_id=p.owner_id AND j.account_id=p.account_id AND j.direction=d.direction
-            WHERE j.account_id IS NULL AND
-                ((d.direction='received' AND p.received=1) OR (d.direction='sent' AND p.sent=1))
+            WHERE j.account_id IS NULL AND $eligible
             ORDER BY p.account_id,d.direction LIMIT 100
-            ON DUPLICATE KEY UPDATE last_uid=MailCloudArchiveJobs.last_uid")) {
+            ON DUPLICATE KEY UPDATE last_uid={$this->table}.last_uid")) {
             throw new RuntimeException('Scheduled archive job discovery failed.');
         }
     }
@@ -40,7 +51,7 @@ final class MailArchiveJobRepository
     public function next(): ?array
     {
         $result = $this->db->query(
-            'SELECT j.owner_id,j.account_id,j.direction' . self::ELIGIBLE . ' ORDER BY j.next_run_at,j.account_id,j.direction LIMIT 1'
+            'SELECT j.owner_id,j.account_id,j.direction,j.next_run_at' . $this->eligible() . ' ORDER BY j.next_run_at,j.account_id,j.direction LIMIT 1'
         );
         if ($result === false) throw new RuntimeException('Scheduled archive job lookup failed.');
         return $result->fetch_assoc() ?: null;
@@ -49,8 +60,9 @@ final class MailArchiveJobRepository
     public function due(int $owner, int $account, string $direction): ?array
     {
         $stmt = $this->db->prepare(
-            'SELECT j.mailbox,j.uid_validity,j.last_uid,a.config_revision'
-            . self::ELIGIBLE . ' AND j.owner_id=? AND j.account_id=? AND j.direction=?'
+            'SELECT j.mailbox,j.uid_validity,j.last_uid,a.config_revision,'
+            . ($this->attachments ? 'j.part_offset' : '0 AS part_offset')
+            . $this->eligible() . ' AND j.owner_id=? AND j.account_id=? AND j.direction=?'
         );
         if (!$stmt) throw new RuntimeException('Scheduled archive job lookup failed.');
         try {
@@ -63,15 +75,20 @@ final class MailArchiveJobRepository
     }
 
     public function record(
-        int $owner, int $account, string $direction, ?string $mailbox, ?int $validity, ?int $lastUid, int $delay
+        int $owner, int $account, string $direction, ?string $mailbox, ?int $validity, ?int $lastUid, int $delay, ?int $partOffset = null
     ): void {
-        $stmt = $this->db->prepare("UPDATE MailCloudArchiveJobs SET
+        $offset = $this->attachments ? ',part_offset=COALESCE(?,part_offset)' : '';
+        $stmt = $this->db->prepare("UPDATE {$this->table} SET
             mailbox=COALESCE(?,mailbox),uid_validity=COALESCE(?,uid_validity),last_uid=COALESCE(?,last_uid),
-            next_run_at=DATE_ADD(UTC_TIMESTAMP(), INTERVAL ? MINUTE)
+            next_run_at=DATE_ADD(UTC_TIMESTAMP(), INTERVAL ? MINUTE) $offset
             WHERE owner_id=? AND account_id=? AND direction=?");
         if (!$stmt) throw new RuntimeException('Scheduled archive checkpoint failed.');
         try {
-            $stmt->bind_param('siiiiis', $mailbox, $validity, $lastUid, $delay, $owner, $account, $direction);
+            if ($this->attachments) {
+                $stmt->bind_param('siiiiiis', $mailbox, $validity, $lastUid, $delay, $partOffset, $owner, $account, $direction);
+            } else {
+                $stmt->bind_param('siiiiis', $mailbox, $validity, $lastUid, $delay, $owner, $account, $direction);
+            }
             if (!$stmt->execute()) throw new RuntimeException('Scheduled archive checkpoint failed.');
         } finally {
             $stmt->close();

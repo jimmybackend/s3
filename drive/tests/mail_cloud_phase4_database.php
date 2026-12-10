@@ -601,6 +601,9 @@ if (is_file(__DIR__.'/../../vendor/autoload.php')) {
         $db->query("UPDATE MailCloudAccounts SET provider='institutional' WHERE id=".(int)$outboundId);
         $db->query("UPDATE MailCloudHistory SET archived_at=DATE_SUB(NOW(), INTERVAL 31 DAY) WHERE catalog_id=".(int)$first['id']);
         check($retention->candidate(2, $outboundId, 30) === null);
+        check((int)$history->latestReceipt($outboundId, 0)['catalog_id'] === $first['id']);
+        check($history->latestReceipt($outboundId, $first['id']) === null);
+        check($foreignHistory->latestReceipt($outboundId, 0) === null);
         $candidate = $retention->candidate(1, $outboundId, 30);
         check((int)$candidate['uid'] === 42 && (int)$candidate['uid_validity'] === 77);
         $retention->journal(1, $outboundId, $candidate, 'fixture-version', 'prepared');

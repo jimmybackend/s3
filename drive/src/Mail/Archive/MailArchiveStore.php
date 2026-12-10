@@ -137,6 +137,16 @@ final class MailArchiveStore
         }
     }
 
+    public function verifyReceipt(int $owner, int $account, int $after): array
+    {
+        $this->requireEnabled();
+        $receipt = (new MailHistoryIndex($this->app->db(), $owner))->latestReceipt($account, $after);
+        if ($receipt === null) return ['state'=>'no_new_archive', 'cursor'=>(string)$after];
+        $id = (int)$receipt['catalog_id'];
+        $this->historyProof($owner, $id, false);
+        return ['state'=>'verified_s3', 'cursor'=>(string)$id, 'archived_at'=>$receipt['archived_at']];
+    }
+
     public function historyProof(int $owner, int $catalogId, bool $immutable): array
     {
         $version = null;

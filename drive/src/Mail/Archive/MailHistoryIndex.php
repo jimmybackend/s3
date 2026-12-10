@@ -63,6 +63,25 @@ final class MailHistoryIndex
         }
     }
 
+    public function latestReceipt(int $account, int $after): ?array
+    {
+        $stmt = $this->db->prepare("SELECT h.catalog_id,h.archived_at
+            FROM MailCloudHistory h
+            JOIN MailCloudAccounts a ON a.owner_id=h.owner_id AND a.id=h.account_id AND a.provider='institutional'
+            JOIN Users u ON u.id=h.owner_id AND u.userstatus='Activo'
+            WHERE h.owner_id=? AND h.account_id=? AND h.direction='received' AND UPPER(h.mailbox)='INBOX'
+                AND h.catalog_id>? ORDER BY h.catalog_id DESC LIMIT 1");
+        if (!$stmt) throw new RuntimeException('Receipt lookup unavailable.');
+        try {
+            $owner = $this->owner;
+            $stmt->bind_param('iii', $owner, $account, $after);
+            if (!$stmt->execute()) throw new RuntimeException('Receipt lookup failed.');
+            return $stmt->get_result()->fetch_assoc() ?: null;
+        } finally {
+            $stmt->close();
+        }
+    }
+
     public function reference(int $catalogId): ?array
     {
         $stmt = $this->db->prepare("SELECT a.route,a.object_name,a.bytes,a.content_hash,r.version_id

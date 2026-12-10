@@ -16,9 +16,9 @@ final class MailOAuthState
 
     private static function encode(string $bytes):string {return rtrim(strtr(base64_encode($bytes),'+/','-_'),'=');}
 
-    public function begin(array &$session,MailOAuthRequest $request,int $ownerId,int $accountId,int $revision,int $now):string
+    public function begin(array &$session,MailOAuthRequest $request,int $ownerId,int $accountId,int $revision,int $now,int $generation=0):string
     {
-        if ($ownerId<1 || $accountId<1 || $revision<1 || $now<1) throw new RuntimeException('Invalid OAuth context.');
+        if ($ownerId<1 || $accountId<1 || $revision<1 || $now<1 || $generation<0 || $generation>=2147483647) throw new RuntimeException('Invalid OAuth context.');
         $state=self::encode(random_bytes(32));
         $verifier=self::encode(random_bytes(32));
         $challenge=self::encode(hash('sha256',$verifier,true));
@@ -26,7 +26,7 @@ final class MailOAuthState
         $session[self::KEY]=[
             'state_hash'=>hash('sha256',$state),'verifier'=>$verifier,
             'provider'=>$request->provider(),'client_id'=>$request->clientId(),'redirect_uri'=>$request->redirectUri(),
-            'owner_id'=>$ownerId,'account_id'=>$accountId,'revision'=>$revision,'issued_at'=>$now,
+            'owner_id'=>$ownerId,'account_id'=>$accountId,'revision'=>$revision,'issued_at'=>$now,'generation'=>$generation,
         ];
         return $request->authorizationUrl($state,$challenge);
     }
@@ -42,6 +42,7 @@ final class MailOAuthState
             || ($p['client_id']??null)!==$request->clientId() || ($p['redirect_uri']??null)!==$request->redirectUri()
             || !is_int($p['issued_at']??null) || $now<$p['issued_at'] || $now-$p['issued_at']>self::TTL
             || !is_int($p['account_id']??null) || $p['account_id']<1 || !is_int($p['revision']??null) || $p['revision']<1
+            || !is_int($p['generation']??null) || $p['generation']<0 || $p['generation']>=2147483647
             || !is_string($p['verifier']??null) || !preg_match('/\A[A-Za-z0-9_-]{43}\z/D',$p['verifier'])) throw new RuntimeException('OAuth authorization expired or invalid.');
         unset($p['state_hash']);
         return $p;

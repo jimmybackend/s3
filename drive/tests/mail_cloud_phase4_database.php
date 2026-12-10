@@ -422,3 +422,28 @@ check($transport->closed===3 && $transport->reads===2);
 denied(fn()=>$runtime->coordinate($fixture,1,$load,$neverConnect,$operation));
 $db->query('DELETE FROM Users WHERE id IN (1,2)');
 echo "Authorized IMAP runtime contracts passed\n";
+
+
+// Per-owner exclusion across sessions and two slots shared by the Drive database.
+require_once __DIR__.'/../src/Mail/MailRuntimeCapacity.php';
+$capacity = new \ArcadeCloud\Drive\Mail\MailRuntimeCapacity($db);
+$db2 = new mysqli('127.0.0.1','mailci',getenv('MAIL_CLOUD_DB_PASSWORD'),'mailci',3306);
+$db3 = new mysqli('127.0.0.1','mailci',getenv('MAIL_CLOUD_DB_PASSWORD'),'mailci',3306);
+$otherCapacity = new \ArcadeCloud\Drive\Mail\MailRuntimeCapacity($db2);
+$thirdCapacity = new \ArcadeCloud\Drive\Mail\MailRuntimeCapacity($db3);
+$neverWork = static function (): never { throw new LogicException('Mailbox work bypassed its limit'); };
+try {
+    check($capacity->run(1, function () use ($otherCapacity,$thirdCapacity,$neverWork): array {
+        denied(fn()=>$otherCapacity->run(1,$neverWork));
+        return $otherCapacity->run(2,function () use ($thirdCapacity,$neverWork): array {
+            denied(fn()=>$thirdCapacity->run(3,$neverWork));
+            throw new RuntimeException('Simulated request failure');
+        });
+    }) === []);
+} catch (RuntimeException $error) {
+    check($error->getMessage() === 'Simulated request failure');
+}
+check($thirdCapacity->run(1,static fn():array=>['available'=>true]) === ['available'=>true]);
+$db2->close();
+$db3->close();
+echo "Mail runtime capacity contracts passed\n";

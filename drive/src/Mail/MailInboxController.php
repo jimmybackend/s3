@@ -1,0 +1,85 @@
+<?php
+declare(strict_types=1);
+namespace ArcadeCloud\Drive\Mail;
+
+use ArcadeCloud\Drive\Mail\Accounts\{MailAccountRepository, MailCredentialKeyFile, MailRuntimeImap};
+use ArcadeCloud\Drive\Mail\Setup\{MailDesktopConfig, MailImapActivation, MailSetupHttpGuard};
+use ArcadeCloud\Drive\Security\SessionManager;
+use mysqli;
+use RuntimeException;
+use Throwable;
+
+final class MailInboxController
+{
+    public function __construct(private readonly mysqli $db)
+    {
+    }
+
+    public function handle(SessionManager $session, array $server, callable $readBody): array
+    {
+        $session->start();
+        try {
+            $owner = $session->userId();
+            if (!$session->isAuthenticated() || $owner < 1) throw new RuntimeException('Mail session unavailable.', 401);
+            MailSetupHttpGuard::authorize($server, (string)$session->get('mail_runtime_csrf', ''));
+            $config = MailDesktopConfig::load();
+            if (($config['enabled'] ?? false) !== true || ($config['runtime_enabled'] ?? false) !== true) {
+                throw new RuntimeException('Mail runtime unavailable.', 503);
+            }
+            $body = $readBody();
+            if (!is_string($body) || strlen($body) > 4096) throw new RuntimeException('Invalid request size.', 413);
+            try {
+                $input = json_decode($body, true, 4, JSON_THROW_ON_ERROR);
+                if (!is_array($input)) throw new RuntimeException('Invalid JSON.');
+                $request = MailInboxRequest::parse($input);
+            } catch (Throwable) {
+                throw new RuntimeException('Invalid mail request.', 400);
+            }
+            if ($request['action'] !== 'accounts') {
+                $now = microtime(true);
+                if ((float)$session->get('mail_runtime_last_attempt', 0) > $now - 0.25) {
+                    throw new RuntimeException('Mail runtime busy.', 429);
+                }
+                $session->set('mail_runtime_last_attempt', $now);
+            }
+        } finally {
+            $session->closeWrite();
+        }
+        if ($request['action'] === 'accounts') return $this->accounts($owner, $config['providers'] ?? []);
+        return (new MailRuntimeCapacity($this->db))->run($owner, function () use ($owner, $request): array {
+            $key = MailCredentialKeyFile::load();
+            $account = $request['account'];
+            $revision = $request['revision'];
+            if ($request['action'] === 'activate') {
+                (new MailImapActivation($this->db, $owner, $key))->activate($account, $revision);
+                return ['status'=>'ready'];
+            }
+            $imap = new MailRuntimeImap($this->db, $owner, $key);
+            return match ($request['action']) {
+                'folders'=>$imap->folders($account, $revision),
+                'page'=>$imap->summaryPage($account, $revision, $request['mailbox'], $request['before_uid'], $request['uid_validity'], 25),
+                'preview'=>$imap->preview($account, $revision, $request['mailbox'], $request['uid_validity'], $request['uid']),
+            };
+        });
+    }
+
+    private function accounts(int $owner, array $providers): array
+    {
+        $accounts = [];
+        foreach ((new MailAccountRepository($this->db, $owner))->listAccounts() as $row) {
+            $provider = match ($row['provider']) {
+                'gmail'=>'google_oauth',
+                'microsoft'=>'microsoft_oauth',
+                default=>$row['provider'],
+            };
+            if (($providers[$provider] ?? false) !== true || $row['status'] === 'disabled') continue;
+            $accounts[] = [
+                'id'=>(string)$row['id'],
+                'revision'=>(string)$row['config_revision'],
+                'email'=>$row['email'],
+                'status'=>$row['status'],
+            ];
+        }
+        return $accounts;
+    }
+}

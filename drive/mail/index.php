@@ -5,7 +5,7 @@ header('Content-Type: text/html; charset=UTF-8');
 header('Cache-Control: private, no-store');
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: SAMEORIGIN');
-header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
+header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
 header('Referrer-Policy: no-referrer');
 require_once dirname(__DIR__).'/app_bootstrap.php';
 $app=\ArcadeCloud\Drive\Core\ApplicationKernel::app();
@@ -19,6 +19,7 @@ if (!$session->isAuthenticated() || $session->userId()<1) {
 }
 $owner=$session->userId();
 $setupCsrf='';
+$runtimeCsrf='';
 $launch=(new \ArcadeCloud\Drive\Mail\MailDesktopLaunch())->load($app->db(),$owner);
 $initialView=$launch['view'];
 $state=$launch['state'];
@@ -28,6 +29,13 @@ $oauthProviders=[];
 if ($state==='available') {
     try {
         $settings=\ArcadeCloud\Drive\Mail\Setup\MailDesktopConfig::load();
+        if (($settings['enabled'] ?? false) === true && ($settings['runtime_enabled'] ?? false) === true) {
+            $runtimeCsrf = (string)$session->get('mail_runtime_csrf', '');
+            if (!preg_match('/\A[a-f0-9]{64}\z/D', $runtimeCsrf)) {
+                $runtimeCsrf = bin2hex(random_bytes(32));
+                $session->set('mail_runtime_csrf', $runtimeCsrf);
+            }
+        }
         $customSetup=($settings['enabled']??false)===true && ($settings['desktop_setup_enabled']??false)===true && ($settings['providers']['custom']??false)===true;
         $institutionalMailboxes=\ArcadeCloud\Drive\Mail\Setup\MailInstitutionalEntitlements::forOwner($settings,$owner);
         foreach (['gmail','microsoft'] as $candidate) {
@@ -51,8 +59,9 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Esforzados Mail Cloud</title><link rel="stylesheet" href="css/mail.css"></head>
 <body data-mail-initial-view="<?= $e($initialView) ?>">
-<header class="mail-header"><strong>Esforzados Mail Cloud</strong><span>Vista preliminar</span></header>
+<header class="mail-header"><strong>Esforzados Mail Cloud</strong><?php if ($runtimeCsrf === ''): ?><span>Vista preliminar</span><?php endif; ?></header>
 <nav class="mail-toolbar" aria-label="Herramientas de correo"><button type="button" data-mail-view="inbox" aria-pressed="true">Bandeja de entrada</button><button type="button" data-mail-view="setup" aria-pressed="false">Agregar cuenta</button><button type="button" data-mail-view="accounts" aria-pressed="false">Mis cuentas</button><button type="button" data-mail-view="tools" aria-pressed="false">Herramientas</button></nav>
+<?php if ($runtimeCsrf !== ''): require __DIR__ . '/inbox-view.php'; else: ?>
 <main class="mail-layout" data-mail-panel="inbox">
 <nav class="mail-folders" aria-label="Carpetas previstas">
 <h2>Correo</h2><span>Mis cuentas</span><span>Recibidos</span><span>Enviados</span><span>Borradores</span><span>Archivados</span><span>Papelera</span>
@@ -60,6 +69,7 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
 <section class="mail-list"><h2>Bandeja de entrada</h2><p><?= $state==='disabled'?'El módulo todavía no está habilitado.':($state==='available'?'La lectura de mensajes se integrará en una fase posterior.':'Configuración o registro de cuentas no disponible. Consulta al administrador.') ?></p></section>
 <section class="mail-reader"><h2>Bienvenido a Correo</h2><p>La aplicación se carga de forma independiente del escritorio. La lectura y el envío de mensajes se incorporarán en las siguientes fases.</p><p>No se han consultado buzones ni enviado mensajes.</p></section>
 </main>
+<?php endif; ?>
 <section class="mail-panel" data-mail-panel="setup" hidden>
   <h2>Agregar una cuenta de correo</h2>
   <p>Selecciona el proveedor que deseas configurar. Las cuentas personalizadas solo pueden registrarse cuando el administrador autoriza la configuración.</p>
@@ -112,6 +122,7 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
   <p>Administración de cuentas, actualización, firmas, contactos, notificaciones, archivado y diagnóstico estarán disponibles conforme se integren sus servicios.</p>
 </section>
 <script src="js/mail.js"></script>
+<?php if ($runtimeCsrf !== ''): ?><script src="js/inbox.js"></script><?php endif; ?>
 <script src="js/custom-setup.js"></script>
 <script src="js/oauth-setup.js"></script>
 </body></html>

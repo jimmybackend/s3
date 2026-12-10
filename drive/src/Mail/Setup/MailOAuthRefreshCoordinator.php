@@ -14,11 +14,9 @@ use RuntimeException;
 final class MailOAuthRefreshCoordinator
 {
     private MailOAuthTokenRepository $tokens;
-    private MailRuntimeSnapshotRepository $snapshots;
     public function __construct(private mysqli $db,private readonly int $ownerId,MailCredentialCipher|MailCredentialKeyring $cipher)
     {
         $this->tokens=new MailOAuthTokenRepository($db,$ownerId,$cipher);
-        $this->snapshots=new MailRuntimeSnapshotRepository($db,$ownerId);
     }
 
     public function refreshIfDue(int $accountId,int $revision,MailOAuthTokenClient $client,int $now):array
@@ -43,7 +41,8 @@ final class MailOAuthRefreshCoordinator
         $snapshot = null;
         $response = null;
         try {
-            $row = $this->snapshots->imap($accountId, $revision);
+            $snapshots = new MailRuntimeSnapshotRepository($this->db, $this->ownerId);
+            $row = $snapshots->imap($accountId, $revision);
             $config = $loadConfig();
             $admission = new MailRuntimeAdmission($config, $this->ownerId);
             $admission->requireOAuthRefresh($row, $now);
@@ -52,7 +51,7 @@ final class MailOAuthRefreshCoordinator
             $profile = MailOAuthDesktopProfile::runtimeRequest($config, $provider);
             $snapshot = $this->tokens->runtimeRefreshSnapshot($accountId, $provider, $revision, $now);
             if ($snapshot === null || $snapshot['generation'] !== $row['generation']
-                || $this->snapshots->imap($accountId, $revision) !== $row) {
+                || $snapshots->imap($accountId, $revision) !== $row) {
                 throw new RuntimeException('OAuth runtime snapshot changed.');
             }
 
@@ -70,7 +69,7 @@ final class MailOAuthRefreshCoordinator
             $currentProfile = MailOAuthDesktopProfile::runtimeRequest($currentConfig, $provider);
             if ($profile->clientId() !== $currentProfile->clientId()
                 || $profile->redirectUri() !== $currentProfile->redirectUri()
-                || !$lock->held() || $this->snapshots->imap($accountId, $revision) !== $row) {
+                || !$lock->held() || $snapshots->imap($accountId, $revision) !== $row) {
                 throw new RuntimeException('OAuth runtime authorization changed.');
             }
             $next = $this->tokens->storeRuntimeRefresh($accountId, $provider, $revision, $snapshot['generation'], $response, $now);

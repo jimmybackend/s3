@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace ArcadeCloud\Drive\Mail\Accounts;
 
 use ArcadeCloud\Drive\Mail\Setup\{MailDesktopConfig,MailOAuthRefreshCoordinator,MailProviderCatalog};
-use ArcadeCloud\Drive\Mail\Transport\{MailEndpoint,ExternalMailConnector,ExternalMailAddressPolicy,InstitutionalImapConnector,ReadOnlyImapSession,ImapTransport};
+use ArcadeCloud\Drive\Mail\Transport\{MailEndpoint,ExternalMailConnector,ExternalMailAddressPolicy,InstitutionalImapConnector,ReadOnlyImapSession,ImapTransport,MailMessageReader,MailparseMimeDecoder};
 use mysqli;
 use RuntimeException;
 
@@ -37,6 +37,25 @@ final class MailRuntimeImap
         ReadOnlyImapSession::validatePage($mailbox, $beforeUid, $uidValidity, $limit);
         return $this->run($id, $revision, static fn(ImapTransport $session): array =>
             $session->summaryPage($mailbox, $beforeUid, $uidValidity, $limit));
+    }
+
+    public function preview(int $id, int $revision, string $mailbox, int $uidValidity, int $uid): array
+    {
+        ReadOnlyImapSession::validatePage($mailbox, $uid, $uidValidity, 1);
+        if (!extension_loaded('mailparse') || !extension_loaded('mbstring') || !class_exists(\Dom\HTMLDocument::class)) {
+            throw new RuntimeException('Mail preview dependencies unavailable.');
+        }
+        return $this->run($id, $revision, static function (ImapTransport $session) use ($mailbox, $uidValidity, $uid): array {
+            $source = tmpfile();
+            if ($source === false) throw new RuntimeException('Mail preview spool unavailable.');
+            try {
+                $session->fetchRaw($mailbox, $uidValidity, $uid, $source, MailMessageReader::RAW_LIMIT);
+                rewind($source);
+                return (new MailMessageReader(new MailparseMimeDecoder()))->preview($source);
+            } finally {
+                fclose($source);
+            }
+        });
     }
 
     private function run(int $id,int $revision,callable $operation):array

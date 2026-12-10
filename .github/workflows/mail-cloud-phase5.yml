@@ -39,3 +39,4 @@ jobs:
       - run: php drive/tests/mail_cloud_phase5_oauth_secret.php
       - run: node --check drive/mail/js/admin-setup.js && php drive/tests/mail_cloud_phase5_admin_setup.php
       - run: php drive/tests/mail_cloud_phase8_backup.php && php drive/bin/mail_cloud_backup_cipher.php --help
+      - run: node --check drive/mail/js/archive-preferences.js && php -l drive/bin/mail_cloud_archive_worker.php && bash -n drive/bin/install_mail_cloud_archive_timer.sh

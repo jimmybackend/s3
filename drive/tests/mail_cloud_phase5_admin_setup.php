@@ -60,13 +60,13 @@ try {
     rejects(fn() => $mail->save($request + ['submission_enabled'=>false]));
     rejects(fn() => $mail->save(array_replace($request, ['owner_id'=>8])));
     rejects(fn() => $mail->save($request + ['archive_enabled'=>'yes']));
-    $saved = $mail->save(array_replace($request, ['owner_id'=>8, 'mailboxes'=>['office@example.org'], 'archive_enabled'=>true]));
+    $saved = $mail->save(array_replace($request, ['owner_id'=>8, 'mailboxes'=>['office@example.org'], 'archive_enabled'=>true, 'automatic_archive_enabled'=>true]));
     $updated = json_decode(file_get_contents($config), true, 8, JSON_THROW_ON_ERROR);
     check($saved['assignments']->{'7'} === ['inf@example.org']);
     check($saved['assignments']->{'8'} === ['office@example.org']);
-    check($saved['archive_enabled'] === true);
+    check($saved['archive_enabled'] === true && $saved['automatic_archive_enabled'] === true);
     check($updated['archive']['quota_bytes'] === 104857600);
-    check(MailDesktopConfig::read($config, $uid)['archive']['enabled'] === true);
+    check(MailDesktopConfig::read($config, $uid)['archive']['automatic_enabled'] === true);
     check($updated['submission_enabled'] === true && $updated['providers']['google_oauth'] === true);
     check($updated['oauth_clients']['gmail']['client_id'] === 'fixture');
     check(file_get_contents($keys) === $createdKeys);

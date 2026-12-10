@@ -582,13 +582,37 @@ if (is_file(__DIR__.'/../../vendor/autoload.php')) {
     }
     echo "Archive upload and reconciliation passed with MariaDB and a simulated S3 service\n";
 }
+require_once __DIR__.'/../src/Mail/Archive/MailScheduledArchivePreferences.php';
+require_once __DIR__.'/../src/Mail/Archive/MailArchiveJobRepository.php';
+$automatic = new \ArcadeCloud\Drive\Mail\Archive\MailScheduledArchivePreferences($db, 1);
+$foreignAutomatic = new \ArcadeCloud\Drive\Mail\Archive\MailScheduledArchivePreferences($db2, 2);
+$jobs = new \ArcadeCloud\Drive\Mail\Archive\MailArchiveJobRepository($db);
+check($automatic->read($outboundId, 1) === ['received'=>false, 'sent'=>false]);
+$jobs->seed();
+check($jobs->next() === null);
+denied(fn()=>$foreignAutomatic->save($outboundId, 1, true, true));
+denied(fn()=>$automatic->save($outboundId, 2, true, true));
+check($automatic->save($outboundId, 1, true, true) === ['received'=>true, 'sent'=>true]);
+$jobs->seed();
+check($jobs->next()['direction'] === 'received');
+check((int)$jobs->due(1, $outboundId, 'received')['last_uid'] === 0);
+check($jobs->due(2, $outboundId, 'received') === null);
+$jobs->record(1, $outboundId, 'received', 'INBOX', 77, 42, 0);
+$jobs->seed();
+check((int)$jobs->due(1, $outboundId, 'received')['last_uid'] === 42);
+$jobs->record(1, $outboundId, 'received', null, null, null, 15);
+check($jobs->due(1, $outboundId, 'received') === null);
+check($jobs->next()['direction'] === 'sent');
+$automatic->save($outboundId, 1, false, false);
+check($jobs->next() === null);
+
 check($a->disable($outboundId));
 denied(fn()=>$sender->send(str_repeat('c',32),$outboundId,1,$hash,$neverSubmit));
 $foreignAccounts = new MailAccountRepository($db2, 2);
 check(!$foreignAccounts->remove($outboundId));
 check($a->remove($outboundId) && !$a->remove($outboundId));
 check((int)$db->query('SELECT COUNT(*) FROM MailCloudArchiveObjects WHERE account_id=' . $outboundId)->fetch_row()[0] === 1);
-foreach (['MailCloudCredentials', 'MailCloudEndpoints', 'MailCloudDrafts', 'MailCloudSignatures', 'MailCloudSubmissions'] as $table) {
+foreach (['MailCloudCredentials', 'MailCloudEndpoints', 'MailCloudDrafts', 'MailCloudSignatures', 'MailCloudSubmissions', 'MailCloudArchiveJobs'] as $table) {
     check((int)$db->query("SELECT COUNT(*) FROM $table WHERE account_id=" . $outboundId)->fetch_row()[0] === 0);
 }
 check($preferences->contacts() === [['email'=>'Profesor@example.org','display_name'=>'Profesor']]);

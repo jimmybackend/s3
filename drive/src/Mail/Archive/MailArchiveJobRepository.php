@@ -1,0 +1,80 @@
+<?php
+declare(strict_types=1);
+
+namespace ArcadeCloud\Drive\Mail\Archive;
+
+use mysqli;
+use RuntimeException;
+
+final class MailArchiveJobRepository
+{
+    private const ELIGIBLE = " FROM MailCloudArchiveJobs j
+        JOIN MailCloudAccounts a ON a.owner_id=j.owner_id AND a.id=j.account_id AND a.status='ready'
+        JOIN Users u ON u.id=a.owner_id AND u.userstatus='Activo'
+        JOIN MailCloudArchivePreferences p ON p.owner_id=j.owner_id AND p.account_id=j.account_id
+        WHERE j.next_run_at<=UTC_TIMESTAMP() AND
+        ((j.direction='received' AND p.received=1) OR (j.direction='sent' AND p.sent=1))";
+
+    public function __construct(private readonly mysqli $db)
+    {
+    }
+
+    public function seed(): void
+    {
+        if (!$this->db->query("INSERT INTO MailCloudArchiveJobs (owner_id,account_id,direction,next_run_at)
+            SELECT p.owner_id,p.account_id,d.direction,UTC_TIMESTAMP()
+            FROM MailCloudArchivePreferences p
+            JOIN MailCloudAccounts a ON a.owner_id=p.owner_id AND a.id=p.account_id AND a.status='ready'
+            JOIN Users u ON u.id=p.owner_id AND u.userstatus='Activo'
+            CROSS JOIN (SELECT 'received' AS direction UNION ALL SELECT 'sent') d
+            LEFT JOIN MailCloudArchiveJobs j
+                ON j.owner_id=p.owner_id AND j.account_id=p.account_id AND j.direction=d.direction
+            WHERE j.account_id IS NULL AND
+                ((d.direction='received' AND p.received=1) OR (d.direction='sent' AND p.sent=1))
+            ORDER BY p.account_id,d.direction LIMIT 100
+            ON DUPLICATE KEY UPDATE last_uid=MailCloudArchiveJobs.last_uid")) {
+            throw new RuntimeException('Scheduled archive job discovery failed.');
+        }
+    }
+
+    public function next(): ?array
+    {
+        $result = $this->db->query(
+            'SELECT j.owner_id,j.account_id,j.direction' . self::ELIGIBLE . ' ORDER BY j.next_run_at,j.account_id,j.direction LIMIT 1'
+        );
+        if ($result === false) throw new RuntimeException('Scheduled archive job lookup failed.');
+        return $result->fetch_assoc() ?: null;
+    }
+
+    public function due(int $owner, int $account, string $direction): ?array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT j.mailbox,j.uid_validity,j.last_uid,a.config_revision'
+            . self::ELIGIBLE . ' AND j.owner_id=? AND j.account_id=? AND j.direction=?'
+        );
+        if (!$stmt) throw new RuntimeException('Scheduled archive job lookup failed.');
+        try {
+            $stmt->bind_param('iis', $owner, $account, $direction);
+            if (!$stmt->execute()) throw new RuntimeException('Scheduled archive job lookup failed.');
+            return $stmt->get_result()->fetch_assoc() ?: null;
+        } finally {
+            $stmt->close();
+        }
+    }
+
+    public function record(
+        int $owner, int $account, string $direction, ?string $mailbox, ?int $validity, ?int $lastUid, int $delay
+    ): void {
+        $stmt = $this->db->prepare("UPDATE MailCloudArchiveJobs SET
+            mailbox=COALESCE(?,mailbox),uid_validity=COALESCE(?,uid_validity),last_uid=COALESCE(?,last_uid),
+            next_run_at=DATE_ADD(UTC_TIMESTAMP(), INTERVAL ? MINUTE)
+            WHERE owner_id=? AND account_id=? AND direction=?");
+        if (!$stmt) throw new RuntimeException('Scheduled archive checkpoint failed.');
+        try {
+            $stmt->bind_param('siiiiis', $mailbox, $validity, $lastUid, $delay, $owner, $account, $direction);
+            if (!$stmt->execute()) throw new RuntimeException('Scheduled archive checkpoint failed.');
+        } finally {
+            $stmt->close();
+        }
+    }
+}

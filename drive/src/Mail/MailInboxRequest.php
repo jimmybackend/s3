@@ -13,6 +13,8 @@ final class MailInboxRequest
         $fields = match ($action) {
             'accounts'=>['action'],
             'archive_folders'=>['action','destination','page'],
+            'archive_preferences'=>['action','account','revision'],
+            'archive_preferences_save'=>['action','account','revision','received','sent'],
             'activate','folders'=>['action','account','revision'],
             'page'=>['action','account','revision','mailbox','before_uid','uid_validity','search','filter'],
             'preview'=>['action','account','revision','mailbox','uid','uid_validity'],
@@ -43,6 +45,9 @@ final class MailInboxRequest
             } catch (RuntimeException) {
                 throw new RuntimeException('Invalid mailbox or cursor.', 400);
             }
+        }
+        if ($action === 'archive_preferences_save' && (!is_bool($input['received']) || !is_bool($input['sent']))) {
+            throw new RuntimeException('Invalid automatic archive preferences.', 400);
         }
         if ($action === 'page') {
             if (!is_string($input['search']) || !is_string($input['filter'])) throw new RuntimeException('Invalid search.', 400);

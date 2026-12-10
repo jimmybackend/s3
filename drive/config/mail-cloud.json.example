@@ -30,6 +30,7 @@
   "institutional_entitlements": {},
   "archive": {
     "enabled": false,
+    "automatic_enabled": false,
     "quota_bytes": 524288000
   },
   "backup": {

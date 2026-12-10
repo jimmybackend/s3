@@ -1,4 +1,4 @@
--- Optional additive phase 4 migration. Requires phase 3 tables. Never auto-apply.
+-- Additive Mail Cloud OAuth schema. Requires the accounts migration.
 CREATE TABLE IF NOT EXISTS MailCloudOAuthMetadata (
  owner_id INT NOT NULL,
  account_id BIGINT NOT NULL,

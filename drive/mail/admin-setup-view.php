@@ -23,9 +23,12 @@ if (!defined('APP_BOOTSTRAP_LOADED') || empty($adminSetupCsrf) || !isset($e, $ow
       <label>Contraseña actual del superusuario
         <input name="password" type="password" autocomplete="current-password" maxlength="1024" required>
       </label>
-      <button type="submit">Guardar configuración</button>
     </fieldset>
+    <div class="mail-admin-setup-actions">
+      <p class="mail-admin-setup-status" role="status" tabindex="-1"></p>
+      <button type="submit" data-save disabled>Guardar configuración</button>
+      <button type="button" data-reload hidden>Recargar Correo</button>
+      <button type="button" data-retry hidden>Volver a consultar</button>
+    </div>
   </form>
-  <p role="status" aria-live="polite"></p>
-  <button type="button" data-reload hidden>Recargar Correo</button>
 </details>

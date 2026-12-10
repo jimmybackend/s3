@@ -4,6 +4,8 @@ if (getenv('MAIL_CLOUD_DB_CI')!=='YES') exit(2);
 mysqli_report(MYSQLI_REPORT_ERROR|MYSQLI_REPORT_STRICT);
 foreach (['MailCredentialCipher','MailCredentialRepository','MailAccountRepository'] as $name) require_once __DIR__.'/../src/Mail/Accounts/'.$name.'.php';
 require_once __DIR__.'/../src/Mail/Setup/MailOAuthTokenRepository.php';
+require_once __DIR__.'/../src/Mail/Setup/MailCloudSchemaMigrationService.php';
+use ArcadeCloud\Drive\Mail\Setup\MailCloudSchemaMigrationService;
 require_once __DIR__.'/../src/Mail/Accounts/MailEndpointRepository.php';
 require_once __DIR__.'/../src/Mail/Transport/MailEndpoint.php';
 require_once __DIR__.'/../src/Mail/Setup/MailSetupAvailability.php';
@@ -29,11 +31,16 @@ function denied(callable $fn):void {$ok=false;try{$fn();}catch(RuntimeException 
 $db=new mysqli('127.0.0.1','mailci',getenv('MAIL_CLOUD_DB_PASSWORD'),'mailci',3306);
 $db->query("CREATE TABLE Users(id INT NOT NULL PRIMARY KEY,userstatus ENUM('Activo','Inactivo') NOT NULL) ENGINE=InnoDB");
 $db->query("INSERT INTO Users VALUES (1,'Activo'),(2,'Activo')");
-foreach (['20261209_mail_cloud_accounts.sql','20261210_mail_cloud_oauth.sql','20261210_mail_cloud_submission.sql'] as $file) {
- $db->multi_query(file_get_contents(__DIR__.'/../migrations/'.$file));
- do {if ($res=$db->store_result()) $res->free();} while ($db->more_results() && $db->next_result());
-}
+$migration = new MailCloudSchemaMigrationService($db);
+$migration->reconcile();
 $a=new MailAccountRepository($db,1);$id=$a->createPending('ci@example.org','gmail');
+$migration->reconcile();
+check((int) $a->listAccounts()[0]['id'] === $id);
+// Simulate a partial rollout in the disposable CI database.
+$db->query('DROP TABLE MailCloudContacts');
+$migration->reconcile();
+check($db->query('SELECT 1 FROM MailCloudContacts LIMIT 0') instanceof mysqli_result);
+check(count($a->listAccounts()) === 1);
 $cipher=new MailCredentialCipher('ci',random_bytes(32));
 $o=new MailOAuthTokenRepository($db,1,$cipher);$foreign=new MailOAuthTokenRepository($db,2,$cipher);
 $c=new MailCredentialRepository($db,1,$cipher);

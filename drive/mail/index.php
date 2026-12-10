@@ -19,6 +19,14 @@ if (!$session->isAuthenticated() || $session->userId()<1) {
 }
 $owner=$session->userId();
 $setupCsrf='';
+$adminSetupCsrf = '';
+if ($session->isSuperAdmin()) {
+    $adminSetupCsrf = (string)$session->get('mail_admin_setup_csrf', '');
+    if (!preg_match('/\A[a-f0-9]{64}\z/D', $adminSetupCsrf)) {
+        $adminSetupCsrf = bin2hex(random_bytes(32));
+        $session->set('mail_admin_setup_csrf', $adminSetupCsrf);
+    }
+}
 $runtimeCsrf='';
 $submissionCsrf='';
 $launch=(new \ArcadeCloud\Drive\Mail\MailDesktopLaunch())->load($app->db(),$owner);
@@ -80,6 +88,7 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
 <?php endif; ?>
 <section class="mail-panel" data-mail-panel="setup" hidden>
   <h2>Agregar una cuenta de correo</h2>
+<?php if ($adminSetupCsrf !== '') require __DIR__ . '/admin-setup-view.php'; ?>
   <p>Selecciona el proveedor que deseas configurar. Las cuentas personalizadas solo pueden registrarse cuando el administrador autoriza la configuración.</p>
   <div class="mail-provider-grid" aria-label="Proveedores de correo">
     <button type="button" data-mail-provider="institutional" aria-pressed="false"><strong>Esforzados Mail Cloud</strong><span>Buzón institucional autorizado</span></button>
@@ -131,6 +140,7 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
 </section>
 <?php if ($submissionCsrf !== '') require __DIR__ . '/compose-view.php'; ?>
 <script src="js/mail.js"></script>
+<?php if ($adminSetupCsrf !== ''): ?><script src="js/admin-setup.js"></script><?php endif; ?>
 <?php if ($submissionCsrf !== ''): ?><script src="js/compose.js"></script><?php endif; ?>
 <?php if ($runtimeCsrf !== ''): ?><script src="js/inbox.js"></script><?php endif; ?>
 <script src="js/custom-setup.js"></script>

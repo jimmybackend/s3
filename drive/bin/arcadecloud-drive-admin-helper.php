@@ -90,6 +90,7 @@ final class ArcadeCloudDriveAdminHelper
                     'workstation_document_liveness' => true,
                     'node_service_control' => true,
                     'local_container_programs' => true,
+                    'mail_setup_settings' => true,
                 ],
                 'identity_path' => $identityPath,
                 'identity_exists' => is_file($identityPath),
@@ -100,6 +101,28 @@ final class ArcadeCloudDriveAdminHelper
                 'setup_locked' => is_file($setupLockPath),
             ], JSON_UNESCAPED_SLASHES) . "\n");
             exit(0);
+        }
+
+        if (in_array($action, ['mail-setup-read', 'mail-setup-save'], true)) {
+            if (count($argv) !== 2) $this->fail('Acción de correo inválida.', 64);
+            try {
+                $mail = new ArcadeCloudMailSetupFiles(dirname(self::CONFIG), $phpGroup);
+                if ($action === 'mail-setup-save') {
+                    $raw = stream_get_contents(STDIN, 16385);
+                    if (!is_string($raw) || strlen($raw) > 16384) throw new RuntimeException('Solicitud de correo inválida.');
+                    $request = json_decode($raw, true, 8, JSON_THROW_ON_ERROR);
+                    if (!is_array($request)) throw new RuntimeException('Solicitud de correo inválida.');
+                    $settings = $mail->save($request);
+                } else {
+                    $settings = $mail->settings();
+                }
+                fwrite(STDOUT, json_encode(['ok'=>true, 'settings'=>$settings], JSON_THROW_ON_ERROR)."\n");
+                exit(0);
+            } catch (RuntimeException $error) {
+                $this->fail($error->getMessage(), 65);
+            } catch (Throwable) {
+                $this->fail('No se pudo administrar la configuración de correo.', 65);
+            }
         }
 
         if ($action === 'local-container-programs') {
@@ -1334,6 +1357,204 @@ final class ArcadeCloudDriveAdminHelper
 
         if (isset($data['node_name'])) {
             $this->normalizeNodeName((string)$data['node_name']);
+        }
+    }
+}
+
+/** Fixed-file settings for Mail Cloud. The deployed helper does not load code from the checkout. */
+final class ArcadeCloudMailSetupFiles
+{
+    public const FLAGS = ['enabled', 'desktop_setup_enabled', 'runtime_enabled', 'institutional', 'custom'];
+    private const MAX_BYTES = 16384;
+
+    public function __construct(private readonly string $directory, private readonly string $group, private readonly int $owner = 0)
+    {
+        if ($group === '' || !function_exists('posix_getgrnam') || posix_getgrnam($group) === false
+            || realpath($directory) !== $directory) {
+            throw new RuntimeException('Directorio de correo no disponible.');
+        }
+        for ($path = $directory; ; $path = dirname($path)) {
+            $stat = lstat($path);
+            if (!$stat || ($stat['mode'] & 0170022) !== 0040000 || !in_array($stat['uid'], [0, $owner], true)) {
+                throw new RuntimeException('Directorio de correo inseguro.');
+            }
+            if ($path === '/') break;
+        }
+    }
+
+    public function settings(): array
+    {
+        [$config, $revision] = $this->config();
+        return [
+            'exists' => $revision !== 'missing',
+            'revision' => $revision,
+            'enabled' => ($config->enabled ?? false) === true,
+            'desktop_setup_enabled' => ($config->desktop_setup_enabled ?? false) === true,
+            'runtime_enabled' => ($config->runtime_enabled ?? false) === true,
+            'institutional' => ($config->providers->institutional ?? false) === true,
+            'custom' => ($config->providers->custom ?? false) === true,
+            'assignments' => $config->institutional_entitlements ?? new stdClass(),
+        ];
+    }
+
+    public function save(array $request): array
+    {
+        if (array_diff(array_keys($request), ['revision', 'owner_id', 'mailboxes', 'initialize_keys', ...self::FLAGS]) !== []
+            || !is_string($request['revision'] ?? null) || !is_bool($request['initialize_keys'] ?? null)
+            || !is_int($request['owner_id'] ?? null) || $request['owner_id'] < 1 || $request['owner_id'] > 2147483647
+            || !is_array($request['mailboxes'] ?? null) || !array_is_list($request['mailboxes'])) {
+            throw new RuntimeException('Solicitud de correo inválida.');
+        }
+        foreach (self::FLAGS as $flag) {
+            if (!is_bool($request[$flag] ?? null)) throw new RuntimeException('Interruptor de correo inválido.');
+        }
+
+        $lock = $this->directory.'/mail-cloud-admin.lock';
+        $handle = @fopen($lock, 'xb');
+        if ($handle === false && $this->file($lock, 16) !== null) $handle = @fopen($lock, 'rb');
+        if ($handle === false) throw new RuntimeException('No se pudo abrir el bloqueo de correo.');
+        try {
+            if (!flock($handle, LOCK_EX)) throw new RuntimeException('No se pudo bloquear la configuración.');
+            [$config, $revision] = $this->config();
+            if (!hash_equals($revision, $request['revision'])) throw new RuntimeException('La configuración cambió. Recarga e inténtalo de nuevo.');
+
+            $config->enabled = $request['enabled'];
+            $config->desktop_setup_enabled = $request['desktop_setup_enabled'];
+            $config->runtime_enabled = $request['runtime_enabled'];
+            $config->providers ??= new stdClass();
+            $config->providers->institutional = $request['institutional'];
+            $config->providers->custom = $request['custom'];
+
+            $assignments = $config->institutional_entitlements ?? new stdClass();
+            $id = (string)$request['owner_id'];
+            if ($request['mailboxes'] === []) unset($assignments->$id);
+            else $assignments->$id = $request['mailboxes'];
+            $config->institutional_entitlements = $this->assignments($assignments);
+            $json = $this->encode($config, self::MAX_BYTES);
+
+            if ($request['enabled'] && $request['desktop_setup_enabled'] && ($request['institutional'] || $request['custom'])) {
+                $this->prepareKeys($request['initialize_keys']);
+            }
+            $this->install('mail-cloud.json', $json);
+            return $this->settings();
+        } finally {
+            fclose($handle);
+        }
+    }
+
+    private function config(): array
+    {
+        $raw = $this->file($this->directory.'/mail-cloud.json', self::MAX_BYTES);
+        if ($raw === null) return [(object)['schema_version' => 1, 'enabled' => false], 'missing'];
+        $config = json_decode($raw, false, 8, JSON_THROW_ON_ERROR);
+        if ($config instanceof stdClass) {
+            foreach (['providers', 'institutional_entitlements'] as $field) {
+                if (($config->$field ?? null) === []) $config->$field = new stdClass();
+            }
+        }
+        if (!$config instanceof stdClass || ($config->schema_version ?? null) !== 1 || !is_bool($config->enabled ?? null)
+            || (property_exists($config, 'providers') && !$config->providers instanceof stdClass)
+            || (property_exists($config, 'institutional_entitlements') && !$config->institutional_entitlements instanceof stdClass)) {
+            throw new RuntimeException('La configuración existente de correo es inválida.');
+        }
+        return [$config, hash('sha256', $raw)];
+    }
+
+    private function assignments(stdClass $assignments): stdClass
+    {
+        if (count((array)$assignments) > 1000) throw new RuntimeException('Demasiadas asignaciones.');
+        $seen = [];
+        foreach ($assignments as $id => $emails) {
+            if (!preg_match('/\A[1-9][0-9]{0,9}\z/D', $id) || (int)$id > 2147483647
+                || !is_array($emails) || !array_is_list($emails) || count($emails) > 100) {
+                throw new RuntimeException('Asignación institucional inválida.');
+            }
+            foreach ($emails as &$email) {
+                if (!is_string($email) || strlen($email) > 254 || preg_match('/[^\x21-\x7e]/', $email)
+                    || !filter_var($email, FILTER_VALIDATE_EMAIL)) throw new RuntimeException('Dirección institucional inválida.');
+                $at = strrpos($email, '@');
+                $email = substr($email, 0, $at + 1).strtolower(substr($email, $at + 1));
+                $key = strtolower($email);
+                if (isset($seen[$key])) throw new RuntimeException('El buzón ya está asignado.');
+                $seen[$key] = true;
+            }
+            unset($email);
+            $assignments->$id = $emails;
+        }
+        return $assignments;
+    }
+
+    private function prepareKeys(bool $initialize): void
+    {
+        $path = $this->directory.'/mail-keys.json';
+        $raw = $this->file($path, 4096);
+        if ($raw === null) {
+            if (!$initialize) throw new RuntimeException('Falta recuperar el archivo original de claves de correo.');
+            $this->install('mail-keys.json', $this->encode([
+                'active' => 'mail-local-v1',
+                'keys' => ['mail-local-v1' => base64_encode(random_bytes(32))],
+            ], 4096));
+            return;
+        }
+        try {
+            $data = json_decode($raw, true, 8, JSON_THROW_ON_ERROR);
+            $keys = $data['keys'] ?? null;
+            $active = $data['active'] ?? null;
+            if (!is_array($data) || count($data) !== 2 || !is_string($active) || !is_array($keys)
+                || count($keys) > 8 || !isset($keys[$active])) {
+                throw new RuntimeException('Archivo existente de claves inválido.');
+            }
+            foreach ($keys as $id => $encoded) {
+                $key = is_string($encoded) ? base64_decode($encoded, true) : false;
+                if (!is_string($id) || !preg_match('/\A[a-zA-Z0-9_-]{1,32}\z/D', $id)
+                    || $key === false || strlen($key) !== 32 || base64_encode($key) !== $encoded) {
+                    throw new RuntimeException('Archivo existente de claves inválido.');
+                }
+                sodium_memzero($key);
+            }
+            if (!chgrp($path, $this->group) || !chmod($path, 0640)) {
+                throw new RuntimeException('No se pudo habilitar la lectura de las claves.');
+            }
+        } finally {
+            sodium_memzero($raw);
+        }
+    }
+
+    private function file(string $path, int $max): ?string
+    {
+        clearstatcache(true, $path);
+        $stat = @lstat($path);
+        if (!$stat) return null;
+        if (($stat['mode'] & 0170000) !== 0100000 || ($stat['mode'] & 0022) !== 0
+            || $stat['uid'] !== $this->owner || $stat['nlink'] !== 1 || $stat['size'] > $max) {
+            throw new RuntimeException('Archivo privilegiado de correo inseguro.');
+        }
+        $raw = @file_get_contents($path, false, null, 0, $max + 1);
+        if (!is_string($raw) || strlen($raw) > $max) throw new RuntimeException('Archivo de correo no disponible.');
+        return $raw;
+    }
+
+    private function encode(object|array $data, int $max): string
+    {
+        $json = json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT)."\n";
+        if (strlen($json) > $max) throw new RuntimeException('Configuración de correo demasiado grande.');
+        return $json;
+    }
+
+    private function install(string $name, string $json): void
+    {
+        $target = $this->directory.'/'.$name;
+        $temp = $target.'.tmp-'.bin2hex(random_bytes(12));
+        $file = @fopen($temp, 'xb');
+        if ($file === false) throw new RuntimeException('No se pudo preparar el archivo de correo.');
+        try {
+            if (!chmod($temp, 0600) || fwrite($file, $json) !== strlen($json) || !fflush($file) || !fsync($file)
+                || !chgrp($temp, $this->group) || !chmod($temp, 0640) || !rename($temp, $target)) {
+                throw new RuntimeException('No se pudo guardar el archivo de correo.');
+            }
+        } finally {
+            fclose($file);
+            if (is_file($temp)) unlink($temp);
         }
     }
 }

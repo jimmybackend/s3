@@ -4,6 +4,8 @@ on:
     paths:
       - 'drive/mail/**'
       - 'drive/src/Mail/**'
+      - 'drive/bin/arcadecloud-drive-admin-helper.php'
+      - 'drive/src/Admin/PrivilegedServerHelper.php'
       - 'drive/so.php'
       - 'drive/js/os-window-manager.js'
       - 'drive/tests/mail_cloud_phase5*'
@@ -20,6 +22,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.5'
+          extensions: posix, sodium
           coverage: none
       - run: php -l drive/so.php && find drive/mail -name '*.php' -exec php -l {} \;
       - run: node --check drive/js/os-window-manager.js && node drive/tests/mail_cloud_phase5_desktop.js
@@ -32,3 +35,4 @@ jobs:
       - run: php drive/tests/mail_cloud_phase5_institutional.php
       - run: php drive/tests/mail_cloud_phase5_oauth_profile.php && node --check drive/mail/js/oauth-setup.js
       - run: php drive/tests/mail_cloud_phase5_oauth_secret.php
+      - run: node --check drive/mail/js/admin-setup.js && php drive/tests/mail_cloud_phase5_admin_setup.php

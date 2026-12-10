@@ -11,7 +11,7 @@ final class MailSendCoordinator
     {
     }
 
-    public function send(string $submissionId, int $accountId, int $revision, string $payloadHash, callable $submit): array
+    public function send(string $submissionId, int $accountId, int $revision, string $payloadHash, callable $submit, ?callable $copy = null): array
     {
         $claim = $this->journal->claim($submissionId, $accountId, $revision, $payloadHash);
         if (!isset($claim['attempt'])) return $claim;
@@ -20,6 +20,15 @@ final class MailSendCoordinator
         } catch (Throwable) {
             $result = ['outcome'=>'unknown', 'accepted_recipients'=>[], 'rejected_recipients'=>[]];
         }
-        return $this->journal->finish($submissionId, $claim['attempt'], $result);
+        $receipt = $this->journal->finish($submissionId, $claim['attempt'], $result, $copy !== null);
+        if ($receipt['outcome'] === 'accepted' && $copy !== null) {
+            try {
+                $copyStatus = $copy();
+            } catch (Throwable) {
+                $copyStatus = 'unknown';
+            }
+            return $this->journal->finishSentCopy($submissionId, $claim['attempt'], $receipt, $copyStatus);
+        }
+        return $receipt;
     }
 }

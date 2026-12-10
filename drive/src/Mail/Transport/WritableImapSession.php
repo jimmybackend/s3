@@ -59,6 +59,56 @@ final class WritableImapSession extends ReadOnlyImapSession
         return ['updated'=>count($uids)];
     }
 
+    public function appendSent(mixed $message, int $bytes, string $messageId): string
+    {
+        if (!is_resource($message) || $bytes < 1 || $bytes > 26214400
+            || strlen($messageId) > 254 || !preg_match('/\A<[^<>\x00-\x20\x7f]+@[^<>\x00-\x20\x7f]+>\z/D', $messageId)) {
+            throw new RuntimeException('Invalid sent message copy.');
+        }
+        $sent = array_values(array_filter($this->folders(), static fn(array $folder): bool =>
+            $folder['selectable'] && $folder['role'] === 'sent'));
+        if (count($sent) !== 1) return 'unavailable';
+        $folder = $sent[0]['name'];
+        $this->mailboxState($folder);
+        $searched = false;
+        foreach ($this->command('UID SEARCH HEADER Message-ID "'.addcslashes($messageId, "\\\"").'"') as $row) {
+            if (preg_match('/^\* SEARCH(?: ([0-9 ]+))?$/iD', $row, $matches)) {
+                $searched = true;
+                if (trim($matches[1] ?? '') !== '') return 'already_stored';
+            }
+        }
+        if (!$searched || !rewind($message)) return 'unavailable';
+
+        $tag = $this->tag();
+        $deadline = $this->wire->deadline();
+        $started = false;
+        try {
+            $this->wire->write($tag.' APPEND '.$this->mailbox($folder).' (\Seen) {'.$bytes."}\r\n", $deadline);
+            for ($i = 0; $i < 32; $i++) {
+                $line = $this->wire->line($deadline);
+                if (preg_match('/^'.preg_quote($tag,'/').' (OK|NO|BAD)(?: |$)/i', $line, $status)) {
+                    return strtoupper($status[1]) === 'OK' && $started ? 'stored' : 'unavailable';
+                }
+                if (!$started && preg_match('/^\+(?: |$)/', $line)) {
+                    $started = true;
+                    while ($bytes > 0) {
+                        $chunk = fread($message, min(16384, $bytes));
+                        if ($chunk === false || $chunk === '') throw new RuntimeException('Sent message spool changed.');
+                        $bytes -= strlen($chunk);
+                        $this->wire->write($chunk, $deadline);
+                    }
+                    $this->wire->write("\r\n", $deadline);
+                    continue;
+                }
+                if (!str_starts_with($line, '* ') || preg_match('/^\* BYE(?: |$)/i', $line)
+                    || preg_match('/\{[0-9]+\+?\}$/', $line)) throw new RuntimeException('Unexpected APPEND response.');
+            }
+        } catch (\Throwable) {
+            $this->close();
+        }
+        return $started ? 'unknown' : 'unavailable';
+    }
+
     private function moveDestination(string $action, ?string $destination): string
     {
         $this->ready();

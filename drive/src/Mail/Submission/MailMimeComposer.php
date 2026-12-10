@@ -10,7 +10,7 @@ final class MailMimeComposer
 {
     public const WIRE_LIMIT = 26214400;
     private const BODY_LIMIT = 524288;
-    private const ATTACHMENT_LIMIT = 18874368;
+    public const ATTACHMENT_LIMIT = 18874368;
 
     public function compose(string $sender, #[\SensitiveParameter] array $fields, string $submissionId, int $now, array $attachments = []): array
     {

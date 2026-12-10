@@ -52,7 +52,7 @@ final class MailSubmissionRepository
         return $row === null ? null : $this->publicResult($row);
     }
 
-    public function finish(string $id, #[\SensitiveParameter] string $nonce, array $receipt): array
+    public function finish(string $id, #[\SensitiveParameter] string $nonce, array $receipt, bool $hasCopy = false): array
     {
         $this->validateId($id);
         $outcome = $receipt['outcome'] ?? null;
@@ -72,6 +72,7 @@ final class MailSubmissionRepository
             }
         }
         $receipt = ['outcome'=>$outcome, 'accepted_recipients'=>$accepted, 'rejected_recipients'=>$rejected];
+        if ($hasCopy && $outcome === 'accepted') $receipt['sent_copy'] = 'pending';
         $json = json_encode($receipt, JSON_THROW_ON_ERROR);
         $statement = $this->db->prepare("UPDATE MailCloudSubmissions SET outcome=?,receipt=?,finished_at=CURRENT_TIMESTAMP
             WHERE owner_id=? AND submission_id=? AND attempt_nonce=? AND outcome='submitting'");
@@ -80,6 +81,28 @@ final class MailSubmissionRepository
             $owner = $this->owner;
             $statement->bind_param('ssiss', $outcome, $json, $owner, $id, $nonce);
             if (!$statement->execute() || $statement->affected_rows !== 1) throw new RuntimeException('Mail submission receipt was not recorded.');
+            return $receipt;
+        } finally {
+            $statement->close();
+        }
+    }
+
+    public function finishSentCopy(string $id, #[\SensitiveParameter] string $nonce, array $receipt, string $copy): array
+    {
+        $this->validateId($id);
+        if (!in_array($copy, ['stored','already_stored','provider_managed','unavailable','unknown'], true)) {
+            throw new RuntimeException('Invalid sent copy result.');
+        }
+        $receipt['sent_copy'] = $copy;
+        $json = json_encode($receipt, JSON_THROW_ON_ERROR);
+        $statement = $this->db->prepare("UPDATE MailCloudSubmissions SET receipt=?
+            WHERE owner_id=? AND submission_id=? AND attempt_nonce=? AND outcome='accepted'
+            AND JSON_UNQUOTE(JSON_EXTRACT(receipt,'$.sent_copy'))='pending'");
+        if (!$statement) throw new RuntimeException('Sent copy receipt unavailable.');
+        try {
+            $owner = $this->owner;
+            $statement->bind_param('siss', $json, $owner, $id, $nonce);
+            if (!$statement->execute() || $statement->affected_rows !== 1) throw new RuntimeException('Sent copy receipt was not recorded.');
             return $receipt;
         } finally {
             $statement->close();

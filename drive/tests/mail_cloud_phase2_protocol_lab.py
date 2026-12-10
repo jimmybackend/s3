@@ -125,6 +125,19 @@ def run(mode, context, ca):
                         command(b"UID FETCH 42 (UID)", b"* 1 FETCH (UID 42)\r\n")
                         command(b'UID MOVE 42 "Historico"', b"")
                         command(b"CAPABILITY", b"* CAPABILITY IMAP4rev1\r\n")
+                        for index in range(2):
+                            command(b"CAPABILITY", b"* CAPABILITY IMAP4rev1 SPECIAL-USE\r\n")
+                            command(b'LIST "" "*" RETURN (SPECIAL-USE)', b'* LIST (\\Sent) "/" "Enviados"\r\n')
+                            command(b'EXAMINE "Enviados"', single_mailbox)
+                            command(b'UID SEARCH HEADER Message-ID "<fixture@example.org>"', b"* SEARCH 42\r\n" if index else b"* SEARCH\r\n")
+                            if index == 0:
+                                line = reader.readline()
+                                tag, rest = line.split(b" ", 1)
+                                assert rest == b'APPEND "Enviados" (\\Seen) {' + str(len(EML)).encode() + b"}\r\n"
+                                send(b"+ Ready for message\r\n")
+                                assert reader.read(len(EML)) == EML
+                                expect(b"\r\n")
+                                send(tag + b" OK append completed\r\n")
                     else:
                         send(b"220 mail.example.org ready\r\n")
                         expect(b"EHLO localhost\r\n")

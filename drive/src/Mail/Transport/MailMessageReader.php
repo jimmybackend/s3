@@ -39,6 +39,14 @@ final class MailMessageReader
             $value = $message['headers'][$name] ?? '';
             $result['headers'][$name] = is_string($value) ? $this->headerText($value) : '';
         }
+        $headers = $message['headers'];
+        $result['reply'] = [
+            'from'=>$this->addresses($headers['reply-to'] ?? $headers['from'] ?? ''),
+            'to'=>$this->addresses($headers['to'] ?? ''),
+            'cc'=>$this->addresses($headers['cc'] ?? ''),
+            'message_id'=>$this->messageIds($headers['message-id'] ?? '')[0] ?? null,
+            'references'=>$this->messageIds($headers['references'] ?? ''),
+        ];
         return $result;
     }
 
@@ -108,6 +116,28 @@ final class MailMessageReader
             $converted = mb_scrub($body, 'UTF-8');
         }
         return mb_strcut($converted, 0, self::BODY_LIMIT, 'UTF-8');
+    }
+
+    private function addresses(mixed $header): array
+    {
+        if (!is_string($header) || strlen($header) > 4096) return [];
+        $addresses = [];
+        foreach (mailparse_rfc822_parse_addresses($header) as $entry) {
+            $address = $entry['address'] ?? null;
+            if (($entry['is_group'] ?? false) || !is_string($address) || strlen($address) > 254
+                || preg_match('/[^\x21-\x7e]|[<>]/', $address) || !filter_var($address, FILTER_VALIDATE_EMAIL)) continue;
+            $at = strrpos($address, '@');
+            $addresses[] = substr($address, 0, $at + 1).strtolower(substr($address, $at + 1));
+        }
+        return array_slice(array_values(array_unique($addresses)), 0, 30);
+    }
+
+    private function messageIds(mixed $header): array
+    {
+        if (!is_string($header) || strlen($header) > 4096) return [];
+        preg_match_all('/<[^<>\s@]+@[^<>\s@]+>/', $header, $matches);
+        return array_slice(array_values(array_filter(array_unique($matches[0]), static fn(string $id): bool =>
+            strlen($id) <= 254 && !preg_match('/[^\x21-\x7e]/', $id))), -19);
     }
 
     private function headerText(string $value): string

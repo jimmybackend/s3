@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace ArcadeCloud\Drive\Mail\Submission;
 
-use ArcadeCloud\Drive\Mail\Accounts\{MailCredentialCipher, MailCredentialKeyring, MailRuntimeSnapshotRepository};
+use ArcadeCloud\Drive\Mail\Accounts\{MailCredentialCipher, MailCredentialKeyring, MailRuntimeSnapshotRepository, MailRuntimeImap};
 use ArcadeCloud\Drive\Mail\Setup\{MailDesktopConfig, MailOAuthRefreshCoordinator};
 use ArcadeCloud\Drive\Mail\Transport\{ExternalMailAddressPolicy, ExternalMailConnector, MailEndpoint, SmtpSubmissionSession};
 use mysqli;
@@ -25,16 +25,27 @@ final class MailRuntimeSmtp
         $config = MailDesktopConfig::load();
         (new MailSmtpAdmission($config, $this->owner))->authorize($initial, time(), true);
         $sender = $initial['email'];
+        $fields['signature'] = (new MailComposePreferencesRepository($this->db, $this->owner))->signature($accountId, $revision);
         $message = (new MailMimeComposer())->compose($sender, $fields, $submissionId, time(), $attachments);
         try {
             $payload = $this->payloadHash($fields, $attachments);
             return (new MailSendCoordinator($this->journal))->send(
                 $submissionId, $accountId, $revision, $payload,
-                fn(): array => $this->deliver($accountId, $revision, $sender, $message)
+                fn(): array => $this->deliver($accountId, $revision, $sender, $message),
+                fn(): string => $this->copy($accountId, $revision, $initial['provider'], $message)
             );
         } finally {
             fclose($message['stream']);
         }
+    }
+
+    private function copy(int $accountId, int $revision, string $provider, #[\SensitiveParameter] array $message): string
+    {
+        // Google SMTP stores its own Sent copy. See https://support.google.com/mail/answer/78892
+        if ($provider === 'gmail') return 'provider_managed';
+        if ((MailDesktopConfig::load()['runtime_enabled'] ?? false) !== true) return 'unavailable';
+        return (new MailRuntimeImap($this->db, $this->owner, $this->credentials))
+            ->sentCopy($accountId, $revision, $message['stream'], $message['bytes'], $message['message_id']);
     }
 
     private function payloadHash(#[\SensitiveParameter] array $fields, array $attachments): string

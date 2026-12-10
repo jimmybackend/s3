@@ -20,6 +20,7 @@ if (!$session->isAuthenticated() || $session->userId()<1) {
 $owner=$session->userId();
 $setupCsrf='';
 $runtimeCsrf='';
+$submissionCsrf='';
 $launch=(new \ArcadeCloud\Drive\Mail\MailDesktopLaunch())->load($app->db(),$owner);
 $initialView=$launch['view'];
 $state=$launch['state'];
@@ -34,6 +35,13 @@ if ($state==='available') {
             if (!preg_match('/\A[a-f0-9]{64}\z/D', $runtimeCsrf)) {
                 $runtimeCsrf = bin2hex(random_bytes(32));
                 $session->set('mail_runtime_csrf', $runtimeCsrf);
+            }
+        }
+        if (($settings['enabled'] ?? false) === true && ($settings['submission_enabled'] ?? false) === true) {
+            $submissionCsrf = (string)$session->get('mail_submission_csrf', '');
+            if (!preg_match('/\A[a-f0-9]{64}\z/D', $submissionCsrf)) {
+                $submissionCsrf = bin2hex(random_bytes(32));
+                $session->set('mail_submission_csrf', $submissionCsrf);
             }
         }
         $customSetup=($settings['enabled']??false)===true && ($settings['desktop_setup_enabled']??false)===true && ($settings['providers']['custom']??false)===true;
@@ -60,7 +68,7 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
 <title>Esforzados Mail Cloud</title><link rel="stylesheet" href="css/mail.css"></head>
 <body data-mail-initial-view="<?= $e($initialView) ?>">
 <header class="mail-header"><strong>Esforzados Mail Cloud</strong><?php if ($runtimeCsrf === ''): ?><span>Vista preliminar</span><?php endif; ?></header>
-<nav class="mail-toolbar" aria-label="Herramientas de correo"><button type="button" data-mail-view="inbox" aria-pressed="true">Bandeja de entrada</button><button type="button" data-mail-view="setup" aria-pressed="false">Agregar cuenta</button><button type="button" data-mail-view="accounts" aria-pressed="false">Mis cuentas</button><button type="button" data-mail-view="tools" aria-pressed="false">Herramientas</button></nav>
+<nav class="mail-toolbar" aria-label="Herramientas de correo"><?php if ($submissionCsrf !== ''): ?><button type="button" data-mail-view="compose" aria-pressed="false">Redactar</button><?php endif; ?><button type="button" data-mail-view="inbox" aria-pressed="true">Bandeja de entrada</button><button type="button" data-mail-view="setup" aria-pressed="false">Agregar cuenta</button><button type="button" data-mail-view="accounts" aria-pressed="false">Mis cuentas</button><button type="button" data-mail-view="tools" aria-pressed="false">Herramientas</button></nav>
 <?php if ($runtimeCsrf !== ''): require __DIR__ . '/inbox-view.php'; else: ?>
 <main class="mail-layout" data-mail-panel="inbox">
 <nav class="mail-folders" aria-label="Carpetas previstas">
@@ -121,7 +129,9 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
   <button type="button" data-mail-view="setup">Agregar cuenta</button>
   <p>Administración de cuentas, actualización, firmas, contactos, notificaciones, archivado y diagnóstico estarán disponibles conforme se integren sus servicios.</p>
 </section>
+<?php if ($submissionCsrf !== '') require __DIR__ . '/compose-view.php'; ?>
 <script src="js/mail.js"></script>
+<?php if ($submissionCsrf !== ''): ?><script src="js/compose.js"></script><?php endif; ?>
 <?php if ($runtimeCsrf !== ''): ?><script src="js/inbox.js"></script><?php endif; ?>
 <script src="js/custom-setup.js"></script>
 <script src="js/oauth-setup.js"></script>

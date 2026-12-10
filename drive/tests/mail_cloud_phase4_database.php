@@ -449,7 +449,7 @@ $db3->close();
 echo "Mail runtime capacity contracts passed\n";
 
 // SMTP authorization and exactly one durable submission claim across DB connections.
-foreach (['MailMimeComposer','MailSmtpAdmission','MailSubmissionRepository','MailSendCoordinator'] as $class) {
+foreach (['MailMimeComposer','MailSmtpAdmission','MailSubmissionRepository','MailSendCoordinator','MailDraftRepository','MailComposePreferencesRepository'] as $class) {
     require_once __DIR__.'/../src/Mail/Submission/'.$class.'.php';
 }
 $db->query("INSERT INTO Users VALUES (1,'Activo'),(2,'Activo')");
@@ -484,6 +484,38 @@ denied(fn()=>$sender->send($id,$outboundId,1,hash('sha256','changed message'),$n
 $ambiguous = str_repeat('b',32);
 check($sender->send($ambiguous,$outboundId,1,$hash,static function (): never { throw new RuntimeException('No SMTP completion'); })['outcome']==='unknown');
 check($secondSender->send($ambiguous,$outboundId,1,$hash,$neverSubmit)['outcome']==='unknown');
+$withCopy = str_repeat('e',32);
+$copyResult = $sender->send($withCopy,$outboundId,1,$hash,static fn():array=>[
+    'outcome'=>'accepted','accepted_recipients'=>['one@example.org'],'rejected_recipients'=>[],
+],static function () use ($journal,$withCopy): string {
+    check($journal->status($withCopy)['sent_copy']==='pending');
+    return 'stored';
+});
+check($copyResult['sent_copy']==='stored');
+check($journal->status($withCopy)===$copyResult);
+$drafts = new \ArcadeCloud\Drive\Mail\Submission\MailDraftRepository($db,1);
+$otherDrafts = new \ArcadeCloud\Drive\Mail\Submission\MailDraftRepository($db2,2);
+$draftId = str_repeat('d',32);
+check($drafts->save($draftId,$outboundId,1,0,['subject'=>'Borrador inicial'])===['id'=>$draftId,'version'=>1]);
+check($drafts->load($draftId)['fields']['subject']==='Borrador inicial');
+denied(fn()=>$otherDrafts->load($draftId));
+denied(fn()=>$otherDrafts->save($draftId,$outboundId,1,1,['subject'=>'Cambio de otro usuario']));
+check($drafts->save($draftId,$outboundId,1,1,['subject'=>'Otro título'])['version']===2);
+denied(fn()=>$drafts->save($draftId,$outboundId,1,1,['subject'=>'Edición antigua']));
+check($drafts->listing()[0]['subject']==='Otro título');
+check($journal->claim($draftId,$outboundId,1,$hash)['outcome']==='submitting');
+denied(fn()=>$drafts->load($draftId));
+denied(fn()=>$drafts->save($draftId,$outboundId,1,2,['subject'=>'Después del envío']));
+
+$preferences = new \ArcadeCloud\Drive\Mail\Submission\MailComposePreferencesRepository($db,1);
+$otherPreferences = new \ArcadeCloud\Drive\Mail\Submission\MailComposePreferencesRepository($db2,2);
+check($preferences->signature($outboundId,1)==='');
+check($preferences->saveSignature($outboundId,1,'Campus Vida Plena')==='Campus Vida Plena');
+denied(fn()=>$otherPreferences->signature($outboundId,1));
+denied(fn()=>$preferences->saveSignature($outboundId,2,'Cambio obsoleto'));
+$preferences->saveContact('Profesor@example.org','Profesor');
+check($preferences->contacts()===[['email'=>'Profesor@example.org','display_name'=>'Profesor']]);
+check($otherPreferences->contacts()===[]);
 check($a->disable($outboundId));
 denied(fn()=>$sender->send(str_repeat('c',32),$outboundId,1,$hash,$neverSubmit));
 $db->query('DELETE FROM Users WHERE id IN (1,2)');

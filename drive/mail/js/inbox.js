@@ -371,6 +371,9 @@ class MailInbox {
       account: account.id, revision: account.revision, mailbox, uid: message.uid, uid_validity: message.uid_validity,
     });
     this.reader.replaceChildren(this.element('h2', preview.headers.subject || message.subject || 'Sin asunto'));
+    if (preview.reply && this.document.querySelector('[data-mail-view="compose"]')) {
+      this.addComposeActions(account, preview);
+    }
     for (const [field, label] of [['from','De'],['to','Para'],['cc','CC'],['date','Fecha']]) {
       if (preview.headers[field]) this.reader.append(this.element('p', label + ' · ' + preview.headers[field]));
     }
@@ -399,6 +402,49 @@ class MailInbox {
       this.reader.append(this.element('h3', 'Adjuntos'), list);
     }
     this.status.textContent = 'Mensaje abierto.';
+  }
+
+  addComposeActions(account, preview) {
+    const actions = this.element('nav');
+    actions.className = 'mail-compose-controls';
+    actions.setAttribute('aria-label', 'Responder o reenviar');
+    const include = [
+      ['reply', 'Responder', preview.reply.from.length > 0],
+      ['all', 'Responder a todos', preview.reply.from.length > 0],
+      ['forward', 'Reenviar', true],
+    ];
+    for (const [action, label, available] of include) {
+      if (!available) continue;
+      const button = this.element('button', label);
+      button.type = 'button';
+      button.addEventListener('click', () => this.openCompose(action, account, preview));
+      actions.append(button);
+    }
+    this.reader.append(actions);
+  }
+
+  openCompose(action, account, preview) {
+    const forward = action === 'forward';
+    const details = preview.reply;
+    const to = forward ? [] : details.from;
+    const cc = action === 'all' ? [...new Set([...details.to, ...details.cc])]
+      .filter(address => address !== account.email && !to.includes(address)) : [];
+    const subject = preview.headers.subject || '';
+    const prefix = forward ? 'Fwd: ' : 'Re: ';
+    const quotedHtml = this.element('template');
+    if (preview.html) quotedHtml.innerHTML = preview.html;
+    const quote = preview.text || quotedHtml.content.textContent || '';
+    const references = details.message_id ? [...new Set([...details.references, details.message_id])] : [];
+    const thread = details.message_id && !forward ? {in_reply_to: details.message_id, references} : {};
+    this.document.querySelector('[data-mail-view="compose"]').click();
+    this.document.dispatchEvent(new CustomEvent('mail-compose-reply', {detail: {
+      account: account.id, to, cc, thread,
+      subject: subject.toLowerCase().startsWith(prefix.toLowerCase().trim()) ? subject : prefix + subject,
+      text: '\n\n' + (forward ? 'Mensaje reenviado' : 'Mensaje anterior') + '\n'
+        + 'De · ' + (preview.headers.from || '') + '\n'
+        + 'Fecha · ' + (preview.headers.date || '') + '\n\n'
+        + quote.split('\n').map(line => '> ' + line).join('\n'),
+    }}));
   }
 
   async downloadAttachment(account, mailbox, message, attachment) {

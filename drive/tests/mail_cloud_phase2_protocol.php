@@ -79,6 +79,15 @@ if ($mode==='imap') {
     } catch (RuntimeException $error) {
         check($error->getMessage()==='IMAP MOVE unavailable.');
     }
+    $sentCopy=tmpfile();
+    try {
+        $copy="From: ci@example.org\r\nSubject: test\r\n\r\nhello\r\n";
+        fwrite($sentCopy,$copy);
+        check($session->appendSent($sentCopy,strlen($copy),'<fixture@example.org>') === 'stored');
+        check($session->appendSent($sentCopy,strlen($copy),'<fixture@example.org>') === 'already_stored');
+    } finally {
+        fclose($sentCopy);
+    }
     $session->close();
 } else {
     [$socket,$ep]=connectLab((int)$port,'smtp',$ca);

@@ -74,12 +74,42 @@ final class MailSubmissionRepository
         $receipt = ['outcome'=>$outcome, 'accepted_recipients'=>$accepted, 'rejected_recipients'=>$rejected];
         if ($hasCopy && $outcome === 'accepted') $receipt['sent_copy'] = 'pending';
         if ($hasArchive && $outcome === 'accepted') $receipt['drive_copy'] = ['status'=>'pending'];
+        if ($outcome !== 'rejected') return $this->recordOutcome($id, $nonce, $receipt);
+
+        // A definitively rejected delivery can be edited as a new draft.
+        // Keep the original submission ID and receipt so it cannot send again.
+        if (!$this->db->begin_transaction()) throw new RuntimeException('Draft recovery unavailable.');
+        try {
+            $draft = bin2hex(random_bytes(16));
+            $statement = $this->db->prepare("UPDATE MailCloudDrafts SET draft_id=?,updated_at=CURRENT_TIMESTAMP
+                WHERE owner_id=? AND draft_id=?");
+            if (!$statement) throw new RuntimeException('Draft recovery unavailable.');
+            try {
+                $owner = $this->owner;
+                $statement->bind_param('sis', $draft, $owner, $id);
+                if (!$statement->execute()) throw new RuntimeException('Draft recovery failed.');
+                if ($statement->affected_rows === 1) $receipt['draft_id'] = $draft;
+            } finally {
+                $statement->close();
+            }
+            $receipt = $this->recordOutcome($id, $nonce, $receipt);
+            if (!$this->db->commit()) throw new RuntimeException('Draft recovery failed.');
+            return $receipt;
+        } catch (\Throwable $error) {
+            $this->db->rollback();
+            throw $error;
+        }
+    }
+
+    private function recordOutcome(string $id, string $nonce, array $receipt): array
+    {
         $json = json_encode($receipt, JSON_THROW_ON_ERROR);
         $statement = $this->db->prepare("UPDATE MailCloudSubmissions SET outcome=?,receipt=?,finished_at=CURRENT_TIMESTAMP
             WHERE owner_id=? AND submission_id=? AND attempt_nonce=? AND outcome='submitting'");
         if (!$statement) throw new RuntimeException('Mail submission receipt unavailable.');
         try {
             $owner = $this->owner;
+            $outcome = $receipt['outcome'];
             $statement->bind_param('ssiss', $outcome, $json, $owner, $id, $nonce);
             if (!$statement->execute() || $statement->affected_rows !== 1) throw new RuntimeException('Mail submission receipt was not recorded.');
             return $receipt;

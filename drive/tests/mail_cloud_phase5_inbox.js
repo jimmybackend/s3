@@ -124,6 +124,9 @@ const Inbox = vm.runInContext('MailInbox', context);
     action: 'archive', account: '9007199254740993', revision: '2', mailbox: 'INBOX',
     uid: 42, uid_validity: 7, part_id: null,
   });
+  inbox.renderPreview({headers: {}, text: 'Archivado', html: null, attachments: [], hide_manual_archive: true},
+    {uid: 42, uid_validity: 7}, inbox.account, 'INBOX');
+  assert.ok(inbox.reader.children.every(node => node.textContent !== 'Guardar correo en Email'));
   responses.push({headers: {}, text: 'Cuerpo de la copia', html: null, attachments: [{part_id: '1.2', filename: 'documento.pdf'}]});
   await inbox.openArchivedMessage({catalog_id: '95'});
   assert.deepEqual(JSON.parse(requests.at(-1)[1].body), {action: 'history_preview', catalog_id: '95'});

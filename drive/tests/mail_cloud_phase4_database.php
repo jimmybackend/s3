@@ -530,6 +530,16 @@ check($journal->claim($draftId,$outboundId,1,$hash)['outcome']==='submitting');
 denied(fn()=>$drafts->load($draftId));
 denied(fn()=>$drafts->save($draftId,$outboundId,1,2,['subject'=>'Después del envío']));
 
+$retryId = str_repeat('9',32);
+$drafts->save($retryId, $outboundId, 1, 0, ['subject'=>'Mensaje rechazado']);
+$retry = $sender->send($retryId, $outboundId, 1, $hash, static fn(): array => [
+    'outcome'=>'rejected','accepted_recipients'=>[],'rejected_recipients'=>[],
+]);
+check($retry['outcome'] === 'rejected' && $retry['draft_id'] !== $retryId);
+check($drafts->load($retry['draft_id'])['fields']['subject'] === 'Mensaje rechazado');
+check($secondSender->send($retryId, $outboundId, 1, $hash, $neverSubmit) === $retry);
+denied(fn()=>$otherDrafts->load($retry['draft_id']));
+
 $preferences = new \ArcadeCloud\Drive\Mail\Submission\MailComposePreferencesRepository($db,1);
 $otherPreferences = new \ArcadeCloud\Drive\Mail\Submission\MailComposePreferencesRepository($db2,2);
 check($preferences->signature($outboundId,1)==='');
@@ -605,8 +615,12 @@ if (is_file(__DIR__.'/../../vendor/autoload.php')) {
         check($history->page($first['id'])['messages'] === []);
         check($foreignHistory->page(null)['messages'] === [] && $foreignHistory->reference($first['id']) === null);
         check($history->reference($first['id'])['object_name'] === $reserved);
+        check($history->containsMessage($outboundId, 'INBOX', 77, 42));
+        check(!$history->containsMessage($outboundId, 'INBOX', 78, 42));
+        check(!$foreignHistory->containsMessage($outboundId, 'INBOX', 77, 42));
         $db->query("UPDATE FileS3 SET AccessType='secure' WHERE id_=".(int)$first['id']);
         check($history->page(null)['messages'] === []);
+        check(!$history->containsMessage($outboundId, 'INBOX', 77, 42));
         require_once __DIR__.'/../src/Mail/Archive/MailLocalRetentionRepository.php';
         $retention = new \ArcadeCloud\Drive\Mail\Archive\MailLocalRetentionRepository($db);
         check($retention->candidate(1, $outboundId, 30) === null);
@@ -681,6 +695,10 @@ check($jobs->next()['direction'] === 'received');
 check((int)$jobs->due(1, $outboundId, 'received')['last_uid'] === 0);
 check($jobs->due(2, $outboundId, 'received') === null);
 $jobs->record(1, $outboundId, 'received', 'INBOX', 77, 42, 0);
+check($jobs->coversUpcomingMessage(1, $outboundId, 'INBOX', 77, 43));
+check(!$jobs->coversUpcomingMessage(2, $outboundId, 'INBOX', 77, 43));
+check(!$jobs->coversUpcomingMessage(1, $outboundId, 'INBOX', 77, 42));
+check(!$jobs->coversUpcomingMessage(1, $outboundId, 'INBOX', 78, 43));
 $jobs->seed();
 check((int)$jobs->due(1, $outboundId, 'received')['last_uid'] === 42);
 $jobs->record(1, $outboundId, 'received', null, null, null, 15);

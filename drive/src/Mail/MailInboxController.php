@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace ArcadeCloud\Drive\Mail;
 
-use ArcadeCloud\Drive\Mail\Archive\{MailArchiveStore, MailScheduledArchivePreferences, MailScheduledArchiveWorker};
+use ArcadeCloud\Drive\Mail\Archive\{MailArchiveJobRepository, MailArchiveStore, MailHistoryIndex, MailScheduledArchivePreferences, MailScheduledArchiveWorker};
 use ArcadeCloud\Drive\Mail\Accounts\{MailAccountRepository, MailCredentialKeyFile, MailRuntimeImap};
 use ArcadeCloud\Drive\Mail\Setup\{MailDesktopConfig, MailImapActivation, MailSetupHttpGuard};
 use ArcadeCloud\Drive\Security\SessionManager;
@@ -82,7 +82,7 @@ final class MailInboxController
         if ($request['action'] === 'archive' && ($config['archive']['enabled'] ?? false) !== true) {
             throw new RuntimeException('Mail archive unavailable.', 503);
         }
-        return (new MailRuntimeCapacity($this->db))->run($owner, function () use ($owner, $request, $sendAttachment): array {
+        return (new MailRuntimeCapacity($this->db))->run($owner, function () use ($owner, $request, $sendAttachment, $config): array {
             $key = MailCredentialKeyFile::load();
             $account = $request['account'];
             $revision = $request['revision'];
@@ -113,11 +113,26 @@ final class MailInboxController
                     fclose($file['stream']);
                 }
             }
+            if ($request['action'] === 'preview') {
+                $mailbox = $request['mailbox'];
+                $validity = $request['uid_validity'];
+                $uid = $request['uid'];
+                $preview = $imap->preview($account, $revision, $mailbox, $validity, $uid);
+                if (($config['archive']['enabled'] ?? false) === true) {
+                    try {
+                        $preview['hide_manual_archive'] = (new MailHistoryIndex($this->db, $owner))->containsMessage($account, $mailbox, $validity, $uid)
+                            || (MailScheduledArchiveWorker::isEnabled($config)
+                                && (new MailArchiveJobRepository($this->db))->coversUpcomingMessage($owner, $account, $mailbox, $validity, $uid));
+                    } catch (RuntimeException) {
+                        // Reading mail still works while archive storage is unavailable.
+                    }
+                }
+                return $preview;
+            }
             return match ($request['action']) {
                 'folders'=>$imap->folders($account, $revision),
                 'page'=>$imap->summaryPage($account, $revision, $request['mailbox'], $request['before_uid'],
                     $request['uid_validity'], 25, $request['search'], $request['filter']),
-                'preview'=>$imap->preview($account, $revision, $request['mailbox'], $request['uid_validity'], $request['uid']),
                 'update'=>$imap->updateMessages($account, $revision, $request['mailbox'], $request['uid_validity'],
                     $request['uids'], $request['operation'], $request['destination']),
             };

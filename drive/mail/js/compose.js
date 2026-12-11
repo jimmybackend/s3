@@ -6,7 +6,8 @@ class MailCompose {
     this.fields = this.form.elements;
     this.sendButton = root.querySelector('[data-compose-send]');
     this.saveButton = root.querySelector('[data-compose-save]');
-    this.drafts = root.querySelector('[data-compose-drafts]');
+    this.drafts = document.querySelector('[data-compose-drafts]');
+    this.draftsStatus = document.querySelector('[data-compose-drafts-status]');
     this.contacts = root.querySelector('[data-compose-contacts]');
     this.preferences = root.querySelector('[data-compose-preferences]');
     this.drive = root.querySelector('[data-compose-drive]');
@@ -25,18 +26,24 @@ class MailCompose {
     this.thread = {};
     this.submissionId = null;
     this.draftVersion = 0;
+    this.savedDraftState = '';
+    this.submissionLocked = false;
   }
 
   bind() {
-    this.document.querySelector('[data-mail-view="compose"]').addEventListener('click', () => {
-      this.loadAccounts();
-      this.loadDrafts();
+    this.document.querySelector('[data-mail-view="compose"]').addEventListener('click', () => this.loadAccounts());
+    this.document.querySelector('[data-mail-view="drafts"]')?.addEventListener('click', () => this.loadDrafts());
+    this.form.addEventListener('input', event => {
+      if (['to','cc','bcc','subject','text','html'].includes(event.target.name)) this.scheduleDraft();
     });
+    this.document.addEventListener('visibilitychange', () => {
+      if (this.document.hidden) this.flushDraft();
+    });
+    if (this.document.defaultView) this.document.defaultView.flushMailDraft = () => this.flushDraft();
     this.form.addEventListener('submit', event => {
       event.preventDefault();
       if (!this.sendButton.disabled) this.send();
     });
-    this.drafts.addEventListener('change', () => this.openDraft());
     this.preferences.addEventListener('toggle', () => {
       if (this.preferences.open) {
         this.loadContacts();
@@ -45,32 +52,36 @@ class MailCompose {
     });
     this.fields.account.addEventListener('change', () => {
       if (this.preferences.open) this.loadSignature();
+      this.scheduleDraft();
     });
     this.contacts.addEventListener('change', () => {
       if (this.contacts.value && !this.fields.to.disabled) {
         const current = this.fields.to.value.trim();
         this.fields.to.value = current ? current + ', ' + this.contacts.value : this.contacts.value;
+        this.scheduleDraft();
       }
       this.contacts.value = '';
     });
     this.root.querySelector('[data-compose-save-contact]').addEventListener('click', () => this.saveContact());
     this.root.querySelector('[data-compose-save-signature]').addEventListener('click', () => this.saveSignature());
-    this.saveButton.addEventListener('click', () => this.saveDraft());
+    this.saveButton.addEventListener('click', () => this.flushDraft());
     this.drive.addEventListener('toggle', () => {
       if (this.drive.open && !this.drivePage) this.browseDrive('', 1);
     });
     this.driveParent.addEventListener('click', () => this.browseDrive(this.drivePage.parent, 1));
     this.driveMore.addEventListener('click', () => this.browseDrive(this.drivePage.folder, this.drivePage.page + 1));
     this.statusButton.addEventListener('click', () => this.checkStatus());
-    this.resetButton.addEventListener('click', () => this.reset());
+    this.resetButton.addEventListener('click', () => this.newDraft());
     this.document.addEventListener('mail-compose-reply', event => this.loadReply(event.detail));
   }
 
   async post(body, multipart = false) {
     const headers = {'X-Mail-CSRF': this.root.dataset.mailSubmission};
     if (!multipart) headers['Content-Type'] = 'application/json';
+    const payload = multipart ? body : JSON.stringify(body);
     const result = await fetch('submission.php', {
-      method: 'POST', credentials: 'same-origin', headers, body: multipart ? body : JSON.stringify(body),
+      method: 'POST', credentials: 'same-origin', headers, body: payload,
+      keepalive: !multipart && body.action === 'save_draft' && new TextEncoder().encode(payload).length < 60000,
     });
     if (!result.headers.get('Content-Type')?.includes('application/json')) throw new Error('La sesión de correo no está disponible.');
     const response = await result.json();
@@ -106,45 +117,69 @@ class MailCompose {
   }
 
   async loadDrafts() {
+    this.draftsStatus.textContent = 'Cargando borradores…';
     try {
+      const saved = await this.flushDraft();
       const drafts = await this.post({action: 'drafts'});
-      const choices = [{id: '', subject: 'Elige un borrador'}, ...drafts];
-      this.drafts.replaceChildren(...choices.map(item => {
-        const option = this.document.createElement('option');
-        option.value = item.id;
-        option.textContent = item.subject || 'Sin asunto';
-        return option;
+      this.drafts.replaceChildren(...drafts.map(draft => {
+        const row = this.document.createElement('li');
+        const button = this.document.createElement('button');
+        button.type = 'button';
+        const subject = this.document.createElement('strong');
+        subject.textContent = draft.subject || 'Sin asunto';
+        const sender = this.document.createElement('span');
+        sender.textContent = draft.email || '';
+        button.append(subject, sender);
+        button.addEventListener('click', () => this.openDraft(draft.id));
+        row.append(button);
+        return row;
       }));
-      if (this.submissionId && drafts.some(draft => draft.id === this.submissionId)) this.drafts.value = this.submissionId;
+      this.draftsStatus.textContent = saved
+        ? (drafts.length ? '' : 'No tienes borradores guardados.')
+        : 'La redacción actual sigue abierta. No se pudo guardar su última edición.';
     } catch {
-      this.feedback.textContent = 'No se pudieron cargar los borradores.';
+      this.draftsStatus.textContent = 'No se pudieron cargar los borradores.';
     }
   }
 
-  async openDraft() {
-    if (!this.drafts.value || this.waiting) return;
+  async openDraft(id) {
+    if (this.waiting || this.openingDraft) return;
+    this.openingDraft = true;
     try {
-      const draft = await this.post({action: 'load_draft', submission_id: this.drafts.value});
+      if (!await this.flushDraft()) {
+        this.draftsStatus.textContent = 'Primero guarda la redacción actual. Se conservó abierta.';
+        return;
+      }
+      const draft = await this.post({action: 'load_draft', submission_id: id});
+      await this.loadAccounts();
+      if (!this.accounts.some(account => account.id === draft.account)) {
+        this.draftsStatus.textContent = 'El remitente de este borrador requiere autorización.';
+        return;
+      }
       this.form.reset();
       this.selectedDrive.clear();
       this.renderDriveSelection();
       this.setEditable(true);
-      await this.loadAccounts(draft.account);
+      this.fields.account.value = draft.account;
       this.submissionId = draft.id;
       this.draftVersion = draft.version;
-      this.drafts.value = draft.id;
+      this.submissionLocked = false;
       this.thread = {};
       for (const name of ['in_reply_to', 'references']) if (draft.fields[name]) this.thread[name] = draft.fields[name];
       for (const name of ['to','cc','bcc']) this.fields[name].value = (draft.fields[name] || []).join(', ');
       for (const name of ['subject','text','html']) this.fields[name].value = draft.fields[name] || '';
-      this.sendButton.disabled = !this.accounts.length;
-      this.saveButton.disabled = !this.accounts.length;
+      this.savedDraftState = JSON.stringify([draft.account, this.editableFields()]);
+      this.sendButton.disabled = false;
+      this.saveButton.disabled = false;
       this.statusButton.hidden = true;
-      this.resetButton.hidden = true;
       this.rejections.hidden = true;
+      this.document.querySelector('[data-mail-view="compose"]').click();
+      this.fields.subject.focus();
       this.feedback.textContent = 'Borrador abierto.';
     } catch (error) {
-      this.feedback.textContent = error.message;
+      this.draftsStatus.textContent = error.message;
+    } finally {
+      this.openingDraft = false;
     }
   }
 
@@ -159,28 +194,48 @@ class MailCompose {
     return fields;
   }
 
-  async saveDraft() {
-    const account = this.accounts.find(item => item.id === this.fields.account.value);
-    if (!account || this.waiting || this.sendButton.disabled) return;
-    this.submissionId ??= crypto.randomUUID().replaceAll('-', '');
-    this.saveButton.disabled = true;
-    this.sendButton.disabled = true;
+  scheduleDraft() {
+    clearTimeout(this.draftSaveTimer);
+    this.draftSaveTimer = setTimeout(() => this.flushDraft(), 650);
+  }
+
+  async flushDraft() {
+    clearTimeout(this.draftSaveTimer);
+    if (this.submissionLocked) return true;
+    const pending = this.pendingDraftSave ??= this.persistDraftChanges();
     try {
-      const draft = await this.post({
-        action: 'save_draft', submission_id: this.submissionId, account: account.id, revision: account.revision,
-        version: this.draftVersion, fields: this.editableFields(),
-      });
-      this.draftVersion = draft.version;
-      this.feedback.textContent = this.fields.attachments.files.length || this.selectedDrive.size
-        ? 'Borrador guardado. Vuelve a seleccionar los adjuntos si lo abres en otra sesión.'
-        : 'Borrador guardado.';
-      await this.loadDrafts();
-    } catch (error) {
-      this.feedback.textContent = error.message;
+      return await pending;
     } finally {
-      this.sendButton.disabled = false;
-      this.saveButton.disabled = false;
+      if (this.pendingDraftSave === pending) this.pendingDraftSave = null;
     }
+  }
+
+  async persistDraftChanges() {
+    while (!this.submissionLocked) {
+      const fields = this.editableFields();
+      if (!this.draftVersion && ![...fields.to, ...fields.cc, ...fields.bcc, fields.subject, fields.text, fields.html]
+        .some(value => value?.trim())) return true;
+      const account = this.accounts.find(item => item.id === this.fields.account.value);
+      if (!account) return false;
+      const state = JSON.stringify([account.id, fields]);
+      if (state === this.savedDraftState) return true;
+      this.submissionId ??= crypto.randomUUID().replaceAll('-', '');
+      try {
+        const draft = await this.post({
+          action: 'save_draft', submission_id: this.submissionId, account: account.id, revision: account.revision,
+          version: this.draftVersion, fields,
+        });
+        this.draftVersion = draft.version;
+        this.savedDraftState = state;
+        this.feedback.textContent = this.fields.attachments.files.length || this.selectedDrive.size
+          ? 'Borrador guardado. Vuelve a seleccionar los adjuntos si lo abres en otra sesión.'
+          : 'Borrador guardado.';
+      } catch (error) {
+        this.feedback.textContent = 'No se pudo guardar el borrador. ' + error.message;
+        return false;
+      }
+    }
+    return true;
   }
 
   async loadContacts() {
@@ -302,9 +357,11 @@ class MailCompose {
     this.fields.text.value = reply.text;
     this.thread = reply.thread;
     await this.loadAccounts(reply.account);
+    this.scheduleDraft();
   }
 
   async send() {
+    if (this.waiting || this.submissionLocked) return;
     const account = this.accounts.find(item => item.id === this.fields.account.value);
     if (!account) return;
     const fields = this.editableFields();
@@ -319,6 +376,18 @@ class MailCompose {
       this.feedback.textContent = 'Puedes adjuntar hasta 10 archivos con un total de 18 MiB.';
       return;
     }
+    this.waiting = true;
+    this.setEditable(false);
+    this.sendButton.disabled = true;
+    this.saveButton.disabled = true;
+    if (!await this.flushDraft()) {
+      this.waiting = false;
+      this.setEditable(true);
+      this.sendButton.disabled = false;
+      this.saveButton.disabled = false;
+      return;
+    }
+    this.submissionLocked = true;
     this.submissionId ??= crypto.randomUUID().replaceAll('-', '');
     const multipart = new FormData();
     multipart.append('request', JSON.stringify({
@@ -326,10 +395,6 @@ class MailCompose {
       drive_keys: [...this.selectedDrive.keys()],
     }));
     attachments.forEach(attachment => multipart.append('attachments[]', attachment));
-    this.waiting = true;
-    this.sendButton.disabled = true;
-    this.saveButton.disabled = true;
-    this.setEditable(false);
     this.feedback.textContent = 'Enviando…';
     try {
       this.showReceipt(await this.post(multipart, true));
@@ -362,7 +427,6 @@ class MailCompose {
       this.rejections.append(row);
     }
     this.statusButton.hidden = !['unknown', 'submitting'].includes(receipt.outcome);
-    this.resetButton.hidden = !['accepted', 'rejected', 'unknown'].includes(receipt.outcome);
     const status = {
       accepted: receipt.rejected_recipients?.length ? 'El servidor aceptó el mensaje para parte de los destinatarios.' : 'El servidor aceptó el mensaje.',
       rejected: 'El servidor no aceptó el mensaje.',
@@ -377,7 +441,9 @@ class MailCompose {
     if (archived === 'stored') this.feedback.textContent += ' Copia guardada en Email.';
     if (archived === 'unavailable') this.feedback.textContent += ' No se pudo guardar la copia en Email.';
     if (receipt.sent_copy === 'pending' || archived === 'pending') this.statusButton.hidden = false;
+    if (receipt.draft_id) this.feedback.textContent += ' El mensaje quedó en Borradores.';
     if (receipt.outcome === 'unrecorded') {
+      this.submissionLocked = false;
       this.setEditable(true);
       this.sendButton.disabled = false;
       this.saveButton.disabled = false;
@@ -390,6 +456,12 @@ class MailCompose {
     }
   }
 
+  async newDraft() {
+    if (this.waiting || this.openingDraft || !await this.flushDraft()) return;
+    this.reset();
+    this.fields.to.focus();
+  }
+
   reset() {
     this.form.reset();
     this.selectedDrive.clear();
@@ -398,12 +470,11 @@ class MailCompose {
     this.submissionId = null;
     this.draftVersion = 0;
     this.thread = {};
-    this.drafts.value = '';
-    this.loadDrafts();
+    this.savedDraftState = '';
+    this.submissionLocked = false;
     this.sendButton.disabled = !this.accounts.length;
     this.saveButton.disabled = !this.accounts.length;
     this.statusButton.hidden = true;
-    this.resetButton.hidden = true;
     this.rejections.hidden = true;
     this.feedback.textContent = '';
   }

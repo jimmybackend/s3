@@ -21,7 +21,7 @@ if ($mode==='bad-peer') {
 if ($mode==='imap') {
     [$socket,$ep]=connectLab((int)$port,'imap',$ca);
     check(is_resource($socket));
-    $session=new WritableImapSession($socket,$ep);
+    $session=new WritableImapSession($socket,$ep,true);
     $session->authenticate('password','ci@example.org','synthetic-password');
     $folders=$session->folders();
     check($folders[0]['name']==='INBOX' && $folders[0]['role']==='inbox');
@@ -85,7 +85,7 @@ if ($mode==='imap') {
             check($error->getMessage()===$expected);
         }
     }
-    check($session->updateMessages('INBOX',77,[42],'archive',null) === ['updated'=>1]);
+    check($session->updateMessages('INBOX',77,[42],'archive',null) === ['updated'=>1, 'destination'=>'Historico']);
     try {
         $session->updateMessages('INBOX',77,[42],'trash',null);
         throw new LogicException('Unexpected MOVE fallback');
@@ -101,6 +101,7 @@ if ($mode==='imap') {
     } finally {
         fclose($sentCopy);
     }
+    check($session->updateMessages('INBOX',77,[42],'trash',null) === ['updated'=>1, 'destination'=>'Trash']);
     $session->close();
 } else {
     [$socket,$ep]=connectLab((int)$port,'smtp',$ca);

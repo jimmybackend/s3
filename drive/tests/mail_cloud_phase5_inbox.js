@@ -141,7 +141,7 @@ const Inbox = vm.runInContext('MailInbox', context);
   ], {uid_validity: 7, next_before_uid: null, messages: []});
   await inbox.loadFolders();
   assert.deepEqual(inbox.folders.children.map(row => row.children[0].textContent),
-    ['Bandeja de entrada', 'Sin leer', 'Leídos', 'Borradores', 'Enviados', 'Programados', 'Archivados', 'Spam', 'Papelera', 'Support']);
+    ['Bandeja de entrada', 'Sin leer', 'Leídos', 'Marcados', 'Borradores', 'Enviados', 'Programados', 'Archivados', 'Spam', 'Papelera', 'Support']);
   const views = inbox.renderFolderViews();
   responses.push({uid_validity: 7, next_before_uid: null, messages: []});
   await inbox.openFolderView(views.find(view => view.id === 'read'));
@@ -156,6 +156,30 @@ const Inbox = vm.runInContext('MailInbox', context);
   await inbox.openFolderView(views.find(view => view.id === 'scheduled'));
   assert.match(inbox.status.textContent, /no ofrece/);
   assert.equal(requests.length, count);
+
+  inbox.account.status = 'ready';
+  inbox.accounts = [inbox.account];
+  const original = {uid: 42, uid_validity: 7, subject: 'Abrir', seen: false, size: 80};
+  inbox.filter = 'unread';
+  inbox.messages = [{message: original, account: inbox.account, mailbox: 'INBOX'}];
+  responses.push({seen: true, headers: {}, text: 'Cuerpo', html: null, attachments: []});
+  await inbox.openMessage(original, inbox.account, 'INBOX');
+  assert.equal(original.seen, true);
+  assert.equal(inbox.messages.length, 0);
+  assert.equal(root.dataset.mailReading, 'true');
+  const actions = () => inbox.reader.children.find(node => node.attributes['aria-label'] === 'Acciones del mensaje').children;
+  responses.push({updated: 1});
+  actions().find(button => button.textContent === 'Marcar').click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(JSON.parse(requests.at(-1)[1].body).operation, 'flag');
+  assert.equal(inbox.isFlagged(original), true);
+  assert.ok(actions().some(button => button.textContent === 'Quitar marca'));
+  responses.push({updated: 1, destination: 'Trash'});
+  actions().find(button => button.textContent === 'Mover a papelera').click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(JSON.parse(requests.at(-1)[1].body).operation, 'trash');
+  assert.equal(root.dataset.mailReading, undefined);
+  assert.equal(inbox.renderFolderViews().find(view => view.id === 'trash').mailbox, 'Trash');
 
   console.log('Mail inbox cursors, unified accounts and sandbox rendering contracts passed');
 })().catch(error => {

@@ -39,6 +39,12 @@ if (!is_string($archivedCatalogId) || !preg_match('/\A[1-9][0-9]{0,18}\z/D', $ar
 $initialView = $archivedCatalogId !== '' ? 'inbox' : (($_GET['vista'] ?? '') === 'cuentas' ? 'accounts' : $launch['view']);
 $state = $launch['state'];
 $accountRemovalCsrf = '';
+$accountLabels = ['ready'=>'Configurada', 'pending'=>'Pendiente de verificación',
+    'reauth_required'=>'Requiere autorización', 'disabled'=>'Deshabilitada'];
+$registeredAddresses = [];
+foreach ($launch['accounts'] as $registered) {
+    $registeredAddresses[strtolower($registered['email'])] = true;
+}
 $accountRemoved = $session->get('mail_account_removed', false) === true;
 $session->remove('mail_account_removed');
 if ($state === 'available' && $launch['accounts'] !== []) {
@@ -50,6 +56,7 @@ if ($state === 'available' && $launch['accounts'] !== []) {
 }
 $customSetup=false;
 $institutionalMailboxes=[];
+$registeredInstitutional=[];
 $oauthProviders=[];
 if ($state==='available') {
     try {
@@ -81,6 +88,9 @@ if ($state==='available') {
         $mailPeriodicBackup=\ArcadeCloud\Drive\Mail\Archive\MailScheduledArchiveWorker::backupEnabled($settings);
         $customSetup=($settings['enabled']??false)===true && ($settings['desktop_setup_enabled']??false)===true && ($settings['providers']['custom']??false)===true;
         $institutionalMailboxes=\ArcadeCloud\Drive\Mail\Setup\MailInstitutionalEntitlements::forOwner($settings,$owner);
+        $registeredInstitutional = array_values(array_filter($institutionalMailboxes, static fn(string $address): bool =>
+            isset($registeredAddresses[strtolower($address)])));
+        $institutionalMailboxes = array_values(array_diff($institutionalMailboxes, $registeredInstitutional));
         foreach (['gmail','microsoft'] as $candidate) {
             try {
                 \ArcadeCloud\Drive\Mail\Setup\MailOAuthDesktopProfile::request($settings,$candidate);
@@ -128,9 +138,23 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
 <?php endif; ?>
 <section class="mail-panel mail-tools" data-mail-panel="tools" hidden>
   <h2>Herramientas</h2>
+  <?php if ($launch['accounts'] !== []): ?>
+    <section class="mail-connected-accounts" aria-labelledby="mail-connected-title">
+      <h3 id="mail-connected-title">Cuentas registradas</h3>
+      <ul class="mail-account-list">
+        <?php foreach ($launch['accounts'] as $registered): ?>
+          <li>
+            <strong><?= $e($registered['email']) ?></strong>
+            <span class="mail-account-state" data-state="<?= $e($registered['status']) ?>"><?= $e($accountLabels[$registered['status']]) ?></span>
+          </li>
+        <?php endforeach; ?>
+      </ul>
+      <button type="button" data-mail-view="accounts">Administrar cuentas</button>
+    </section>
+  <?php endif; ?>
 <?php if ($adminSetupCsrf !== '') require __DIR__ . '/admin-setup-view.php'; ?>
   <details data-mail-add-account>
-    <summary>Agregar cuenta</summary>
+    <summary><?= $launch['accounts'] !== [] ? '¿Quieres agregar otra cuenta?' : 'Agregar cuenta' ?></summary>
     <div class="mail-add-account-content">
       <p>Elige un proveedor para conectar un buzón.</p>
   <div class="mail-provider-grid" aria-label="Proveedores de correo">
@@ -142,6 +166,8 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
   <section class="mail-provider-details" data-mail-provider-panel="institutional" hidden><h3>Cuenta institucional</h3><p>Se requiere autorización administrativa y verificación del buzón existente. El envío institucional requiere que el administrador configure Amazon SES.</p>
 <?php if ($institutionalMailboxes!==[]): ?>
 <?php require __DIR__ . '/institutional-setup-view.php'; ?>
+<?php elseif ($registeredInstitutional !== []): ?>
+<p>Ya agregaste todos los buzones institucionales que tienes asignados.</p>
 <?php else: ?><p>No hay buzones institucionales autorizados para configurar.</p><?php endif; ?>
 </section>
   <section class="mail-provider-details" data-mail-provider-panel="gmail" hidden><h3>Gmail</h3><p>El acceso se realizará con autorización de Google, sin guardar la contraseña de Gmail. No se solicita tu contraseña.</p>
@@ -178,9 +204,7 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
   <li>
     <div class="mail-account-identity">
       <strong><?= $e($account['email']) ?></strong>
-      <span class="mail-account-state" data-state="<?= $e($account['status']) ?>"><?= $e(match ($account['status']) {
-          'ready'=>'Configurada', 'pending'=>'Pendiente de verificación', 'reauth_required'=>'Requiere autorización', 'disabled'=>'Deshabilitada',
-      }) ?></span>
+      <span class="mail-account-state" data-state="<?= $e($account['status']) ?>"><?= $e($accountLabels[$account['status']]) ?></span>
     </div>
     <?php if (($mailAutomaticArchive || $mailPeriodicBackup) && $runtimeCsrf !== '' && $account['status'] !== 'disabled') require __DIR__ . '/archive-preferences-view.php'; ?>
     <button type="button" class="mail-remove-button" data-mail-remove="<?= $e($account['id']) ?>"

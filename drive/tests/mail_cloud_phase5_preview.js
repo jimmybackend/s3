@@ -18,6 +18,8 @@ const html=fs.readFileSync('drive/mail/index.php','utf8');
 assert.ok(!html.includes('type="password"')&&!html.includes('<form'));
 assert.ok(html.includes('if ($customSetup)') && html.includes('custom-setup-view.php'));
 assert.ok(html.includes('mail-new-message') && html.includes('data-mail-open-admin'));
+assert.ok(html.includes('Cuentas registradas') && html.includes('¿Quieres agregar otra cuenta?'));
+assert.ok(html.includes('array_diff($institutionalMailboxes, $registeredInstitutional)'));
 assert.ok(html.includes('data-mail-add-account') && !html.includes('data-mail-panel="setup"'));
 assert.ok(html.includes('data-mail-remove-dialog') && html.includes('data-mail-remove-confirm'));
 const form=fs.readFileSync('drive/mail/custom-setup-view.php','utf8');

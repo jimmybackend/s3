@@ -7,6 +7,11 @@ use RuntimeException;
 /** Explicit message mutations in a fresh authenticated account session. */
 final class WritableImapSession extends ReadOnlyImapSession
 {
+    public function __construct(mixed $socket, MailEndpoint $endpoint, private readonly bool $institutional = false)
+    {
+        parent::__construct($socket, $endpoint);
+    }
+
     public static function validateAction(string $mailbox, int $uidValidity, array $uids, string $action, ?string $destination): void
     {
         self::validatePage($mailbox, 1, $uidValidity, 1);
@@ -56,7 +61,9 @@ final class WritableImapSession extends ReadOnlyImapSession
             };
             $this->command('UID STORE '.$uidSet.' '.$operation);
         }
-        return ['updated'=>count($uids)];
+        $result = ['updated'=>count($uids)];
+        if ($target !== null) $result['destination'] = $target;
+        return $result;
     }
 
     /** One immutable INBOX UID. Never runs an unscoped EXPUNGE. */
@@ -116,10 +123,8 @@ final class WritableImapSession extends ReadOnlyImapSession
             || strlen($messageId) > 254 || !preg_match('/\A<[^<>\x00-\x20\x7f]+@[^<>\x00-\x20\x7f]+>\z/D', $messageId)) {
             throw new RuntimeException('Invalid sent message copy.');
         }
-        $sent = array_values(array_filter($this->folders(), static fn(array $folder): bool =>
-            $folder['selectable'] && $folder['role'] === 'sent'));
-        if (count($sent) !== 1) return 'unavailable';
-        $folder = $sent[0]['name'];
+        $folder = $this->standardFolder('sent');
+        if ($folder === null) return 'unavailable';
         $this->mailboxState($folder);
         $searched = false;
         foreach ($this->command('UID SEARCH HEADER Message-ID "'.addcslashes($messageId, "\\\"").'"') as $row) {
@@ -168,14 +173,44 @@ final class WritableImapSession extends ReadOnlyImapSession
             if (preg_match('/^\* CAPABILITY (?:.* )?(?:MOVE|IMAP4REV2)(?: |$)/i', $row)) $supportsMove = true;
         }
         if (!$supportsMove) throw new RuntimeException('IMAP MOVE unavailable.');
-        $targets = [];
+        if ($action !== 'move') {
+            return $this->standardFolder($action) ?? throw new RuntimeException('IMAP destination unavailable or ambiguous.');
+        }
         foreach ($this->folders() as $folder) {
+            if ($folder['selectable'] && $folder['name'] === $destination) return $destination;
+        }
+        throw new RuntimeException('IMAP destination unavailable.');
+    }
+
+    private function standardFolder(string $role): ?string
+    {
+        $names = match ($role) {
+            'sent'=>['Sent', 'Sent Items', 'Sent Mail', 'Enviados'],
+            'trash'=>['Trash', 'Deleted Items', 'Papelera'],
+            'archive'=>['Archive', 'Archived', 'Archivados'],
+        };
+        $aliasesByName = array_map('strtolower', $names);
+        $folders = $this->folders();
+        $targets = [];
+        $aliases = [];
+        foreach ($folders as $folder) {
             if (!$folder['selectable']) continue;
-            if ($action === 'move' ? $folder['name'] === $destination : $folder['role'] === $action) {
-                $targets[] = $folder['name'];
+            if ($folder['role'] === $role) $targets[] = $folder['name'];
+            $parts = $folder['delimiter'] ? explode($folder['delimiter'], $folder['name']) : [$folder['name']];
+            $leaf = strtolower(end($parts));
+            if ($folder['role'] === null && in_array($leaf, $aliasesByName, true)) {
+                $aliases[] = $folder['name'];
             }
         }
-        if (count($targets) !== 1) throw new RuntimeException('IMAP destination unavailable or ambiguous.');
-        return $targets[0];
+        $targets = $targets ?: $aliases;
+        if (count($targets) === 1) return $targets[0];
+        if ($targets !== [] || !$this->institutional) return null;
+
+        $name = $names[0];
+        foreach ($folders as $folder) {
+            if (strcasecmp($folder['name'], $name) === 0) return null;
+        }
+        $this->command('CREATE '.$this->mailbox($name));
+        return $name;
     }
 }

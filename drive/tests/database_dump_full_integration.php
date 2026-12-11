@@ -31,6 +31,9 @@ $statements = [
         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
         code VARCHAR(40) NOT NULL,
         payload VARCHAR(255) NULL,
+        binary_payload BLOB NOT NULL,
+        unicode_payload TEXT NULL,
+        flags BIT(64) NOT NULL,
         code_len INT AS (CHAR_LENGTH(code)) STORED,
         PRIMARY KEY (id),
         UNIQUE KEY uq_parent_code (code),
@@ -44,9 +47,9 @@ $statements = [
         KEY idx_child_parent (parent_id),
         CONSTRAINT fk_child_parent FOREIGN KEY (parent_id) REFERENCES parent(id) ON DELETE CASCADE
     ) ENGINE=InnoDB",
-    "INSERT INTO parent(code,payload) VALUES
-        ('alpha','quote '' slash \\\\ newline\\nvalue'),
-        ('beta',NULL)",
+    "INSERT INTO parent(code,payload,binary_payload,unicode_payload,flags) VALUES
+        ('alpha','quote '' slash \\\\ newline\\nvalue',X'00FFAC27225C0D0A1A',CONVERT(X'C3B1F09F9982C2ADE2808A' USING utf8mb4),18446744073709551615),
+        ('beta',NULL,X'',NULL,0)",
     "CREATE VIEW v_parent AS SELECT id, code, code_len FROM parent",
     "CREATE VIEW v_nested AS SELECT code, code_len FROM v_parent WHERE code_len > 0",
     "CREATE PROCEDURE p_echo(IN p_value INT) SELECT p_value AS echoed",
@@ -102,6 +105,10 @@ if (!is_file($dumpPath) || filesize($dumpPath) <= 0) {
 }
 
 $content = (string)file_get_contents($dumpPath);
+if (preg_match('//u', $content) !== 1) {
+    fwrite(STDERR, "The generated backup is not valid UTF-8.\n");
+    exit(1);
+}
 foreach ([
     'PRIMARY KEY',
     'UNIQUE KEY',
@@ -114,6 +121,7 @@ foreach ([
     'FUNCTION',
     'TRIGGER',
     'EVENT',
+    "X'00FFAC27225C0D0A1A'",
     '-- Status: COMPLETE',
 ] as $needle) {
     if (stripos($content, $needle) === false) {

@@ -4,11 +4,14 @@ declare(strict_types=1);
 namespace ArcadeCloud\Drive\Application;
 
 use ArcadeCloud\Drive\Aws\FileRecordLocator;
+use Aws\S3\Exception\S3Exception;
 use Aws\S3\S3Client;
 use RuntimeException;
 
 final class TextFileService
 {
+    private const PAGE_BYTES = 10 * 1024 * 1024;
+
     private const EDITABLE_EXTENSIONS = [
         'txt','srt','vtt','md','markdown','html','htm','css','js','mjs','php','phtml','py',
         'json','csv','sql','jas','xml','yaml','yml','ini','cfg','conf','log'
@@ -21,7 +24,7 @@ final class TextFileService
     ) {
     }
 
-    public function read(int $userId, string $key): array
+    public function read(int $userId, string $key, ?int $page = null, string $expectedEtag = ''): array
     {
         $key = $this->validateKey($key);
         $this->assertEditable($key);
@@ -35,15 +38,83 @@ final class TextFileService
             throw new RuntimeException('Este archivo no parece ser de texto editable.');
         }
 
-        $object = $this->s3->getObject(['Bucket' => $this->bucket, 'Key' => $realKey]);
-        return [
+        $data = [
             'id' => (int)$file['id_'],
             'nombre' => $name,
             'key_s3' => $realKey,
-            'contenido' => (string)$object['Body'],
             'contentType' => $contentType,
             'lenguaje' => $this->detectLanguage($name),
         ];
+
+        $request = ['Bucket' => $this->bucket, 'Key' => $realKey];
+        if ($page === null) {
+            $data['contenido'] = (string)$this->s3->getObject($request)['Body'];
+            return $data;
+        }
+
+        $size = (int)$head['ContentLength'];
+        $pageCount = intdiv(max(0, $size - 1), self::PAGE_BYTES) + 1;
+        $etag = (string)$head['ETag'];
+        if ($expectedEtag !== '' && $etag !== $expectedEtag) {
+            throw new RuntimeException('El archivo cambió. Vuelve a abrirlo para continuar.', 409);
+        }
+        if ($page < 1 || $page > $pageCount) {
+            throw new RuntimeException('El bloque solicitado no existe.', 416);
+        }
+
+        $data['paginacion'] = ['bloque' => $page, 'total' => $pageCount, 'etag' => $etag];
+        $data['contenido'] = '';
+        if ($size > 0) {
+            $start = ($page - 1) * self::PAGE_BYTES;
+            $end = min($size, $start + self::PAGE_BYTES);
+            $data['contenido'] = $this->readPage($request, $etag, $size, $start, $end);
+        }
+        return $data;
+    }
+
+    private function readPage(array $request, string $etag, int $size, int $start, int $end): string
+    {
+        // Read one preceding byte for CRLF and up to three trailing bytes for UTF-8.
+        $rangeStart = max(0, $start - 1);
+        $rangeEnd = min($size - 1, $end + 2);
+        try {
+            $object = $this->s3->getObject($request + [
+                'Range' => "bytes={$rangeStart}-{$rangeEnd}",
+                'IfMatch' => $etag,
+            ]);
+        } catch (S3Exception $error) {
+            if ($error->getStatusCode() === 412) {
+                throw new RuntimeException('El archivo cambió. Vuelve a abrirlo para continuar.', 409, $error);
+            }
+            throw $error;
+        }
+
+        if ((int)$object['ContentLength'] !== $rangeEnd - $rangeStart + 1) {
+            throw new RuntimeException('El almacenamiento no devolvió el bloque solicitado.');
+        }
+        $content = (string)$object['Body'];
+        $from = $start - $rangeStart;
+        $to = $end - $rangeStart;
+        if ($from !== 0) {
+            if ($content[0] === "\r" && $content[$from] === "\n") {
+                $from++;
+            }
+            while (isset($content[$from]) && (ord($content[$from]) & 0xC0) === 0x80) {
+                $from++;
+            }
+        }
+        if (isset($content[$to]) && $content[$to - 1] === "\r" && $content[$to] === "\n") {
+            $to++;
+        }
+        while (isset($content[$to]) && (ord($content[$to]) & 0xC0) === 0x80) {
+            $to++;
+        }
+
+        $page = substr($content, $from, $to - $from);
+        if (preg_match('//u', $page) !== 1) {
+            throw new RuntimeException('El bloque contiene texto que no está codificado en UTF-8.', 422);
+        }
+        return $page;
     }
 
     public function save(int $userId, string $key, string $content): array

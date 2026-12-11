@@ -38,7 +38,13 @@ final class TextEditorController extends AbstractJsonController
                 }
                 $session->closeWrite();
             }
-            $data = $service->read($userId, $key, $page, $this->request->queryString('etag'));
+            $data = $service->read(
+                $userId,
+                $key,
+                $page,
+                $this->request->queryString('etag'),
+                $this->request->queryString('codificacion', 'auto')
+            );
             if ($page !== null) $data['csrf'] = $csrf;
             JsonResponse::send(['estado'=>'ok','data'=>$data]);
         } catch (\Throwable $error) {

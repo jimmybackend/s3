@@ -48,7 +48,11 @@ function screen(total) {
                 json: async () => ({
                     estado: 'ok',
                     data: {
-                        paginacion: { bloque: page, total, etag: '"test"', inicioByte: 0 },
+                        paginacion: {
+                            bloque: page, total, etag: '"test"', inicioByte: 0,
+                            codificacion: query.get('codificacion') || 'UTF-8',
+                            soloLectura: Boolean(control.legacy && page === total),
+                        },
                         csrf: 'fixture',
                         lenguaje: 'sql', nombre: 'test.sql', contenido: 'Block ' + page,
                     },
@@ -87,15 +91,33 @@ function screen(total) {
     assert.match(get('blockPosition').textContent, /Bloque 4 de 4/);
     await get('previousBlock').click();
     assert.equal(model.value, 'Block 3');
-    assert.match(fetched.at(-1), /bloque=3&etag=%22test%22/);
+    assert.match(fetched.at(-1), /bloque=3&etag=%22test%22&codificacion=UTF-8/);
     vm.runInContext("cambiosPorBloque.set(3, [{ inicioByte: 10, finByte: 11, texto: 'Z' }]);", context);
     await vm.runInContext('guardar()', context);
     assert.equal(fetched.filter(url => url === 'guardar_bloques_texto.php').length, 1);
     assert.equal(get('blockPosition').textContent, 'Bloque 3 de 4 · Buscar en este bloque');
+    control.legacy = true;
+    await get('nextBlock').click();
+    assert.equal(model.value, 'Block 4');
+    assert.equal(model.options.readOnly, true);
+    assert.equal(model.options.padding.bottom, 84);
+    assert.equal(get('blockPosition').textContent, 'Bloque 4 de 4 · Solo lectura');
+    assert.match(get('status').textContent, /\\xNN/);
+    const select = get('encodingSelect');
+    select.value = 'Windows-1252';
+    await select.change();
+    assert.match(fetched.at(-1), /codificacion=Windows-1252/);
+    assert.match(get('status').textContent, /Windows-1252/);
+    select.value = 'auto';
+    await select.change();
+    assert.doesNotMatch(fetched.at(-1), /codificacion=/);
+    await get('previousBlock').click();
+    assert.equal(model.options.readOnly, false);
 
     const small = screen(1);
     await vm.runInContext('cargarArchivo()', small.context);
     assert.equal(small.get('blockNavigation').hidden, true);
+    assert.equal(small.model.options.padding.bottom, 0);
     assert.equal(small.control.disabled, false);
     assert.equal(small.model.options.readOnly, false);
     const draft = new (vm.runInContext('window.EditorRangeDraft', context))('\uFEFFAá\r\n🙂\nZ', 0);

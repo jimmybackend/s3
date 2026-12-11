@@ -122,7 +122,6 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
     <summary><span aria-hidden="true">☰</span> Herramientas</summary>
     <nav aria-label="Navegación de Correo">
       <button type="button" data-mail-view="inbox" aria-pressed="true">Bandeja de entrada</button>
-      <?php if ($submissionCsrf !== ''): ?><button type="button" data-mail-view="drafts" aria-pressed="false">Borradores</button><?php endif; ?>
       <button type="button" data-mail-view="accounts" aria-pressed="false">Mis cuentas</button>
       <button type="button" data-mail-view="tools" aria-pressed="false">Herramientas</button>
     </nav>
@@ -131,7 +130,7 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
 <?php if ($runtimeCsrf !== ''): require __DIR__ . '/inbox-view.php'; else: ?>
 <main class="mail-layout" data-mail-panel="inbox">
 <nav class="mail-folders" aria-label="Carpetas previstas">
-<h2>Correo</h2><span>Mis cuentas</span><span>Recibidos</span><span>Enviados</span><span>Borradores</span><span>Archivados</span><span>Papelera</span>
+<h2>Correo</h2><span>Mis cuentas</span><span>Recibidos</span><span>Enviados</span><?php if ($submissionCsrf !== ''): ?><button type="button" data-mail-view="drafts" aria-pressed="false">Borradores</button><?php else: ?><span>Borradores</span><?php endif; ?><span>Archivados</span><span>Papelera</span>
 </nav>
 <section class="mail-list"><h2>Bandeja de entrada</h2><p><?= $state==='disabled'?'El módulo todavía no está habilitado.':($state==='available'?'La lectura de mensajes se integrará en una fase posterior.':'Configuración o registro de cuentas no disponible. Consulta al administrador.') ?></p></section>
 <section class="mail-reader"><h2>Bienvenido a Correo</h2><p>La aplicación se carga de forma independiente del escritorio. La lectura y el envío de mensajes se incorporarán en las siguientes fases.</p><p>No se han consultado buzones ni enviado mensajes.</p></section>

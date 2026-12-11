@@ -237,9 +237,8 @@ class MailInbox {
     const used = new Set();
     const hasDrafts = Boolean(this.document.querySelector('[data-mail-submission]'));
     const views = standard
-      .filter(([id]) => !this.unified || ['inbox','unread','read','flagged','drafts'].includes(id))
+      .filter(([id]) => (!hasDrafts || id !== 'drafts') && (!this.unified || ['inbox','unread','read','flagged','drafts'].includes(id)))
       .map(([id, label]) => {
-        if (id === 'drafts' && hasDrafts) return {id, label, source: 'drafts'};
         const filter = ['read','unread','flagged'].includes(id) ? id : 'all';
         const mailbox = filter === 'all' ? this.availableFolders.find(folder => folder.role === id)?.name : inbox;
         if (mailbox) {

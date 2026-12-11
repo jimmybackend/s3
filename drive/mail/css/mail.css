@@ -207,3 +207,7 @@ button:focus-visible{outline:3px solid #0866ad;outline-offset:2px}
 @media (max-width: 720px) {
   .mail-inbox .mail-folders [data-inbox-folders] button { min-height: 44px; }
 }
+
+.mail-connected-accounts { padding: 12px 14px; border: 1px solid #cbd9e7; border-radius: 8px; background: #fff; }
+.mail-connected-accounts h3, .mail-connected-accounts ul { margin-top: 0; }
+.mail-reader [aria-label="Acciones del mensaje"] { margin-block: 8px; }

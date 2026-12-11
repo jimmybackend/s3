@@ -155,6 +155,13 @@ def run(mode, context, ca):
                                 assert reader.read(len(EML)) == EML
                                 expect(b"\r\n")
                                 send(tag + b" OK append completed\r\n")
+                        command(b"CAPABILITY", b"* CAPABILITY IMAP4rev1 MOVE\r\n")
+                        command(b"CAPABILITY", b"* CAPABILITY IMAP4rev1 MOVE\r\n")
+                        command(b'LIST "" "*"', b'* LIST () "/" "INBOX"\r\n')
+                        command(b'CREATE "Trash"', b"")
+                        command(b'SELECT "INBOX"', single_mailbox)
+                        command(b"UID FETCH 42 (UID)", b"* 1 FETCH (UID 42)\r\n")
+                        command(b'UID MOVE 42 "Trash"', b"")
                     else:
                         send(b"220 mail.example.org ready\r\n")
                         expect(b"EHLO localhost\r\n")

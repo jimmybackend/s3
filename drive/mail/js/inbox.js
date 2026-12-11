@@ -230,17 +230,17 @@ class MailInbox {
     const inbox = this.availableFolders.find(folder => folder.role === 'inbox')?.name;
     const standard = [
       ['inbox', this.unified ? 'Bandeja unificada' : 'Bandeja de entrada'],
-      ['unread', 'Sin leer'], ['read', 'Leídos'], ['drafts', 'Borradores'],
+      ['unread', 'Sin leer'], ['read', 'Leídos'], ['flagged', 'Marcados'], ['drafts', 'Borradores'],
       ['sent', 'Enviados'], ['scheduled', 'Programados'], ['archive', 'Archivados'],
       ['junk', 'Spam'], ['trash', 'Papelera'],
     ];
     const used = new Set();
     const hasDrafts = Boolean(this.document.querySelector('[data-mail-submission]'));
     const views = standard
-      .filter(([id]) => !this.unified || ['inbox','unread','read','drafts'].includes(id))
+      .filter(([id]) => !this.unified || ['inbox','unread','read','flagged','drafts'].includes(id))
       .map(([id, label]) => {
         if (id === 'drafts' && hasDrafts) return {id, label, source: 'drafts'};
-        const filter = id === 'read' || id === 'unread' ? id : 'all';
+        const filter = ['read','unread','flagged'].includes(id) ? id : 'all';
         const mailbox = filter === 'all' ? this.availableFolders.find(folder => folder.role === id)?.name : inbox;
         if (mailbox) {
           used.add(mailbox);
@@ -343,6 +343,7 @@ class MailInbox {
     this.currentView = null;
     this.history?.setAttribute('aria-current', 'false');
     this.folder = null;
+    this.activeIdentity = this.activeMessage = null;
     this.search = '';
     this.filter = 'all';
     this.searchForm.reset();
@@ -417,6 +418,7 @@ class MailInbox {
   }
 
   clearMessages() {
+    this.activeIdentity = this.activeMessage = null;
     this.selectedUids.clear();
     this.actions.hidden = true;
     this.applyButton.disabled = true;
@@ -494,7 +496,10 @@ class MailInbox {
     const button = this.element('button');
     button.type = 'button';
     button.classList.toggle('mail-unread', !message.seen);
-    const summary = [message.date, this.fileSize(message.size), message.has_attachments ? 'Posibles adjuntos' : ''];
+    button.dataset.mailMessage = this.messageIdentity(account, mailbox, message);
+    button.setAttribute('aria-current', String(button.dataset.mailMessage === this.activeIdentity));
+    if (button.dataset.mailMessage === this.activeIdentity) this.activeMessage = button;
+    const summary = [message.date, this.fileSize(message.size), message.has_attachments ? 'Posibles adjuntos' : '', this.isFlagged(message) ? 'Marcado' : ''];
     if (this.unified) summary.unshift(account.email);
     button.append(
       this.element('strong', message.subject || 'Sin asunto'),
@@ -554,6 +559,8 @@ class MailInbox {
       ...this.accountFields, mailbox: this.folder, uid_validity: this.uidValidity,
       uids: [...this.selectedUids], operation, destination,
     });
+    this.rememberDestination(operation, result.destination);
+    delete this.root.dataset.mailReading;
     this.selectedUids.clear();
     this.updateActionButton();
     await this.waitBetweenRequests();
@@ -619,6 +626,7 @@ class MailInbox {
     this.activeMessage?.removeAttribute('aria-current');
     button?.setAttribute('aria-current', 'true');
     this.activeMessage = button;
+    this.activeIdentity = this.messageIdentity(account, mailbox, message);
     this.showReader(this.element('p', 'Abriendo mensaje…'));
     let preview;
     try {
@@ -635,7 +643,84 @@ class MailInbox {
       this.status.textContent = '';
       return;
     }
+    if (preview.seen === true && !message.seen) {
+      message.seen = true;
+      this.syncMessageList(message);
+    }
     this.renderPreview(preview, message, account, mailbox);
+    if (preview.seen === false && !message.seen) {
+      this.readerStatus.textContent = 'El mensaje se abrió, pero el servidor no confirmó la marca de leído.';
+    }
+  }
+
+  messageIdentity(account, mailbox, message) {
+    return JSON.stringify([account.id, mailbox, message.uid_validity, message.uid]);
+  }
+
+  isFlagged(message) {
+    return (message.flags || []).some(flag => flag.toLowerCase() === '\\flagged');
+  }
+
+  syncMessageList(message, moved = false) {
+    if (moved || (this.filter === 'unread' && message.seen) || (this.filter === 'read' && !message.seen)
+      || (this.filter === 'flagged' && !this.isFlagged(message))) {
+      this.messages = this.messages.filter(entry => entry.message !== message);
+      this.selectedUids.delete(message.uid);
+      this.activeIdentity = null;
+      this.updateActionButton();
+    }
+    this.activeMessage = null;
+    this.renderMessages();
+  }
+
+  rememberDestination(operation, destination) {
+    if (!destination || !['archive', 'trash'].includes(operation)
+      || this.availableFolders.some(folder => folder.name === destination)) return;
+    this.availableFolders.push({name: destination, role: operation});
+    this.renderFolderViews();
+  }
+
+  addMessageActions(preview, message, account, mailbox) {
+    const actions = this.element('div');
+    actions.className = 'mail-compose-controls';
+    actions.setAttribute('aria-label', 'Acciones del mensaje');
+    const currentRole = this.availableFolders.find(folder => folder.name === mailbox)?.role;
+    const flagged = this.isFlagged(message);
+    const entries = [
+      [flagged ? 'unflag' : 'flag', flagged ? 'Quitar marca' : 'Marcar', true],
+      [message.seen ? 'unread' : 'read', message.seen ? 'Marcar como no leído' : 'Marcar como leído', true],
+      ['archive', 'Archivar', currentRole !== 'archive'],
+      ['trash', 'Mover a papelera', currentRole !== 'trash'],
+    ];
+    for (const [operation, label, available] of entries) {
+      if (!available) continue;
+      const button = this.element('button', label);
+      button.type = 'button';
+      button.addEventListener('click', () => this.run(async () => {
+        const result = await this.request('update', {
+          account: account.id, revision: account.revision, mailbox, uid_validity: message.uid_validity,
+          uids: [message.uid], operation, destination: null,
+        });
+        const moved = operation === 'archive' || operation === 'trash';
+        this.rememberDestination(operation, result.destination);
+        if (operation === 'read' || operation === 'unread') message.seen = operation === 'read';
+        if (operation === 'flag' || operation === 'unflag') {
+          message.flags = (message.flags || []).filter(flag => flag.toLowerCase() !== '\\flagged');
+          if (operation === 'flag') message.flags.push('\\Flagged');
+        }
+        this.syncMessageList(message, moved);
+        if (moved) {
+          this.reader.replaceChildren(this.element('p', 'Selecciona un mensaje para leerlo.'));
+          this.returnToMessages();
+          this.status.textContent = operation === 'trash' ? 'Mensaje movido a Papelera.' : 'Mensaje archivado.';
+        } else {
+          this.renderPreview(preview, message, account, mailbox);
+          this.status.textContent = 'Estado del mensaje actualizado.';
+        }
+      }));
+      actions.append(button);
+    }
+    this.reader.append(actions);
   }
 
   showReader(...content) {
@@ -663,6 +748,7 @@ class MailInbox {
     if (account && preview.reply && this.document.querySelector('[data-mail-view="compose"]')) {
       this.addComposeActions(account, preview);
     }
+    if (account?.status === 'ready') this.addMessageActions(preview, message, account, mailbox);
     for (const [field, label] of [['from','De'],['to','Para'],['cc','CC'],['date','Fecha']]) {
       if (preview.headers[field]) this.reader.append(this.element('p', label + ' · ' + preview.headers[field]));
     }

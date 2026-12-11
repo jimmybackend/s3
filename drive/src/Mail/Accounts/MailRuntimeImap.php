@@ -45,7 +45,7 @@ final class MailRuntimeImap
     {
         if (!class_exists(\Dom\HTMLDocument::class)) throw new MailReaderUnavailable('dom');
         return $this->messageOperation($id, $revision, $mailbox, $uidValidity, $uid,
-            static fn(MailMessageReader $reader, mixed $source): array => $reader->preview($source));
+            static fn(MailMessageReader $reader, mixed $source): array => $reader->preview($source), true);
     }
 
     public function attachment(int $id, int $revision, string $mailbox, int $uidValidity, int $uid, string $partId): array
@@ -65,23 +65,32 @@ final class MailRuntimeImap
         }
     }
 
-    private function messageOperation(int $id, int $revision, string $mailbox, int $uidValidity, int $uid, callable $read): array
+    private function messageOperation(int $id, int $revision, string $mailbox, int $uidValidity, int $uid, callable $read, bool $markViewed = false): array
     {
         ReadOnlyImapSession::validatePage($mailbox, $uid, $uidValidity, 1);
         foreach (['mailparse', 'mbstring'] as $extension) {
             if (!extension_loaded($extension)) throw new MailReaderUnavailable($extension);
         }
-        return $this->run($id, $revision, static function (ImapTransport $session) use ($mailbox, $uidValidity, $uid, $read): array {
+        return $this->run($id, $revision, static function (ImapTransport $session) use ($mailbox, $uidValidity, $uid, $read, $markViewed): array {
             $source = tmpfile();
             if ($source === false) throw new RuntimeException('Mail message spool unavailable.');
             try {
                 $session->fetchRaw($mailbox, $uidValidity, $uid, $source, MailMessageReader::RAW_LIMIT);
                 rewind($source);
-                return $read(new MailMessageReader(new MailparseMimeDecoder()), $source);
+                $result = $read(new MailMessageReader(new MailparseMimeDecoder()), $source);
+                if ($markViewed && $session instanceof WritableImapSession) {
+                    try {
+                        $session->updateMessages($mailbox, $uidValidity, [$uid], 'read', null);
+                        $result['seen'] = true;
+                    } catch (RuntimeException) {
+                        $result['seen'] = false;
+                    }
+                }
+                return $result;
             } finally {
                 fclose($source);
             }
-        });
+        }, $markViewed);
     }
 
     public function archiveWindow(int $id, int $revision, string $mailbox, ?int $validity, int $after): array
@@ -154,7 +163,7 @@ final class MailRuntimeImap
                 }
                 $session=null;
                 try {
-                    $session=$writable ? new WritableImapSession($socket,$endpoint) : new ReadOnlyImapSession($socket,$endpoint);
+                    $session=$writable ? new WritableImapSession($socket,$endpoint,$provider==='institutional') : new ReadOnlyImapSession($socket,$endpoint);
                     $session->authenticate($mode,$identity,$secret);
                     return $session;
                 } catch (\Throwable $e) {

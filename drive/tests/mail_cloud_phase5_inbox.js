@@ -6,9 +6,14 @@ function element() {
   return {
     children: [],
     attributes: {},
+    dataset: {},
     classList: {add() {}, toggle() {}},
     focus() { this.focused = true; },
     addEventListener(type, handler) { this[type] = handler; },
+    elements: {filter: {value: 'all'}, operation: {value: 'read'}},
+    reset() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
     removeAttribute(key) { delete this.attributes[key]; },
     setAttribute(key, value) { this.attributes[key] = value; },
     append(...items) { this.children.push(...items); },
@@ -129,6 +134,29 @@ const Inbox = vm.runInContext('MailInbox', context);
   assert.deepEqual(JSON.parse(requests.at(-1)[1].body), {
     action: 'history_archive_attachment', catalog_id: '95', part_id: '1.2',
   });
+  inbox.unified = false;
+  responses.push([
+    {name: 'Spam', selectable: true}, {name: 'INBOX', selectable: true, role: 'inbox'},
+    {name: 'Archive', selectable: true, role: 'archive'}, {name: 'Support', selectable: true},
+  ], {uid_validity: 7, next_before_uid: null, messages: []});
+  await inbox.loadFolders();
+  assert.deepEqual(inbox.folders.children.map(row => row.children[0].textContent),
+    ['Bandeja de entrada', 'Sin leer', 'Leídos', 'Borradores', 'Enviados', 'Programados', 'Archivados', 'Spam', 'Papelera', 'Support']);
+  const views = inbox.renderFolderViews();
+  responses.push({uid_validity: 7, next_before_uid: null, messages: []});
+  await inbox.openFolderView(views.find(view => view.id === 'read'));
+  assert.equal(JSON.parse(requests.at(-1)[1].body).filter, 'read');
+
+  responses.push({before: '21', messages: []}, {before: null, messages: []});
+  await inbox.openFolderView(views.find(view => view.id === 'sent'));
+  assert.deepEqual(JSON.parse(requests.at(-1)[1].body), {action: 'sent_history', before: null, account: inbox.account.id});
+  await inbox.loadHistory(false);
+  assert.deepEqual(JSON.parse(requests.at(-1)[1].body), {action: 'sent_history', before: '21', account: inbox.account.id});
+  const count = requests.length;
+  await inbox.openFolderView(views.find(view => view.id === 'scheduled'));
+  assert.match(inbox.status.textContent, /no ofrece/);
+  assert.equal(requests.length, count);
+
   console.log('Mail inbox cursors, unified accounts and sandbox rendering contracts passed');
 })().catch(error => {
   console.error(error);

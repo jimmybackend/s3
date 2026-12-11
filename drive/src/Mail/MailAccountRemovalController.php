@@ -36,7 +36,8 @@ final class MailAccountRemovalController
             }
             $value = $input['account'] ?? null;
             $accountId = is_string($value) && preg_match('/\A[1-9][0-9]{0,18}\z/D', $value) ? (int)$value : 0;
-            if (!is_array($input) || count($input) !== 1 || $accountId < 1 || (string)$accountId !== $value) {
+            if (!is_array($input) || count($input) !== 2 || ($input['acknowledge'] ?? null) !== true
+                || $accountId < 1 || (string)$accountId !== $value) {
                 throw new RuntimeException('Solicitud inválida.', 400);
             }
 

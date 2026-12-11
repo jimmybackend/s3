@@ -21,7 +21,7 @@ try {
     $status = $error instanceof RuntimeException && in_array($code, [400,401,403,404,405,415,429], true) ? $code : 503;
     http_response_code($status);
     $response = ['ok'=>false, 'message'=>match ($status) {
-        400, 415 => 'La solicitud para eliminar la cuenta es inválida.',
+        400, 415 => 'Confirma que aceptas las consecuencias antes de eliminar la cuenta. Si el aviso no aparece, recarga Correo.',
         401 => 'Inicia sesión nuevamente en ArcadeCloud.',
         403, 405 => 'La solicitud no está autorizada. Recarga Correo.',
         404 => 'La cuenta ya no está disponible.',

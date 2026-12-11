@@ -47,7 +47,9 @@ final class MailInboxController
             $session->closeWrite();
         }
         if ($request['action'] === 'accounts') return $this->accounts($owner, $config['providers'] ?? []);
-        if ($request['action'] === 'history') return $this->archive->history($owner, $request['before']);
+        if (in_array($request['action'], ['history','sent_history'], true)) {
+            return $this->archive->history($owner, $request['before'], $request['account'] ?? null);
+        }
         if (in_array($request['action'], ['history_preview','history_attachment'], true)) {
             return (new MailRuntimeCapacity($this->db))->run($owner, function () use ($owner, $request, $sendAttachment): array {
                 $part = $request['part_id'] ?? null;

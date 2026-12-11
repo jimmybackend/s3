@@ -34,9 +34,10 @@ final class MailHistoryIndex
         }
     }
 
-    public function page(?int $before): array
+    public function page(?int $before, ?int $sentAccount = null): array
     {
         $cursor = $before ?? PHP_INT_MAX;
+        $sent = $sentAccount !== null ? " AND h.account_id=? AND h.direction='sent'" : '';
         $stmt = $this->db->prepare("SELECT h.catalog_id,h.account_id,h.subject,h.sender,h.date_label,h.direction,a.email,f.Ruta AS route
             FROM MailCloudHistory h
             LEFT JOIN MailCloudAccounts a ON a.owner_id=h.owner_id AND a.id=h.account_id
@@ -44,11 +45,12 @@ final class MailHistoryIndex
                  AND o.source_id=h.source_id AND o.catalog_id=h.catalog_id
             JOIN FileS3 f ON f.id_=h.catalog_id AND f.user_id_=h.owner_id AND f.Found=1
                  AND f.Ruta=o.route AND f.Encriptado=o.object_name AND f.AccessType<>'secure'
-            WHERE h.owner_id=? AND h.catalog_id<? ORDER BY h.catalog_id DESC LIMIT 26");
+            WHERE h.owner_id=? AND h.catalog_id<?$sent ORDER BY h.catalog_id DESC LIMIT 26");
         if (!$stmt) throw new RuntimeException('Mail history listing unavailable.');
         try {
             $owner = $this->owner;
-            $stmt->bind_param('ii', $owner, $cursor);
+            if ($sentAccount === null) $stmt->bind_param('ii', $owner, $cursor);
+            else $stmt->bind_param('iii', $owner, $cursor, $sentAccount);
             if (!$stmt->execute()) throw new RuntimeException('Mail history listing unavailable.');
             $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
             $page = array_slice($rows, 0, 25);

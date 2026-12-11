@@ -46,7 +46,10 @@ class MailInbox {
     this.folderRefresh.addEventListener('click', () => this.run(() => this.loadFolders()));
     this.refresh.addEventListener('click', () => this.run(() => this.historyMode ? this.loadHistory(true) : this.loadPage(true)));
     this.more.addEventListener('click', () => this.run(() => this.historyMode ? this.loadHistory(false) : this.loadPage(false)));
-    this.history?.addEventListener('click', () => this.run(() => this.loadHistory(true)));
+    this.history?.addEventListener('click', () => this.run(() => {
+      this.collapseSidebar();
+      return this.loadHistory(true, null);
+    }));
     this.sort.addEventListener('change', () => {
       this.renderMessages();
       this.closeOptions();
@@ -167,8 +170,9 @@ class MailInbox {
     this.folderRefresh.hidden = this.account?.status !== 'ready';
     this.showAccountStatus();
     if (this.unified) {
-      this.openFolder('INBOX', 'Bandeja unificada');
-      await this.loadPage(true);
+      this.availableFolders = [{name: 'INBOX', role: 'inbox'}];
+      const views = this.renderFolderViews();
+      await this.openFolderView(views[0]);
       return;
     }
     if (!this.account) return;
@@ -188,41 +192,78 @@ class MailInbox {
 
   async loadFolders() {
     const folders = await this.request('folders', this.accountFields);
-    const labels = {
-      inbox: 'Bandeja de entrada', sent: 'Enviados', drafts: 'Borradores',
-      archive: 'Archivados', junk: 'Correo no deseado', trash: 'Papelera',
-    };
     const aliases = new Map([
-      ['sent', 'sent'], ['sent items', 'sent'], ['sent mail', 'sent'], ['enviados', 'sent'],
+      ['inbox', 'inbox'], ['sent', 'sent'], ['sent items', 'sent'], ['sent mail', 'sent'], ['enviados', 'sent'],
       ['drafts', 'drafts'], ['borradores', 'drafts'],
       ['archive', 'archive'], ['archived', 'archive'], ['archivados', 'archive'],
-      ['junk', 'junk'], ['spam', 'junk'], ['correo no deseado', 'junk'],
+      ['junk', 'junk'], ['junk email', 'junk'], ['spam', 'junk'], ['correo no deseado', 'junk'],
       ['trash', 'trash'], ['deleted items', 'trash'], ['papelera', 'trash'],
+      ['scheduled', 'scheduled'], ['scheduled send', 'scheduled'], ['programados', 'scheduled'],
     ]);
-    const order = Object.keys(labels);
-    const listed = folders.filter(folder => folder.selectable).map(folder => {
-      const leaf = (folder.delimiter ? folder.name.split(folder.delimiter).at(-1) : folder.name).toLowerCase();
+    this.availableFolders = folders.filter(folder => folder.selectable).map(folder => {
+      const leaf = (folder.delimiter ? folder.name.split(folder.delimiter).at(-1) : folder.name).trim().toLowerCase();
       return {...folder, role: folder.role || aliases.get(leaf)};
     });
-    const priority = folder => order.includes(folder.role) ? order.indexOf(folder.role) : order.length;
-    this.availableFolders = listed.sort((a, b) => priority(a) - priority(b));
-    this.folders.replaceChildren();
-    for (const folder of this.availableFolders) {
-      this.addFolderButton(folder.name, labels[folder.role] || folder.name);
+    const current = this.currentView;
+    const views = this.renderFolderViews();
+    if (current) {
+      const updated = views.find(view => view.id === current.id);
+      if (updated && (updated.mailbox || updated.source !== 'unavailable')) {
+        if (updated.source === current.source && updated.mailbox === current.mailbox) {
+          this.status.textContent = 'Carpetas actualizadas.';
+          return;
+        }
+        await this.waitBetweenRequests();
+        await this.openFolderView(updated);
+        return;
+      }
     }
-
-    if (this.availableFolders.some(folder => folder.name === this.folder)) {
+    if (this.historyMode && !this.historyView) {
       this.status.textContent = 'Carpetas actualizadas.';
       return;
     }
-    this.resetFolder();
-    const inbox = this.availableFolders.find(folder => folder.role === 'inbox');
-    if (inbox) {
-      this.openFolder(inbox.name, labels.inbox);
-      await this.waitBetweenRequests();
-      await this.loadPage(true);
-    } else {
-      this.status.textContent = listed.length ? 'Selecciona una carpeta.' : 'No hay carpetas disponibles.';
+    await this.waitBetweenRequests();
+    await this.openFolderView(views.find(view => view.id === 'inbox'));
+  }
+
+  renderFolderViews() {
+    const inbox = this.availableFolders.find(folder => folder.role === 'inbox')?.name;
+    const standard = [
+      ['inbox', this.unified ? 'Bandeja unificada' : 'Bandeja de entrada'],
+      ['unread', 'Sin leer'], ['read', 'Leídos'], ['drafts', 'Borradores'],
+      ['sent', 'Enviados'], ['scheduled', 'Programados'], ['archive', 'Archivados'],
+      ['junk', 'Spam'], ['trash', 'Papelera'],
+    ];
+    const used = new Set();
+    const hasDrafts = Boolean(this.document.querySelector('[data-mail-submission]'));
+    const views = standard
+      .filter(([id]) => !this.unified || ['inbox','unread','read','drafts'].includes(id))
+      .map(([id, label]) => {
+        if (id === 'drafts' && hasDrafts) return {id, label, source: 'drafts'};
+        const filter = id === 'read' || id === 'unread' ? id : 'all';
+        const mailbox = filter === 'all' ? this.availableFolders.find(folder => folder.role === id)?.name : inbox;
+        if (mailbox) {
+          used.add(mailbox);
+          return {id, label, mailbox, filter, source: 'imap'};
+        }
+        if (id === 'sent' && this.archiveEnabled && this.account) {
+          return {id, label, source: 's3', account: this.account.id};
+        }
+        return {id, label, source: 'unavailable'};
+      });
+    for (const folder of this.availableFolders) {
+      if (used.has(folder.name)) continue;
+      const label = folder.role === 'drafts' && hasDrafts ? 'Borradores del buzón' : folder.name;
+      views.push({id: 'imap:' + folder.name, label, mailbox: folder.name, filter: 'all', source: 'imap'});
+    }
+    this.folders.replaceChildren();
+    views.forEach(view => this.addFolderButton(view));
+    return views;
+  }
+
+  collapseSidebar() {
+    if (this.document.defaultView?.matchMedia('(max-width: 720px)').matches) {
+      this.root.querySelector('[data-inbox-sidebar]').open = false;
     }
   }
 
@@ -244,35 +285,62 @@ class MailInbox {
     this.options.querySelector('summary')?.focus();
   }
 
-  addFolderButton(name, label) {
-    const button = this.element('button', label);
+  addFolderButton(view) {
+    const button = this.element('button', view.label);
     button.type = 'button';
-    button.dataset.mailbox = name;
-    button.setAttribute('aria-current', String(name === this.folder));
-    button.addEventListener('click', () => this.run(async () => {
-      this.resetFolder();
-      this.openFolder(name, label);
-      await this.loadPage(true);
-    }));
+    button.dataset.folderView = view.id;
+    button.setAttribute('aria-current', String(view.id === this.currentView?.id));
+    button.addEventListener('click', () => {
+      this.collapseSidebar();
+      if (view.source === 'drafts') {
+        this.document.querySelector('[data-mail-view="compose"]')?.click();
+        const picker = this.document.querySelector('.mail-draft-picker');
+        if (picker) {
+          picker.open = true;
+          picker.querySelector('select')?.focus();
+        }
+        return;
+      }
+      this.run(() => this.openFolderView(view));
+    });
     const item = this.element('li');
     item.append(button);
     this.folders.append(item);
   }
 
-  openFolder(name, label) {
-    this.folder = name;
-    this.title.textContent = label;
+  async openFolderView(view) {
+    if (view.source === 's3') return this.loadHistory(true, view);
+    this.resetFolder();
+    this.setFolderView(view);
+    if (view.source === 'unavailable') {
+      this.status.textContent = view.id === 'scheduled'
+        ? 'Este buzón no ofrece una carpeta de mensajes programados.'
+        : 'El proveedor no ofrece esta carpeta para la cuenta seleccionada.';
+      return;
+    }
+    this.folder = view.mailbox;
+    this.filter = view.filter;
+    this.searchForm.elements.filter.value = this.filter;
     this.refresh.disabled = false;
     this.options.hidden = false;
-    this.folders.querySelectorAll('[data-mailbox]').forEach(button => {
-      button.setAttribute('aria-current', String(button.dataset.mailbox === name));
-    });
     if (!this.unified) this.renderActionChoices();
+    await this.loadPage(true);
+  }
+
+  setFolderView(view) {
+    this.currentView = view;
+    this.title.textContent = view?.label || 'Historial en S3';
+    this.folders.querySelectorAll('[data-folder-view]').forEach(button => {
+      button.setAttribute('aria-current', String(button.dataset.folderView === view?.id));
+    });
+    this.history?.setAttribute('aria-current', String(!view));
   }
 
   resetFolder() {
     delete this.root.dataset.mailReading;
     this.historyMode = false;
+    this.historyView = null;
+    this.currentView = null;
     this.history?.setAttribute('aria-current', 'false');
     this.folder = null;
     this.search = '';
@@ -497,17 +565,18 @@ class MailInbox {
     return size < 1024 ? size + ' B' : (size / 1024).toLocaleString('es-MX', {maximumFractionDigits: 1}) + ' kB';
   }
 
-  async loadHistory(reset) {
+  async loadHistory(reset, view = this.historyView) {
     if (reset) {
       this.resetFolder();
       this.historyMode = true;
-      this.history.setAttribute('aria-current', 'true');
-      this.folders.querySelectorAll('[data-mailbox]').forEach(button => button.setAttribute('aria-current', 'false'));
-      this.title.textContent = 'Historial en S3';
+      this.historyView = view;
+      this.setFolderView(view);
       this.refresh.disabled = false;
       this.historyBefore = null;
     }
-    const page = await this.request('history', {before: this.historyBefore});
+    const page = this.historyView
+      ? await this.request('sent_history', {before: this.historyBefore, account: this.historyView.account})
+      : await this.request('history', {before: this.historyBefore});
     this.historyBefore = page.before;
     this.more.hidden = page.before === null;
     for (const message of page.messages) {
@@ -528,7 +597,8 @@ class MailInbox {
     }
     this.status.textContent = this.messageList.childElementCount
       ? this.messageList.childElementCount + ' copias en vista.'
-      : 'No hay copias disponibles en esta página.';
+      : this.historyView ? 'Todavía no hay copias enviadas en S3 para esta cuenta.'
+        : 'No hay copias disponibles en esta página.';
   }
 
   async openArchivedMessage(message) {

@@ -32,6 +32,7 @@
                 <select name="filter">
                   <option value="all">Todos</option>
                   <option value="unread">Sin leer</option>
+                  <option value="read">Leídos</option>
                   <option value="flagged">Marcados</option>
                 </select>
               </label>

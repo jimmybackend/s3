@@ -46,6 +46,7 @@
   </form>
 </section>
 <section class="mail-panel" data-mail-panel="drafts" hidden>
+  <button type="button" data-mail-view="inbox">‹ Volver a bandeja de entrada</button>
   <h2>Borradores</h2>
   <p role="status" data-compose-drafts-status></p>
   <ul class="mail-account-list mail-draft-list" data-compose-drafts></ul>

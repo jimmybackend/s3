@@ -65,6 +65,25 @@ final class MailHistoryIndex
         }
     }
 
+    public function containsMessage(int $account, string $mailbox, int $validity, int $uid): bool
+    {
+        $stmt = $this->db->prepare("SELECT 1 FROM MailCloudHistory h
+            JOIN MailCloudArchiveObjects o ON o.owner_id=h.owner_id AND o.account_id=h.account_id
+                AND o.source_id=h.source_id AND o.catalog_id=h.catalog_id
+            JOIN FileS3 f ON f.id_=h.catalog_id AND f.user_id_=h.owner_id AND f.Found=1
+                AND f.Ruta=o.route AND f.Encriptado=o.object_name AND f.AccessType<>'secure'
+            WHERE h.owner_id=? AND h.account_id=? AND h.mailbox=? AND h.uid_validity=? AND h.uid=? LIMIT 1");
+        if (!$stmt) throw new RuntimeException('Mail history lookup unavailable.');
+        try {
+            $owner = $this->owner;
+            $stmt->bind_param('iisii', $owner, $account, $mailbox, $validity, $uid);
+            if (!$stmt->execute()) throw new RuntimeException('Mail history lookup failed.');
+            return (bool)$stmt->get_result()->fetch_row();
+        } finally {
+            $stmt->close();
+        }
+    }
+
     public function latestReceipt(int $account, int $after): ?array
     {
         $stmt = $this->db->prepare("SELECT h.catalog_id,h.archived_at

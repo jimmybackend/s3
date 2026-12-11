@@ -49,6 +49,23 @@ final class MailArchiveJobRepository
         }
     }
 
+    public function coversUpcomingMessage(int $owner, int $account, string $mailbox, int $validity, int $uid): bool
+    {
+        $stmt = $this->db->prepare("SELECT 1 FROM MailCloudArchiveJobs j
+            JOIN MailCloudArchivePreferences p ON p.owner_id=j.owner_id AND p.account_id=j.account_id
+            WHERE j.owner_id=? AND j.account_id=? AND j.mailbox=? AND j.uid_validity=? AND j.last_uid<?
+                AND ((j.direction='received' AND p.received=1) OR (j.direction='sent' AND p.sent=1))
+                AND j.next_run_at BETWEEN UTC_TIMESTAMP() - INTERVAL 2 MINUTE AND UTC_TIMESTAMP() + INTERVAL 16 MINUTE LIMIT 1");
+        if (!$stmt) throw new RuntimeException('Scheduled archive coverage unavailable.');
+        try {
+            $stmt->bind_param('iisii', $owner, $account, $mailbox, $validity, $uid);
+            if (!$stmt->execute()) throw new RuntimeException('Scheduled archive coverage lookup failed.');
+            return (bool)$stmt->get_result()->fetch_row();
+        } finally {
+            $stmt->close();
+        }
+    }
+
     public function wakeReceipt(int $owner, int $account): bool
     {
         $stmt = $this->db->prepare("INSERT INTO MailCloudArchiveJobs (owner_id,account_id,direction,next_run_at)

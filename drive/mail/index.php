@@ -122,6 +122,7 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
     <summary><span aria-hidden="true">☰</span> Herramientas</summary>
     <nav aria-label="Navegación de Correo">
       <button type="button" data-mail-view="inbox" aria-pressed="true">Bandeja de entrada</button>
+      <?php if ($submissionCsrf !== ''): ?><button type="button" data-mail-view="drafts" aria-pressed="false">Borradores</button><?php endif; ?>
       <button type="button" data-mail-view="accounts" aria-pressed="false">Mis cuentas</button>
       <button type="button" data-mail-view="tools" aria-pressed="false">Herramientas</button>
     </nav>

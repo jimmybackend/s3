@@ -47,8 +47,9 @@ final class MailDraftRepository
 
     public function listing(): array
     {
-        $statement = $this->db->prepare("SELECT d.draft_id,d.version,JSON_UNQUOTE(JSON_EXTRACT(d.fields,'$.subject')) AS subject
-            FROM MailCloudDrafts d JOIN Users u ON u.id=d.owner_id
+        $statement = $this->db->prepare("SELECT d.draft_id,d.version,JSON_UNQUOTE(JSON_EXTRACT(d.fields,'$.subject')) AS subject,a.email
+            FROM MailCloudDrafts d JOIN MailCloudAccounts a ON a.owner_id=d.owner_id AND a.id=d.account_id
+            JOIN Users u ON u.id=d.owner_id
             LEFT JOIN MailCloudSubmissions s ON s.owner_id=d.owner_id AND s.submission_id=d.draft_id
             WHERE d.owner_id=? AND u.userstatus='Activo' AND s.submission_id IS NULL
             ORDER BY d.updated_at DESC,d.draft_id DESC LIMIT 50");
@@ -60,7 +61,7 @@ final class MailDraftRepository
             $result = $statement->get_result();
             $drafts = [];
             while ($row = $result->fetch_assoc()) {
-                $drafts[] = ['id'=>$row['draft_id'], 'version'=>(int)$row['version'], 'subject'=>$row['subject']];
+                $drafts[] = ['id'=>$row['draft_id'], 'version'=>(int)$row['version'], 'subject'=>$row['subject'], 'email'=>$row['email']];
             }
             return $drafts;
         } finally {

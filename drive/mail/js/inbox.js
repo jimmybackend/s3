@@ -293,12 +293,7 @@ class MailInbox {
     button.addEventListener('click', () => {
       this.collapseSidebar();
       if (view.source === 'drafts') {
-        this.document.querySelector('[data-mail-view="compose"]')?.click();
-        const picker = this.document.querySelector('.mail-draft-picker');
-        if (picker) {
-          picker.open = true;
-          picker.querySelector('select')?.focus();
-        }
+        this.document.querySelector('[data-mail-view="drafts"]')?.click();
         return;
       }
       this.run(() => this.openFolderView(view));
@@ -744,7 +739,7 @@ class MailInbox {
     const source = account ? {
       account: account.id, revision: account.revision, mailbox, uid: message.uid, uid_validity: message.uid_validity,
     } : {catalog_id: message.catalog_id};
-    if (account && this.archiveEnabled) this.reader.append(this.archiveButton('Guardar correo en Email', 'archive', {...source, part_id: null}));
+    if (account && this.archiveEnabled && !preview.hide_manual_archive) this.reader.append(this.archiveButton('Guardar correo en Email', 'archive', {...source, part_id: null}));
     if (account && preview.reply && this.document.querySelector('[data-mail-view="compose"]')) {
       this.addComposeActions(account, preview);
     }

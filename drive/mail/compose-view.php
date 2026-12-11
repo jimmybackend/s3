@@ -1,10 +1,6 @@
 <section class="mail-panel mail-compose" data-mail-panel="compose" data-mail-submission="<?= $e($submissionCsrf) ?>"
   data-institutional-submission-status="<?= $e($institutionalSubmissionStatus) ?>" hidden>
   <h2>Redactar correo</h2>
-  <details class="mail-draft-picker">
-    <summary>Borradores</summary>
-    <label>Abrir borrador <select data-compose-drafts><option value="">Elige un borrador</option></select></label>
-  </details>
   <form data-compose-form>
     <label>De <select name="account" required></select></label>
     <label>Para <input name="to" type="text" inputmode="email" autocapitalize="none" autocomplete="off"></label>
@@ -43,9 +39,14 @@
       <button type="submit" data-compose-send disabled>Enviar</button>
       <button type="button" data-compose-save disabled>Guardar borrador</button>
       <button type="button" data-compose-status hidden>Consultar resultado</button>
-      <button type="button" data-compose-reset hidden>Nuevo mensaje</button>
+      <button type="button" data-compose-reset>Nuevo mensaje</button>
     </div>
     <p role="status" data-compose-feedback></p>
     <ul data-compose-rejections hidden></ul>
   </form>
+</section>
+<section class="mail-panel" data-mail-panel="drafts" hidden>
+  <h2>Borradores</h2>
+  <p role="status" data-compose-drafts-status></p>
+  <ul class="mail-account-list mail-draft-list" data-compose-drafts></ul>
 </section>

@@ -164,8 +164,6 @@ button:focus-visible{outline:3px solid #0866ad;outline-offset:2px}
 .mail-header .mail-new-message[aria-pressed="true"] { background: #d9ebfa; }
 .mail-accounts-folders > summary, .mail-reader .mail-reader-back { display: none; }
 .mail-folder-controls { display: grid; gap: 8px; min-width: 0; }
-.mail-compose .mail-draft-picker { margin-bottom: 12px; }
-.mail-compose .mail-draft-picker label { margin-top: 8px; }
 .mail-compose [data-compose-send] { background: #0866ad; color: white; border-color: #0866ad; font-weight: 650; }
 .mail-compose [data-compose-feedback]:empty, [data-inbox-reader-status]:empty { display: none; }
 
@@ -211,3 +209,6 @@ button:focus-visible{outline:3px solid #0866ad;outline-offset:2px}
 .mail-connected-accounts { padding: 12px 14px; border: 1px solid #cbd9e7; border-radius: 8px; background: #fff; }
 .mail-connected-accounts h3, .mail-connected-accounts ul { margin-top: 0; }
 .mail-reader [aria-label="Acciones del mensaje"] { margin-block: 8px; }
+
+.mail-draft-list li { padding: 0; }
+.mail-draft-list li button { width: 100%; border: 0; text-align: left; overflow-wrap: anywhere; }

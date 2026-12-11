@@ -470,6 +470,8 @@ async function cargarArchivo(bloque = 1) {
         const lecturaPorBloques = paginacion.total > 1;
         const nombre = json.data.nombre || archivo;
         editor.setValue(json.data.contenido || '');
+        window.arcadeMobileEditor?.clearMarks();
+        window.arcadeMobileEditor?.describe('Toca el texto para ubicar el cursor.');
         editor.setPosition({ lineNumber: 1, column: 1 });
         editor.setScrollTop(0);
         editor.setScrollLeft(0);

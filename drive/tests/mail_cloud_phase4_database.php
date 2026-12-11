@@ -7,6 +7,7 @@ require_once __DIR__.'/../src/Mail/Setup/MailOAuthTokenRepository.php';
 require_once __DIR__.'/../src/Mail/Setup/MailCloudSchemaMigrationService.php';
 use ArcadeCloud\Drive\Mail\Setup\MailCloudSchemaMigrationService;
 require_once __DIR__.'/../src/Mail/Accounts/MailEndpointRepository.php';
+require_once __DIR__.'/../src/Mail/Accounts/MailAccountResetRepository.php';
 require_once __DIR__.'/../src/Mail/Transport/MailEndpoint.php';
 require_once __DIR__.'/../src/Mail/Setup/MailSetupAvailability.php';
 require_once __DIR__.'/../src/Mail/Setup/MailCustomAccountSetup.php';
@@ -178,6 +179,19 @@ $result=$verify->coordinate($institutionalId,1,['existing@example.org'],static f
 });
 check($result===['status'=>'verified_pending','imap'=>true,'smtp_auth'=>false]);
 denied(fn()=>$verify->coordinate($custom,1,[],function()use($c,$custom):void {$c->store($custom,'imap_password','changed',1);}));
+// Editing keeps the account ID, rejects stale/foreign revisions and rolls back on failure.
+$otherSetup=new MailCustomAccountSetup($db,2,$cipher,$availability);
+$newImap=new MailEndpoint('imap.titan.email',993,'imap','implicit_tls');
+$newSmtp=new MailEndpoint('smtp.titan.email',465,'smtp','implicit_tls');
+denied(fn()=>$otherSetup->edit($custom,1,$newImap,'incoming','new-a',$newSmtp,'outgoing','new-b'));
+$db->query("CREATE TRIGGER mail_ci_fail_edit BEFORE INSERT ON MailCloudCredentials FOR EACH ROW BEGIN IF NEW.purpose='smtp_password' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='synthetic failure'; END IF; END");
+denied(fn()=>$setup->edit($custom,1,$newImap,'incoming','new-a',$newSmtp,'outgoing','new-b'));
+$db->query('DROP TRIGGER mail_ci_fail_edit');
+check($ep->listEndpoints($custom)[0]['host']==='imap.example.org');
+$setup->edit($custom,1,$newImap,'incoming','new-a',$newSmtp,'outgoing','new-b');
+check($ep->listEndpoints($custom)[0]['host']==='imap.titan.email');
+check($c->readForSetup($custom,'smtp_password')==='new-b');
+denied(fn()=>$setup->edit($custom,1,$imap,'incoming','old-a',$smtp,'outgoing','old-b'));
 check($a->disable($custom));
 denied(fn()=>$verify->coordinate($custom,1,[],$neverProbe));
 // Desktop OAuth registration and retry: disposable database, no provider traffic.

@@ -25,7 +25,7 @@ final class TextFileService
     ) {
     }
 
-    public function read(int $userId, string $key, ?int $page = null, string $expectedEtag = ''): array
+    public function read(int $userId, string $key, ?int $page = null, string $expectedEtag = '', string $encoding = 'auto'): array
     {
         $key = $this->validateKey($key);
         $this->assertEditable($key);
@@ -63,21 +63,37 @@ final class TextFileService
             throw new RuntimeException('El bloque solicitado no existe.', 416);
         }
 
-        $data['paginacion'] = ['bloque' => $page, 'total' => $pageCount, 'etag' => $etag, 'inicioByte' => 0];
-        $data['contenido'] = '';
-        if ($size > 0) {
-            $start = ($page - 1) * self::PAGE_BYTES;
-            $end = min($size, $start + self::PAGE_BYTES);
-            [$data['contenido'], $data['paginacion']['inicioByte']] = $this->readPage($request, $etag, $size, $start, $end);
-        }
+        [$content, $start, $detected, $readOnly] = $this->readPage($request, $etag, $size, $page, $contentType, $encoding);
+        $data['paginacion'] = [
+            'bloque' => $page, 'total' => $pageCount, 'etag' => $etag, 'inicioByte' => $start,
+            'codificacion' => $detected, 'soloLectura' => $readOnly,
+        ];
+        $data['contenido'] = $content;
         return $data;
     }
 
-    private function readPage(array $request, string $etag, int $size, int $start, int $end): array
+    private function readPage(array $request, string $etag, int $size, int $page, ?string $contentType, string $encoding): array
     {
-        // Read one preceding byte for CRLF and up to three trailing bytes for UTF-8.
-        $rangeStart = max(0, $start - 1);
-        $rangeEnd = min($size - 1, $end + 2);
+        if ($size === 0) {
+            $detected = TextBlockDecoder::resolve($encoding, $contentType, '');
+            return ['', 0, $detected, $detected !== 'UTF-8'];
+        }
+
+        $start = ($page - 1) * self::PAGE_BYTES;
+        $end = min($size, $start + self::PAGE_BYTES);
+        // Include neighboring code units for UTF-8/16/32 and CRLF at the seam.
+        $rangeStart = max(0, $start - 4);
+        $rangeEnd = min($size - 1, $end + 3);
+        $automatic = $encoding === '' || $encoding === 'auto';
+        $prefix = $automatic && $page > 1 ? $this->readRange($request, $etag, 0, min(3, $size - 1)) : '';
+        $bytes = $this->readRange($request, $etag, $rangeStart, $rangeEnd);
+        $detected = TextBlockDecoder::resolve($encoding, $contentType, $page === 1 ? substr($bytes, 0, 4) : $prefix);
+        [$content, $offset, $readOnly] = TextBlockDecoder::slice($bytes, $start - $rangeStart, $end - $rangeStart, $detected);
+        return [$content, $rangeStart + $offset, $detected, $readOnly];
+    }
+
+    private function readRange(array $request, string $etag, int $rangeStart, int $rangeEnd): string
+    {
         try {
             $object = $this->s3->getObject($request + [
                 'Range' => "bytes={$rangeStart}-{$rangeEnd}",
@@ -93,29 +109,7 @@ final class TextFileService
         if ((int)$object['ContentLength'] !== $rangeEnd - $rangeStart + 1) {
             throw new RuntimeException('El almacenamiento no devolvió el bloque solicitado.');
         }
-        $content = (string)$object['Body'];
-        $from = $start - $rangeStart;
-        $to = $end - $rangeStart;
-        if ($from !== 0) {
-            if ($content[0] === "\r" && $content[$from] === "\n") {
-                $from++;
-            }
-            while (isset($content[$from]) && (ord($content[$from]) & 0xC0) === 0x80) {
-                $from++;
-            }
-        }
-        if (isset($content[$to]) && $content[$to - 1] === "\r" && $content[$to] === "\n") {
-            $to++;
-        }
-        while (isset($content[$to]) && (ord($content[$to]) & 0xC0) === 0x80) {
-            $to++;
-        }
-
-        $page = substr($content, $from, $to - $from);
-        if (preg_match('//u', $page) !== 1) {
-            throw new RuntimeException('El bloque contiene texto que no está codificado en UTF-8.', 422);
-        }
-        return [$page, $rangeStart + $from];
+        return (string)$object['Body'];
     }
 
     public function savePatches(int $userId, string $key, string $etag, array $patches): array

@@ -28,6 +28,12 @@ try {
     try {
         $decoded=json_decode($raw,true,8,JSON_THROW_ON_ERROR);
         if (!is_array($decoded)) throw new RuntimeException('Invalid JSON.');
+        $editId=null;$editRevision=null;
+        if (array_key_exists('account_id',$decoded) || array_key_exists('revision',$decoded)) {
+            $editId=$decoded['account_id']??null;$editRevision=$decoded['revision']??null;
+            if (!is_int($editId) || $editId<1 || !is_int($editRevision) || $editRevision<1 || $editRevision>=4294967295 || isset($decoded['provider'])) throw new RuntimeException('Invalid edit context.');
+            unset($decoded['account_id'],$decoded['revision']);
+        }
         $institutional=($decoded['provider']??null)==='institutional';
         if ($institutional) {
             if (count($decoded)!==3 || !is_string($decoded['email']??null) || !is_string($decoded['imap_password']??null)
@@ -45,7 +51,11 @@ try {
         $setup->adopt($input['email'],$input['imap_password']);
     } else {
         $setup=new MailCustomAccountSetup($app->db(),$owner,MailCredentialKeyFile::load(),new MailSetupAvailability($config));
-        $setup->create($input['email'],$input['imap'],$input['imap_login'],$input['imap_password'],$input['smtp'],$input['smtp_login'],$input['smtp_password']);
+        if ($editId!==null) {
+            $setup->edit($editId,$editRevision,$input['imap'],$input['imap_login'],$input['imap_password'],$input['smtp'],$input['smtp_login'],$input['smtp_password']);
+        } else {
+            $setup->create($input['email'],$input['imap'],$input['imap_login'],$input['imap_password'],$input['smtp'],$input['smtp_login'],$input['smtp_password']);
+        }
     }
     $status=201;$response=['ok'=>true,'status'=>'pending','message'=>'Cuenta registrada. Verificación pendiente.'];
 } catch (Throwable $error) {

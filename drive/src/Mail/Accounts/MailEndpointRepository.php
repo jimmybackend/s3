@@ -32,13 +32,14 @@ final class MailEndpointRepository
         } finally {$stmt->close();}
     }
 
-    public function listEndpoints(int $accountId): array
+    public function listEndpoints(int $accountId, bool $includeReady = false): array
     {
         if ($accountId<1) throw new RuntimeException('Invalid account.');
         $owner=$this->ownerId;
+        $states=$includeReady ? "'pending','reauth_required','ready'" : "'pending','reauth_required'";
         $stmt=$this->db->prepare("SELECT e.protocol,e.host,e.port,e.security,e.login_identity FROM MailCloudEndpoints e
           JOIN MailCloudAccounts a ON a.owner_id=e.owner_id AND a.id=e.account_id JOIN Users u ON u.id=a.owner_id
-          WHERE e.owner_id=? AND e.account_id=? AND a.provider='custom' AND a.status IN ('pending','reauth_required') AND u.userstatus='Activo' ORDER BY e.protocol");
+          WHERE e.owner_id=? AND e.account_id=? AND a.provider='custom' AND a.status IN ($states) AND u.userstatus='Activo' ORDER BY e.protocol");
         if (!$stmt) throw new RuntimeException('Endpoint statement unavailable.');
         try {
             $stmt->bind_param('ii',$owner,$accountId);

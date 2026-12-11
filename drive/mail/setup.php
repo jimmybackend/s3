@@ -11,13 +11,16 @@ require_once dirname(__DIR__).'/app_bootstrap.php';
 $app=\ArcadeCloud\Drive\Core\ApplicationKernel::app();
 $session=$app->session();
 $session->start();
+$stage='authorization';
 $status=503;$response=['ok'=>false,'message'=>'Configuración de correo no disponible.'];
 try {
     if (!$session->isAuthenticated() || $session->userId()<1) throw new RuntimeException('Sesión no disponible.',401);
     $owner=$session->userId();
     MailSetupHttpGuard::authorize($_SERVER,(string)$session->get('mail_setup_csrf',''));
+    $stage='configuration';
     $config=MailDesktopConfig::load();
     if (($config['enabled']??false)!==true || ($config['desktop_setup_enabled']??false)!==true) throw new RuntimeException('Configuración deshabilitada.',503);
+    $stage='request';
     // Session lock limits concurrent submissions from this session. No network call.
     $now=time();
     $last=(int)$session->get('mail_setup_last_attempt',0);
@@ -44,13 +47,22 @@ try {
             $input=MailCustomSetupInput::parse($decoded);
         }
     } catch (Throwable) {throw new RuntimeException('Revisa los datos y los puertos TLS.',400);}
+    $stage='provider';
+    $availability=new MailSetupAvailability($config);
+    $availability->requireAvailable($institutional?'institutional':'custom');
     if ($institutional) {
         $allowed=MailInstitutionalEntitlements::forOwner($config,$owner);
         if (!in_array($input['email'],$allowed,true)) throw new RuntimeException('Mailbox not authorized.',403);
-        $setup=new MailInstitutionalAccountSetup($app->db(),$owner,MailCredentialKeyFile::load(),new MailSetupAvailability($config),$allowed);
+        $stage='encryption';
+        $keyring=MailCredentialKeyFile::load();
+        $stage='storage';
+        $setup=new MailInstitutionalAccountSetup($app->db(),$owner,$keyring,$availability,$allowed);
         $setup->adopt($input['email'],$input['imap_password']);
     } else {
-        $setup=new MailCustomAccountSetup($app->db(),$owner,MailCredentialKeyFile::load(),new MailSetupAvailability($config));
+        $stage='encryption';
+        $keyring=MailCredentialKeyFile::load();
+        $stage='storage';
+        $setup=new MailCustomAccountSetup($app->db(),$owner,$keyring,$availability);
         if ($editId!==null) {
             $setup->edit($editId,$editRevision,$input['imap'],$input['imap_login'],$input['imap_password'],$input['smtp'],$input['smtp_login'],$input['smtp_password']);
         } else {
@@ -63,6 +75,17 @@ try {
     if ($error instanceof RuntimeException && in_array($code,[400,401,403,405,413,415,429,503],true)) {
         $status=$code;
         $response=['ok'=>false,'message'=>match($code){400=>'Revisa los datos y los puertos TLS.',401=>'Sesión no disponible.',403=>'Solicitud no autorizada.',405=>'Método no permitido.',413=>'Solicitud demasiado grande.',415=>'Formato no permitido.',429=>'Espera antes de intentar nuevamente.',default=>'Configuración de correo no disponible.'}];
+    }
+    if ($status===503) {
+        // Never log exception messages, traces, request bodies, logins or secrets.
+        error_log('Mail Cloud account setup failed: stage='.$stage);
+        $response['message']=match($stage){
+            'configuration'=>'El alta de correo no está habilitada o su configuración no está disponible. Consulta al administrador.',
+            'provider'=>'El proveedor de correo no está habilitado. Consulta al administrador.',
+            'encryption'=>'El cifrado de credenciales de correo no está disponible. Consulta al administrador.',
+            'storage'=>'No se pudo registrar la cuenta de correo. Comprueba si ya existe o consulta al administrador.',
+            default=>'Configuración de correo no disponible.'
+        };
     }
 } finally {
     if (function_exists('sodium_memzero')) foreach (['imap_password','smtp_password'] as $key) {

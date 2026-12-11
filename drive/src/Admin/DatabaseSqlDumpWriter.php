@@ -28,13 +28,20 @@ final class DatabaseSqlDumpWriter
             throw new RuntimeException('No se pudo abrir el archivo temporal del respaldo.');
         }
 
+        $previousCharset = $db->character_set_name();
         try {
+            if (!$db->set_charset('utf8mb4')) {
+                throw new RuntimeException('No se pudo configurar UTF-8 para leer la base de datos.');
+            }
             $summary = $this->writeDump($db, $handle);
             if (!fflush($handle)) {
                 throw new RuntimeException('No se pudo finalizar el archivo de respaldo.');
             }
         } finally {
             fclose($handle);
+            if ($previousCharset !== 'utf8mb4') {
+                $db->set_charset($previousCharset);
+            }
         }
 
         $size = filesize($path);
@@ -85,6 +92,7 @@ final class DatabaseSqlDumpWriter
         ];
 
         $this->write($handle, "-- ArcadeCloud Drive verified logical database backup\n");
+        $this->write($handle, "-- Encoding: UTF-8; binary columns: hexadecimal\n");
         $this->write($handle, '-- Database: ' . $database . "\n");
         $this->write($handle, '-- Server: ' . $db->server_info . "\n");
         $this->write($handle, '-- Generated UTC: ' . gmdate('Y-m-d H:i:s') . "\n");
@@ -264,14 +272,27 @@ final class DatabaseSqlDumpWriter
         $this->write($handle, "\n-- Table: {$table}\nDROP VIEW IF EXISTS {$quoted};\nDROP TABLE IF EXISTS {$quoted};\n{$sql};\n");
 
         $columns = [];
-        $columnResult = $db->query('SHOW COLUMNS FROM ' . $quoted);
+        $columnResult = $db->query('SHOW FULL COLUMNS FROM ' . $quoted);
         if (!$columnResult instanceof mysqli_result) {
             throw new RuntimeException('No se pudieron leer las columnas de ' . $table . '.');
         }
         while ($column = $columnResult->fetch_assoc()) {
             $extra = strtoupper((string)($column['Extra'] ?? ''));
             if (str_contains($extra, 'GENERATED')) continue;
-            $columns[] = (string)$column['Field'];
+            $name = $this->identifier((string)$column['Field']);
+            $type = strtolower((string)$column['Type']);
+            $mode = match (true) {
+                preg_match('/^bit\b/', $type) === 1 => 'bit',
+                preg_match('/^(?:binary|varbinary|(?:tiny|medium|long)?blob|geometry(?:collection)?|point|linestring|polygon|multipoint|multilinestring|multipolygon|vector)\b/', $type) === 1
+                    || ($column['Collation'] ?? null) === 'binary' => 'hex',
+                default => 'text',
+            };
+            $expression = match ($mode) {
+                'bit' => "CAST({$name} AS UNSIGNED)",
+                'hex' => "HEX({$name})",
+                default => $name,
+            };
+            $columns[] = ['name' => $name, 'expression' => $expression, 'mode' => $mode];
         }
         $columnResult->free();
 
@@ -282,34 +303,36 @@ final class DatabaseSqlDumpWriter
             return 0;
         }
 
-        $selectColumns = implode(', ', array_map(fn(string $column): string => $this->identifier($column), $columns));
+        $selectColumns = implode(', ', array_column($columns, 'expression'));
+        $insertColumns = implode(', ', array_column($columns, 'name'));
         $data = $db->query('SELECT ' . $selectColumns . ' FROM ' . $quoted, MYSQLI_USE_RESULT);
         if (!$data instanceof mysqli_result) {
             throw new RuntimeException('No se pudieron exportar los datos de ' . $table . '.');
         }
 
-        $prefix = 'INSERT INTO ' . $quoted . ' (' . $selectColumns . ') VALUES ';
+        $prefix = 'INSERT INTO ' . $quoted . ' (' . $insertColumns . ') VALUES ';
         $batch = [];
         $batchBytes = 0;
         $exportedRows = 0;
-        while ($row = $data->fetch_row()) {
-            $values = [];
-            foreach ($row as $value) {
-                $values[] = $value === null
-                    ? 'NULL'
-                    : "'" . $db->real_escape_string((string)$value) . "'";
+        try {
+            while ($row = $data->fetch_row()) {
+                $values = [];
+                foreach ($row as $index => $value) {
+                    $values[] = $this->dumpValue($value, $columns[$index]['mode']);
+                }
+                $tuple = '(' . implode(',', $values) . ')';
+                $batch[] = $tuple;
+                $batchBytes += strlen($tuple);
+                $exportedRows++;
+                if (count($batch) >= 100 || $batchBytes >= 1024 * 1024) {
+                    $this->write($handle, $prefix . implode(",\n", $batch) . ";\n");
+                    $batch = [];
+                    $batchBytes = 0;
+                }
             }
-            $tuple = '(' . implode(',', $values) . ')';
-            $batch[] = $tuple;
-            $batchBytes += strlen($tuple);
-            $exportedRows++;
-            if (count($batch) >= 100 || $batchBytes >= 1024 * 1024) {
-                $this->write($handle, $prefix . implode(",\n", $batch) . ";\n");
-                $batch = [];
-                $batchBytes = 0;
-            }
+        } finally {
+            $data->free();
         }
-        $data->free();
         if ($batch) {
             $this->write($handle, $prefix . implode(",\n", $batch) . ";\n");
         }
@@ -321,6 +344,23 @@ final class DatabaseSqlDumpWriter
         }
         $this->write($handle, "-- Rows verified: {$exportedRows}\n");
         return $exportedRows;
+    }
+
+    private function dumpValue(mixed $value, string $mode): string
+    {
+        if ($value === null) return 'NULL';
+        $value = (string)$value;
+        if ($mode === 'hex') {
+            if (strlen($value) % 2 !== 0 || ($value !== '' && !ctype_xdigit($value))) {
+                throw new RuntimeException('Una columna binaria no pudo exportarse en hexadecimal.');
+            }
+            return "X'{$value}'";
+        }
+        if ($mode === 'bit') {
+            if (!ctype_digit($value)) throw new RuntimeException('Una columna BIT no pudo exportarse.');
+            return $value;
+        }
+        return "'" . $this->sqlLiteral($value) . "'";
     }
 
     private function dumpViewPlaceholder(mysqli $db, $handle, string $view): void
@@ -403,7 +443,6 @@ final class DatabaseSqlDumpWriter
     private function writeProgrammable($handle, string $type, string $name, string $qualified, string $sql, array $row): void
     {
         $sqlMode = isset($row['sql_mode']) ? (string)$row['sql_mode'] : '';
-        $charset = isset($row['character_set_client']) ? (string)$row['character_set_client'] : '';
         $collation = isset($row['collation_connection']) ? (string)$row['collation_connection'] : '';
 
         $this->write($handle, "\n-- {$type}: {$name}\n");
@@ -411,15 +450,16 @@ final class DatabaseSqlDumpWriter
         if ($sqlMode !== '') {
             $this->write($handle, "SET SQL_MODE='" . $this->sqlLiteral($sqlMode) . "';\n");
         }
-        if ($charset !== '') {
-            $this->write($handle, 'SET NAMES ' . $this->identifierToken($charset));
-            if ($collation !== '') {
-                $this->write($handle, ' COLLATE ' . $this->identifierToken($collation));
-            }
-            $this->write($handle, ";\n");
+        if ($collation !== '') {
+            // The dump bytes are UTF-8 even when the original object used another connection collation.
+            $this->write($handle, "SET @ARCADECLOUD_OBJECT_COLLATION=@@collation_connection;\n");
+            $this->write($handle, 'SET collation_connection=' . $this->identifierToken($collation) . ";\n");
         }
         $this->write($handle, "DROP {$type} IF EXISTS {$qualified};\nDELIMITER ;;\n{$sql};;\nDELIMITER ;\n");
         $this->write($handle, "SET SQL_MODE=@ARCADECLOUD_OBJECT_SQL_MODE;\n");
+        if ($collation !== '') {
+            $this->write($handle, "SET collation_connection=@ARCADECLOUD_OBJECT_COLLATION;\n");
+        }
     }
 
     private function createStatement(array $row, string $type, string $name): string
@@ -473,11 +513,16 @@ final class DatabaseSqlDumpWriter
 
     private function sqlLiteral(string $value): string
     {
-        return str_replace(["\\", "'"], ["\\\\", "\\'"], $value);
+        return strtr($value, [
+            "\\" => "\\\\", "'" => "\\'", "\0" => "\\0", "\n" => "\\n", "\r" => "\\r", "\x1A" => "\\Z",
+        ]);
     }
 
     private function write($handle, string $content): void
     {
+        if (preg_match('//u', $content) !== 1) {
+            throw new RuntimeException('El respaldo se detuvo porque una sentencia contiene bytes fuera de UTF-8.');
+        }
         $length = strlen($content);
         $written = 0;
         while ($written < $length) {

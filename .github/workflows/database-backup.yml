@@ -10,6 +10,7 @@ on:
       - 'drive/database-backup.php'
       - 'drive/js/so-node.js'
       - 'drive/tests/database_backup_contract_smoke.php'
+      - 'drive/tests/database_backup_encoding_regression.php'
       - 'drive/tests/database_dump_full_integration.php'
       - '.github/workflows/database-backup.yml'
   push:
@@ -21,6 +22,7 @@ on:
       - 'drive/database-backup.php'
       - 'drive/js/so-node.js'
       - 'drive/tests/database_backup_contract_smoke.php'
+      - 'drive/tests/database_backup_encoding_regression.php'
       - 'drive/tests/database_dump_full_integration.php'
       - '.github/workflows/database-backup.yml'
 
@@ -53,6 +55,7 @@ jobs:
           php -l drive/src/Admin/DatabaseBackupService.php
           php -l drive/tests/database_dump_full_integration.php
           php drive/tests/database_backup_contract_smoke.php
+          php drive/tests/database_backup_encoding_regression.php
       - name: Generate complete dump
         env:
           DB_HOST: 127.0.0.1
@@ -68,6 +71,8 @@ jobs:
           mariadb --skip-ssl -h127.0.0.1 -P3306 -uroot -parcade-test-root -e "DROP DATABASE arcade_dump_test"
           mariadb --skip-ssl -h127.0.0.1 -P3306 -uroot -parcade-test-root < /tmp/arcadecloud-full-dump.sql
           test "$(mariadb --skip-ssl -h127.0.0.1 -P3306 -uroot -parcade-test-root arcade_dump_test -Nse "SELECT COUNT(*) FROM parent")" -eq 2
+          test "$(mariadb --skip-ssl -h127.0.0.1 -P3306 -uroot -parcade-test-root arcade_dump_test -Nse "SELECT CONCAT(HEX(binary_payload),':',HEX(unicode_payload),':',CAST(flags AS UNSIGNED)) FROM parent WHERE code='alpha'")" = "00FFAC27225C0D0A1A:C3B1F09F9982C2ADE2808A:18446744073709551615"
+          test "$(mariadb --skip-ssl -h127.0.0.1 -P3306 -uroot -parcade-test-root arcade_dump_test -Nse "SELECT OCTET_LENGTH(binary_payload)=0 AND unicode_payload IS NULL AND flags=0 FROM parent WHERE code='beta'")" -eq 1
           test "$(mariadb --skip-ssl -h127.0.0.1 -P3306 -uroot -parcade-test-root arcade_dump_test -Nse "SELECT COUNT(*) FROM child")" -eq 2
           test "$(mariadb --skip-ssl -h127.0.0.1 -P3306 -uroot -parcade-test-root arcade_dump_test -Nse "SELECT COUNT(*) FROM v_nested")" -eq 2
           test "$(mariadb --skip-ssl -h127.0.0.1 -P3306 -uroot -parcade-test-root arcade_dump_test -Nse "SELECT f_double(9)")" -eq 18
@@ -118,6 +123,8 @@ jobs:
           mariadb -h127.0.0.1 -P3307 -uroot -parcade-test-root -e "DROP DATABASE arcade_dump_test"
           mariadb -h127.0.0.1 -P3307 -uroot -parcade-test-root < /tmp/arcadecloud-full-dump.sql
           test "$(mariadb -h127.0.0.1 -P3307 -uroot -parcade-test-root arcade_dump_test -Nse "SELECT COUNT(*) FROM parent")" -eq 2
+          test "$(mariadb -h127.0.0.1 -P3307 -uroot -parcade-test-root arcade_dump_test -Nse "SELECT CONCAT(HEX(binary_payload),':',HEX(unicode_payload),':',CAST(flags AS UNSIGNED)) FROM parent WHERE code='alpha'")" = "00FFAC27225C0D0A1A:C3B1F09F9982C2ADE2808A:18446744073709551615"
+          test "$(mariadb -h127.0.0.1 -P3307 -uroot -parcade-test-root arcade_dump_test -Nse "SELECT OCTET_LENGTH(binary_payload)=0 AND unicode_payload IS NULL AND flags=0 FROM parent WHERE code='beta'")" -eq 1
           test "$(mariadb -h127.0.0.1 -P3307 -uroot -parcade-test-root arcade_dump_test -Nse "SELECT COUNT(*) FROM child")" -eq 2
           test "$(mariadb -h127.0.0.1 -P3307 -uroot -parcade-test-root arcade_dump_test -Nse "SELECT COUNT(*) FROM v_nested")" -eq 2
           test "$(mariadb -h127.0.0.1 -P3307 -uroot -parcade-test-root arcade_dump_test -Nse "SELECT f_double(9)")" -eq 18

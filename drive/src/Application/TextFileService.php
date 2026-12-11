@@ -11,6 +11,7 @@ use RuntimeException;
 final class TextFileService
 {
     private const PAGE_BYTES = 10 * 1024 * 1024;
+    private const MAX_PUT_BYTES = 5_000_000_000;
 
     private const EDITABLE_EXTENSIONS = [
         'txt','srt','vtt','md','markdown','html','htm','css','js','mjs','php','phtml','py',
@@ -62,17 +63,17 @@ final class TextFileService
             throw new RuntimeException('El bloque solicitado no existe.', 416);
         }
 
-        $data['paginacion'] = ['bloque' => $page, 'total' => $pageCount, 'etag' => $etag];
+        $data['paginacion'] = ['bloque' => $page, 'total' => $pageCount, 'etag' => $etag, 'inicioByte' => 0];
         $data['contenido'] = '';
         if ($size > 0) {
             $start = ($page - 1) * self::PAGE_BYTES;
             $end = min($size, $start + self::PAGE_BYTES);
-            $data['contenido'] = $this->readPage($request, $etag, $size, $start, $end);
+            [$data['contenido'], $data['paginacion']['inicioByte']] = $this->readPage($request, $etag, $size, $start, $end);
         }
         return $data;
     }
 
-    private function readPage(array $request, string $etag, int $size, int $start, int $end): string
+    private function readPage(array $request, string $etag, int $size, int $start, int $end): array
     {
         // Read one preceding byte for CRLF and up to three trailing bytes for UTF-8.
         $rangeStart = max(0, $start - 1);
@@ -114,7 +115,121 @@ final class TextFileService
         if (preg_match('//u', $page) !== 1) {
             throw new RuntimeException('El bloque contiene texto que no está codificado en UTF-8.', 422);
         }
-        return $page;
+        return [$page, $rangeStart + $from];
+    }
+
+    public function savePatches(int $userId, string $key, string $etag, array $patches): array
+    {
+        $key = $this->validateKey($key);
+        $this->assertEditable($key);
+        $file = $this->locator->requireReadableByKey($userId, $key);
+        $request = ['Bucket' => $this->bucket, 'Key' => (string)$file['_key']];
+        $head = $this->s3->headObject($request);
+        if ($etag === '' || $etag !== (string)$head['ETag']) {
+            throw new RuntimeException('El archivo cambió. Se conservaron tus cambios en esta pestaña.', 409);
+        }
+
+        $size = (int)$head['ContentLength'];
+        $resultSize = $size;
+        $previousEnd = 0;
+        foreach ($patches as $patch) {
+            $start = $patch['inicioByte'] ?? null;
+            $end = $patch['finByte'] ?? null;
+            $text = $patch['texto'] ?? null;
+            if (!is_int($start) || !is_int($end) || $start < $previousEnd || $end < $start || $end > $size
+                || !is_string($text) || preg_match('//u', $text) !== 1) {
+                throw new RuntimeException('Los cambios contienen un rango inválido.', 422);
+            }
+            $previousEnd = $end;
+            $resultSize += strlen($text) - ($end - $start);
+        }
+        if ($resultSize > self::MAX_PUT_BYTES || $size > self::MAX_PUT_BYTES) {
+            throw new RuntimeException('El guardado por rangos admite archivos de hasta 5 GB.', 413);
+        }
+        $free = disk_free_space(sys_get_temp_dir());
+        if ($free === false || $free < $size + $resultSize) {
+            throw new RuntimeException('El servidor no tiene espacio temporal suficiente para guardar el archivo.', 507);
+        }
+
+        $source = tmpfile();
+        $output = tmpfile();
+        try {
+            if ($source === false || $output === false) {
+                throw new RuntimeException('No se pudo preparar el guardado temporal.');
+            }
+            $this->s3->getObject($request + ['IfMatch' => $etag, 'SaveAs' => stream_get_meta_data($source)['uri']]);
+            if (fstat($source)['size'] !== $size) {
+                throw new RuntimeException('No se pudo verificar el tamaño del original.');
+            }
+            $bom = fread($source, 3) === "\xEF\xBB\xBF";
+            $cursor = 0;
+            foreach ($patches as $patch) {
+                $start = $patch['inicioByte'];
+                $end = $patch['finByte'];
+                if (($bom && $start < 3) || !$this->isTextBoundary($source, $start, $size)
+                    || !$this->isTextBoundary($source, $end, $size)) {
+                    throw new RuntimeException('Un cambio divide un carácter, un salto de línea o la marca UTF-8.', 422);
+                }
+                $this->copyRange($source, $output, $cursor, $start);
+                if (fwrite($output, $patch['texto']) !== strlen($patch['texto'])) {
+                    throw new RuntimeException('No se pudo escribir el cambio en el archivo temporal.');
+                }
+                $cursor = $end;
+            }
+            $this->copyRange($source, $output, $cursor, $size);
+            if (ftell($output) !== $resultSize || !rewind($output)) {
+                throw new RuntimeException('El archivo reconstruido tiene un tamaño inesperado.');
+            }
+            $hash = hash_init('sha256');
+            if (hash_update_stream($hash, $output) !== $resultSize || !rewind($output)) {
+                throw new RuntimeException('No se pudo verificar el archivo reconstruido.');
+            }
+            $upload = $request + [
+                'IfMatch' => $etag,
+                'Body' => $output,
+                'ContentLength' => $resultSize,
+                'ChecksumSHA256' => base64_encode(hash_final($hash, true)),
+                'ContentType' => $head['ContentType'] ?? $this->contentTypeForName((string)$file['Nombre']),
+            ];
+            foreach (['Metadata', 'CacheControl', 'ContentDisposition', 'ContentEncoding', 'ContentLanguage',
+                'Expires', 'StorageClass', 'ServerSideEncryption', 'SSEKMSKeyId', 'BucketKeyEnabled'] as $property) {
+                if (isset($head[$property])) $upload[$property] = $head[$property];
+            }
+            $this->s3->putObject($upload);
+        } catch (S3Exception $error) {
+            if (in_array($error->getStatusCode(), [409, 412], true)) {
+                throw new RuntimeException('El archivo cambió. Se conservaron tus cambios en esta pestaña.', 409, $error);
+            }
+            throw $error;
+        } finally {
+            if (is_resource($source)) fclose($source);
+            if (is_resource($output)) fclose($output);
+        }
+
+        $result = ['estado' => 'actualizado'];
+        try {
+            $this->locator->updateSize($userId, (int)$file['id_'], $resultSize);
+        } catch (\Throwable $error) {
+            error_log('Text editor: no se pudo actualizar el tamaño del archivo ' . (int)$file['id_']);
+            $result['aviso'] = 'Archivo guardado. El tamaño del catálogo está pendiente de sincronizar.';
+        }
+        return $result;
+    }
+
+    private function isTextBoundary($source, int $position, int $size): bool
+    {
+        if ($position === 0 || $position === $size) return true;
+        if (fseek($source, $position - 1) !== 0) return false;
+        $bytes = fread($source, 2);
+        return strlen($bytes) === 2 && $bytes !== "\r\n" && (ord($bytes[1]) & 0xC0) !== 0x80;
+    }
+
+    private function copyRange($source, $output, int $start, int $end): void
+    {
+        $length = $end - $start;
+        if ($length > 0 && (fseek($source, $start) !== 0 || stream_copy_to_stream($source, $output, $length) !== $length)) {
+            throw new RuntimeException('No se pudo copiar un rango del archivo original.');
+        }
     }
 
     public function save(int $userId, string $key, string $content): array

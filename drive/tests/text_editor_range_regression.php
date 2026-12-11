@@ -61,6 +61,7 @@ namespace {
     use Aws\S3\S3Client;
 
     if (PHP_SAPI !== 'cli') exit;
+    require dirname(__DIR__) . '/src/Application/TextBlockDecoder.php';
     require dirname(__DIR__) . '/src/Application/TextFileService.php';
 
     function check(bool $condition, string $message): void {
@@ -104,8 +105,31 @@ namespace {
     $s3->content = '';
     $requests = count($s3->requests);
     check($service->read(3, $key, 1)['contenido'] === '' && count($s3->requests) === $requests, 'Empty file skips ranged GET');
-    $s3->content = "text\xff";
-    errorCode(fn() => $service->read(3, $key, 1), 422);
+    $s3->content = "ínicio\xff válido\xAC";
+    $mixed = $service->read(3, $key, 1);
+    check($mixed['contenido'] === 'ínicio\\xFF válido\\xAC' && $mixed['paginacion']['soloLectura'], 'Mixed UTF-8 remains readable');
+    $s3->content = str_repeat('u', $unit - 1) . "á\xAC\x81 fin";
+    $first = $service->read(3, $key, 1);
+    $last = $service->read(3, $key, 2, $s3->etag, 'UTF-8');
+    check(str_ends_with($first['contenido'], 'á') && !$first['paginacion']['soloLectura']
+        && $last['contenido'] === '\\xAC\\x81 fin', 'Cross-block UTF-8 never consumes stray continuation bytes');
+    $s3->content = "caf\xE9 \x80\x81";
+    check($service->read(3, $key, 1, '', 'Windows-1252')['contenido'] === 'café €\\x81', 'Windows-1252');
+    check($service->read(3, $key, 1, '', 'ISO-8859-1')['contenido'] === "café \u{0080}\u{0081}", 'Latin-1');
+    errorCode(fn() => $service->read(3, $key, 1, '', 'invalid'), 400);
+    foreach (['UTF-16LE', 'UTF-16BE', 'UTF-32LE', 'UTF-32BE'] as $encoding) {
+        $utf16 = str_starts_with($encoding, 'UTF-16');
+        $width = $utf16 ? 2 : 4;
+        $edge = $utf16 ? '🙂' : "\r\n";
+        $wide = "\u{FEFF}" . str_repeat('x', intdiv($unit, $width) - 2) . $edge . 'Después';
+        $s3->content = mb_convert_encoding($wide, $encoding, 'UTF-8');
+        $first = $service->read(3, $key, 1);
+        $last = $service->read(3, $key, 2);
+        check($first['paginacion']['codificacion'] === $encoding && $first['paginacion']['soloLectura']
+            && $last['paginacion']['codificacion'] === $encoding, 'BOM detected for both pages: ' . $encoding);
+        check($first['contenido'] . $last['contenido'] === $wide && str_ends_with($first['contenido'], $edge),
+            'Wide character or CRLF preserved at block edge: ' . $encoding);
+    }
     $s3->content = 'Legacy text';
     check($service->read(3, $key)['contenido'] === 'Legacy text' && !isset(end($s3->requests)['Range']), 'Legacy read');
     $s3->content = "\xEF\xBB\xBF" . str_repeat('u', $unit - 4) . "á\r\n" . str_repeat('v', 6600000);
@@ -128,5 +152,5 @@ namespace {
     check($locator->size === strlen($expected), 'Catalog updated with actual size');
     errorCode(fn() => $service->savePatches(3, $key, $before, $changes), 409);
     check($s3->content === $expected, 'Replaying after a lost response never applies twice');
-    echo "Range, UTF-8, CRLF, ordered patches, SHA-256, concurrent writes, retries and owner checks passed.\n";
+    echo "Ranges, legacy and mixed encodings, Unicode seams, patches, SHA-256, conflicts and owner checks passed.\n";
 }

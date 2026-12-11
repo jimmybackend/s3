@@ -65,6 +65,18 @@ final class FileRecordLocator
         throw new RuntimeException('Archivo no encontrado para este usuario.');
     }
 
+    public function updateSize(int $userId, int $fileId, int $size): void
+    {
+        $stmt = $this->db->prepare('UPDATE FileS3 SET Tamano = ?, Fecha = NOW() WHERE id_ = ? AND user_id_ = ? AND Found = 1');
+        if (!$stmt) throw new RuntimeException('No se pudo preparar la actualización del tamaño.');
+        try {
+            $stmt->bind_param('iii', $size, $fileId, $userId);
+            if (!$stmt->execute()) throw new RuntimeException('No se pudo actualizar el tamaño.');
+        } finally {
+            $stmt->close();
+        }
+    }
+
     private function normalizeKey(string $key): string
     {
         $key = str_replace('\\', '/', trim($key));

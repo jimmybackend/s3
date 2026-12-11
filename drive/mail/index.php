@@ -208,6 +208,16 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
       <span class="mail-account-state" data-state="<?= $e($account['status']) ?>"><?= $e($accountLabels[$account['status']]) ?></span>
     </div>
     <?php if (($mailAutomaticArchive || $mailPeriodicBackup) && $runtimeCsrf !== '' && $account['status'] !== 'disabled') require __DIR__ . '/archive-preferences-view.php'; ?>
+    <?php if ($customSetup && $account['provider']==='custom' && $account['status']!=='disabled'): ?>
+      <?php
+      $editAccount=$account;$editEndpoints=[];
+      try {
+          foreach ((new \ArcadeCloud\Drive\Mail\Accounts\MailEndpointRepository($app->db(),$owner))->listEndpoints((int)$account['id'],true) as $endpoint) $editEndpoints[$endpoint['protocol']]=$endpoint;
+      } catch (Throwable) { $editEndpoints=[]; }
+      ?>
+      <details><summary>Editar configuración</summary><?php require __DIR__ . '/custom-setup-view.php'; ?></details>
+      <?php unset($editAccount,$editEndpoints); ?>
+    <?php endif; ?>
     <button type="button" class="mail-remove-button" data-mail-remove="<?= $e($account['id']) ?>"
       data-mail-address="<?= $e($account['email']) ?>" aria-label="Eliminar cuenta <?= $e($account['email']) ?>">Eliminar cuenta</button>
   </li>

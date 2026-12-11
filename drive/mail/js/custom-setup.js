@@ -6,6 +6,10 @@ class MailCustomSetupForm {
     const button=this.form.querySelector('button[type="submit"]');
     const status=this.form.querySelector('[data-mail-setup-status]');
     const data=Object.fromEntries(new FormData(this.form));
+    if(this.form.hasAttribute('data-mail-custom-edit')) {
+      data.account_id=Number(data.account_id);data.revision=Number(data.revision);
+      if(!Number.isSafeInteger(data.account_id)||!Number.isSafeInteger(data.revision)) return;
+    }
     if(data.provider!=='institutional') {
       data.imap_port=data.imap_security==='implicit_tls'?993:143;
       data.smtp_port=data.smtp_security==='implicit_tls'?465:587;
@@ -40,3 +44,5 @@ if(mailCustomSetupForm) new MailCustomSetupForm(mailCustomSetupForm).bind();
 
 const mailInstitutionalSetupForm=document.getElementById('mail-institutional-setup');
 if(mailInstitutionalSetupForm) new MailCustomSetupForm(mailInstitutionalSetupForm).bind();
+
+for (const form of document.querySelectorAll('[data-mail-custom-edit]')) new MailCustomSetupForm(form).bind();

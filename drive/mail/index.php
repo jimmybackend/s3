@@ -208,15 +208,39 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
       <span class="mail-account-state" data-state="<?= $e($account['status']) ?>"><?= $e($accountLabels[$account['status']]) ?></span>
     </div>
     <?php if (($mailAutomaticArchive || $mailPeriodicBackup) && $runtimeCsrf !== '' && $account['status'] !== 'disabled') require __DIR__ . '/archive-preferences-view.php'; ?>
-    <?php if ($customSetup && $account['provider']==='custom' && $account['status']!=='disabled'): ?>
+    <p>Proveedor: <?= $e(match($account['provider']) {
+        'custom'=>'IMAP / SMTP personalizado (HostGator, Titan u otros)',
+        'institutional'=>'Esforzados Mail Cloud institucional',
+        'gmail'=>'Gmail (OAuth)', 'microsoft'=>'Microsoft (OAuth)', default=>'Desconocido'
+    }) ?></p>
+    <details class="mail-provider-details"><summary>Editar configuración</summary>
+    <?php if ($account['status']==='disabled'): ?>
+      <p>La cuenta está deshabilitada. Consulta al administrador.</p>
+    <?php elseif ($account['provider']==='custom' && $customSetup && $setupCsrf!==''): ?>
       <?php
       $editAccount=$account;$editEndpoints=[];
       try {
           foreach ((new \ArcadeCloud\Drive\Mail\Accounts\MailEndpointRepository($app->db(),$owner))->listEndpoints((int)$account['id'],true) as $endpoint) $editEndpoints[$endpoint['protocol']]=$endpoint;
       } catch (Throwable) { $editEndpoints=[]; }
       ?>
-      <details><summary>Editar configuración</summary><?php require __DIR__ . '/custom-setup-view.php'; ?></details>
+      <?php require __DIR__ . '/custom-setup-view.php'; ?>
       <?php unset($editAccount,$editEndpoints); ?>
+    <?php elseif ($account['provider']==='custom'): ?>
+      <p>El administrador debe habilitar el registro de cuentas y los proveedores IMAP y SMTP personalizados.</p>
+      <?php if ($adminSetupCsrf!==''): ?><button type="button" data-mail-view="tools" data-mail-open-admin>Configurar el alta de correo</button><?php endif; ?>
+    <?php elseif ($account['provider']==='institutional'): ?>
+      <p>Los servidores de este buzón son institucionales y los administra el servidor de correo. Para Titan se requiere una cuenta IMAP / SMTP personalizada; no se modificará el proveedor de esta cuenta automáticamente.</p>
+    <?php else: ?>
+      <p>Este proveedor utiliza OAuth y sus servidores no se editan manualmente.</p>
+    <?php endif; ?>
+    </details>
+    <?php if (in_array($account['status'],['pending','reauth_required'],true)): ?>
+      <?php if ($runtimeCsrf!==''): ?>
+        <p>Para habilitar la recepción, abre la bandeja de entrada, selecciona esta cuenta y pulsa Verificar acceso IMAP.</p>
+        <button type="button" data-mail-view="inbox">Ir a verificar acceso IMAP</button>
+      <?php else: ?>
+        <p>El administrador debe habilitar verificación IMAP y bandeja en Configurar el alta de correo.</p>
+      <?php endif; ?>
     <?php endif; ?>
     <button type="button" class="mail-remove-button" data-mail-remove="<?= $e($account['id']) ?>"
       data-mail-address="<?= $e($account['email']) ?>" aria-label="Eliminar cuenta <?= $e($account['email']) ?>">Eliminar cuenta</button>

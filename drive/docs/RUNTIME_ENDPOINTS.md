@@ -18,7 +18,7 @@
 |---|---|
 | `drive/activity_costs.php` | `drive/bloque_carpetas.php`, `drive/s3.php`, `drive/so.php`, `drive/src/View/ActivityCostPageRenderer.php` |
 | `drive/api/upload.php` | `drive/dataword3d.php`, `drive/s3.php`, `drive/so.php`, `drive/tests/mobile_capture_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/js/dataword3d.js`, `drive/js/mobile-capture.js`, `drive/js/so-screenshot-paste.js`, `drive/js/soportesMediaTypes.js`, `drive/js/subir-chunked.js`, `drive/js/subir-dropzone.js`, `drive/js/subir.js`, `drive/js/upload-center.js` |
-| `drive/app_bootstrap.php` | `drive/activity_costs.php`, `drive/actualizar_ruta.php`, `drive/api/legal-content.php`, `drive/api/legal.php`, `drive/api/native.php`, `drive/api/upload.php`, `drive/background_tasks.php`, `drive/bin/activity_retention.php`, `drive/bin/fastdrive_safe_worker_reload.php`, `drive/bin/federation_catalog_migrate.php`, `drive/bin/federation_drop_cleanup.php`, `drive/bin/federation_endpoint_refresh.php`, `drive/bin/federation_replica_presence.php`, `drive/bin/federation_sync.php`, `drive/bin/folder_textract_worker.php`, `drive/bin/media_processing_worker.php`, `drive/bin/move_job_worker.php`, `drive/bin/polly_reconcile.php`, `drive/bin/production_preflight.php`, `drive/bin/server_maintenance_worker.php`, `drive/bin/sync_node_worker.php`, `drive/bin/sync_schema_migrate.php`, `drive/bin/sync_worker.php`, `drive/bin/transcribe_reconcile.php`, `drive/bin/upload_cleanup.php`, `drive/bin/upload_task_reconcile.php`, `drive/bloque_archivos.php`, `drive/bloque_carpetas.php`, `drive/buscar_archivo.php`, `drive/comprehend_archivo.php`, `drive/costos_aws.php`, `drive/crear_carpeta.php`, `drive/create_folder_document.php`, `drive/database-backup.php`, `drive/dataword3d.php`, `drive/delete_multiple.php`, `drive/descargar.php`, `drive/descargar_archivo.php`, `drive/descargar_zip.php`, `drive/download.php`, `drive/download_multiple.php`, `drive/drive3d-background-upload.php`, `drive/ec2-cron.php`, `drive/eliminar_archivo.php`, `drive/eliminar_carpeta.php`, `drive/encriptar_archivo.php`, `drive/fastdrive-control.php`, `drive/fastdrive-power.php`, `drive/fastdrive-wake.php`, `drive/federationcloud/access-request.php`, `drive/federationcloud/access-status.php`, `drive/federationcloud/access.php`, `drive/federationcloud/collection.php`, `drive/federationcloud/create.php`, `drive/federationcloud/drop-ingress.php`, `drive/federationcloud/index.php`, `drive/federationcloud/moderation-api.php`, `drive/federationcloud/moderation.php`, `drive/federationcloud/name-availability.php`, `drive/federationcloud/node-admin.php`, `drive/federationcloud/node.php`, `drive/federationcloud/nodes.php`, `drive/federationcloud/os-admin.php`, `drive/federationcloud/portal.php`, `drive/federationcloud/provider-admin.php`, `drive/federationcloud/provider-presence.php`, `drive/federationcloud/provider-request.php`, `drive/federationcloud/providers.php`, `drive/federationcloud/public-drive.php`, `drive/federationcloud/register.php`, `drive/federationcloud/replica-offer.php`, `drive/federationcloud/replica-open.php`, `drive/federationcloud/replica-resolve.php`, `drive/federationcloud/replica.php`, `drive/federationcloud/report-api.php`, `drive/federationcloud/report.php`, `drive/federationcloud/resolve.php`, `drive/federationcloud/resource.php`, `drive/federationcloud/search.php`, `drive/federationcloud/share-drive.php`, `drive/federationcloud/sync-pull.php`, `drive/federationcloud/sync-push.php`, `drive/federationcloud/sync-status.php`, `drive/federationdrop/api.php`, `drive/federationdrop/arcadelink.php`, `drive/federationdrop/d.php`, `drive/federationdrop/google-callback.php`, `drive/federationdrop/google-login.php`, `drive/federationdrop/google-logout.php`, `drive/federationdrop/index.php`, `drive/folder-suggestions.php`, `drive/generar_token.php`, `drive/generate_folder_detail.php`, `drive/guardar_texto.php`, `drive/image-rotate.php`, `drive/leer_texto.php`, `drive/listar_carpetas.php`, `drive/logout.php`, `drive/media_playlist.php`, `drive/media_processing.php`, `drive/migrations/20260930_add_users_os_preferences.php`, `drive/mobile-capture-upload.php`, `drive/mobile_capture.php`, `drive/move_multiple.php`, `drive/move_task.php`, `drive/move_task_status.php`, `drive/mover_archivo.php`, `drive/mover_carpeta.php`, `drive/node-status.php`, `drive/notebook-api.php`, `drive/notebook.php`, `drive/office-gateway.php`, `drive/office-launch.php`, `drive/os-preferences.php`, `drive/polly_cargar_texto.php`, `drive/polly_list_voices.php`, `drive/polly_task_status.php`, `drive/polly_tasks.php`, `drive/polly_tts.php`, `drive/procesar_textract.php`, `drive/procesar_textract_carpeta.php`, `drive/profile.php`, `drive/psesion.php`, `drive/rekognition_labels.php`, `drive/relock_file.php`, `drive/renombrar_archivo.php`, `drive/renombrar_carpeta.php`, `drive/s3.php`, `drive/server-settings.php`, `drive/set_file_security.php`, `drive/so.php`, `drive/storage_usage.php`, `drive/subir_archivo.php`, `drive/subir_publico.php`, `drive/sync_s3_to_db.php`, `drive/sync_status.php`, `drive/tests/index_federation_drop_smoke.php`, `drive/tests/installer_service_reconcile_contract_smoke.php`, `drive/three-lab/drive3d-lab.php`, `drive/thumb.php`, `drive/token_audio.php`, `drive/token_texto.php`, `drive/token_video.php`, `drive/traducir_archivo.php`, `drive/transcribir_estado.php`, `drive/transcribir_iniciar.php`, `drive/unlock_file.php`, `drive/up-clean.php`, `drive/up.php`, `drive/update.php`, `drive/upload.php`, `drive/upload_audio_recording.php`, `drive/upload_publico.php`, `drive/validar_php.php`, `drive/ver.php`, `drive/ver_archivo.php`, `drive/ver_pdf.php`, `drive/workstation-control.php`, `drive/workstation-document.php`, `drive/zip_explorer.php`, `drive/zoneup.php` |
+| `drive/app_bootstrap.php` | `drive/activity_costs.php`, `drive/actualizar_ruta.php`, `drive/api/legal-content.php`, `drive/api/legal.php`, `drive/api/native.php`, `drive/api/upload.php`, `drive/background_tasks.php`, `drive/bin/activity_retention.php`, `drive/bin/fastdrive_safe_worker_reload.php`, `drive/bin/federation_catalog_migrate.php`, `drive/bin/federation_drop_cleanup.php`, `drive/bin/federation_endpoint_refresh.php`, `drive/bin/federation_replica_presence.php`, `drive/bin/federation_sync.php`, `drive/bin/folder_textract_worker.php`, `drive/bin/mail_cloud_archive_worker.php`, `drive/bin/mail_cloud_local_retention.php`, `drive/bin/mail_cloud_migrate.php`, `drive/bin/mail_cloud_verify_receipt.php`, `drive/bin/media_processing_worker.php`, `drive/bin/move_job_worker.php`, `drive/bin/polly_reconcile.php`, `drive/bin/production_preflight.php`, `drive/bin/server_maintenance_worker.php`, `drive/bin/sync_node_worker.php`, `drive/bin/sync_schema_migrate.php`, `drive/bin/sync_worker.php`, `drive/bin/transcribe_reconcile.php`, `drive/bin/upload_cleanup.php`, `drive/bin/upload_task_reconcile.php`, `drive/bloque_archivos.php`, `drive/bloque_carpetas.php`, `drive/buscar_archivo.php`, `drive/comprehend_archivo.php`, `drive/costos_aws.php`, `drive/crear_carpeta.php`, `drive/create_folder_document.php`, `drive/database-backup.php`, `drive/dataword3d.php`, `drive/delete_multiple.php`, `drive/descargar.php`, `drive/descargar_archivo.php`, `drive/descargar_zip.php`, `drive/download.php`, `drive/download_multiple.php`, `drive/drive3d-background-upload.php`, `drive/ec2-cron.php`, `drive/eliminar_archivo.php`, `drive/eliminar_carpeta.php`, `drive/encriptar_archivo.php`, `drive/fastdrive-control.php`, `drive/fastdrive-power.php`, `drive/fastdrive-wake.php`, `drive/federationcloud/access-request.php`, `drive/federationcloud/access-status.php`, `drive/federationcloud/access.php`, `drive/federationcloud/collection.php`, `drive/federationcloud/create.php`, `drive/federationcloud/drop-ingress.php`, `drive/federationcloud/index.php`, `drive/federationcloud/moderation-api.php`, `drive/federationcloud/moderation.php`, `drive/federationcloud/name-availability.php`, `drive/federationcloud/node-admin.php`, `drive/federationcloud/node.php`, `drive/federationcloud/nodes.php`, `drive/federationcloud/os-admin.php`, `drive/federationcloud/portal.php`, `drive/federationcloud/provider-admin.php`, `drive/federationcloud/provider-presence.php`, `drive/federationcloud/provider-request.php`, `drive/federationcloud/providers.php`, `drive/federationcloud/public-drive.php`, `drive/federationcloud/register.php`, `drive/federationcloud/replica-offer.php`, `drive/federationcloud/replica-open.php`, `drive/federationcloud/replica-resolve.php`, `drive/federationcloud/replica.php`, `drive/federationcloud/report-api.php`, `drive/federationcloud/report.php`, `drive/federationcloud/resolve.php`, `drive/federationcloud/resource.php`, `drive/federationcloud/search.php`, `drive/federationcloud/share-drive.php`, `drive/federationcloud/sync-pull.php`, `drive/federationcloud/sync-push.php`, `drive/federationcloud/sync-status.php`, `drive/federationdrop/api.php`, `drive/federationdrop/arcadelink.php`, `drive/federationdrop/d.php`, `drive/federationdrop/google-callback.php`, `drive/federationdrop/google-login.php`, `drive/federationdrop/google-logout.php`, `drive/federationdrop/index.php`, `drive/folder-suggestions.php`, `drive/generar_token.php`, `drive/generate_folder_detail.php`, `drive/guardar_bloques_texto.php`, `drive/guardar_texto.php`, `drive/image-rotate.php`, `drive/leer_texto.php`, `drive/listar_carpetas.php`, `drive/logout.php`, `drive/mail/admin-setup.php`, `drive/mail/inbox.php`, `drive/mail/index.php`, `drive/mail/oauth-begin.php`, `drive/mail/oauth-callback.php`, `drive/mail/remove-account.php`, `drive/mail/setup.php`, `drive/mail/submission.php`, `drive/media_playlist.php`, `drive/media_processing.php`, `drive/migrations/20260930_add_users_os_preferences.php`, `drive/mobile-capture-upload.php`, `drive/mobile_capture.php`, `drive/move_multiple.php`, `drive/move_task.php`, `drive/move_task_status.php`, `drive/mover_archivo.php`, `drive/mover_carpeta.php`, `drive/node-status.php`, `drive/notebook-api.php`, `drive/notebook.php`, `drive/office-gateway.php`, `drive/office-launch.php`, `drive/os-preferences.php`, `drive/polly_cargar_texto.php`, `drive/polly_list_voices.php`, `drive/polly_task_status.php`, `drive/polly_tasks.php`, `drive/polly_tts.php`, `drive/procesar_textract.php`, `drive/procesar_textract_carpeta.php`, `drive/profile.php`, `drive/psesion.php`, `drive/rekognition_labels.php`, `drive/relock_file.php`, `drive/renombrar_archivo.php`, `drive/renombrar_carpeta.php`, `drive/s3.php`, `drive/server-settings.php`, `drive/set_file_security.php`, `drive/so.php`, `drive/storage_usage.php`, `drive/subir_archivo.php`, `drive/subir_publico.php`, `drive/sync_s3_to_db.php`, `drive/sync_status.php`, `drive/tests/index_federation_drop_smoke.php`, `drive/tests/installer_service_reconcile_contract_smoke.php`, `drive/three-lab/drive3d-lab.php`, `drive/thumb.php`, `drive/token_audio.php`, `drive/token_texto.php`, `drive/token_video.php`, `drive/traducir_archivo.php`, `drive/transcribir_estado.php`, `drive/transcribir_iniciar.php`, `drive/unlock_file.php`, `drive/up-clean.php`, `drive/up.php`, `drive/update.php`, `drive/upload.php`, `drive/upload_audio_recording.php`, `drive/upload_publico.php`, `drive/validar_php.php`, `drive/ver.php`, `drive/ver_archivo.php`, `drive/ver_pdf.php`, `drive/workstation-control.php`, `drive/workstation-document.php`, `drive/zip_explorer.php`, `drive/zoneup.php` |
 | `drive/aws.php` | `drive/ec2.php`, `drive/personal_aws_bootstrap.php`, `drive/s3.php`, `drive/so.php`, `drive/src/Http/Controller/PersonalAwsController.php`, `drive/tests/web_os_pending_fixes_smoke.php`, `drive/js/estilo.js`, `drive/js/os-window-manager.js` |
 | `drive/bloque_archivos.php` | `drive/s3.php`, `drive/tests/dataword3d_contract_smoke.php`, `drive/tests/media_processing_contract_smoke.php`, `drive/tests/web_os_clipboard_contract_smoke.php`, `drive/js/archivos.js`, `drive/js/carpetas.js`, `drive/js/drive3d-scene.js`, `drive/js/elimina-multiple.js`, `drive/js/elimina-uno.js`, `drive/js/imagenes.js`, `drive/js/obtenerFiltros.js` |
 | `drive/bloque_carpetas.php` | `drive/s3.php`, `drive/js/carpetas.js`, `drive/js/obtenerFiltros.js` |
@@ -31,17 +31,26 @@
 | `drive/ec2.php` | `drive/personal_aws_bootstrap.php`, `drive/s3.php`, `drive/so.php`, `drive/src/Admin/ServerConsoleService.php`, `drive/src/View/PersonalAwsPageRenderer.php`, `drive/tests/server_console_contract_smoke.php`, `drive/tests/system_panel_fixture.php`, `drive/tests/web_os_contract_smoke.php`, `drive/tests/web_os_pending_fixes_smoke.php`, `drive/js/estilo.js` |
 | `drive/editor.php` | `drive/bloque_archivos.php`, `drive/so.php`, `drive/js/editar-txt.js` |
 | `drive/fastdrive-power.php` | `drive/so.php`, `drive/tests/fastdrive_control_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/js/so-power.js` |
-| `drive/federationcloud/index.php` | `drive/bloque_archivos.php`, `drive/bloque_carpetas.php`, `drive/dataword3d.php`, `drive/fastdrive-control.php`, `drive/folder-suggestions.php`, `drive/mobile_capture.php`, `drive/notebook-api.php`, `drive/notebook.php`, `drive/office-launch.php`, `drive/s3.php`, `drive/so.php`, `drive/src/Http/Controller/ActivityCostController.php`, `drive/src/Http/Controller/AuthController.php`, `drive/src/Http/Controller/FederationModerationController.php`, `drive/src/Http/Controller/FederationOsAdminController.php`, `drive/src/Http/Controller/LoginErrorController.php`, `drive/src/Security/SessionManager.php`, `drive/src/View/FederationReportPageRenderer.php`, `drive/tests/dataword3d_contract_smoke.php`, `drive/tests/index_federation_drop_smoke.php`, `drive/tests/mobile_capture_contract_smoke.php`, `drive/tests/office_dedicated_launcher_smoke.php`, `drive/tests/office_gateway_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/three-lab/drive3d-lab.php` |
+| `drive/federationcloud/index.php` | `drive/bloque_archivos.php`, `drive/bloque_carpetas.php`, `drive/dataword3d.php`, `drive/fastdrive-control.php`, `drive/folder-suggestions.php`, `drive/mobile_capture.php`, `drive/notebook-api.php`, `drive/notebook.php`, `drive/office-launch.php`, `drive/s3.php`, `drive/so.php`, `drive/src/Http/Controller/ActivityCostController.php`, `drive/src/Http/Controller/AuthController.php`, `drive/src/Http/Controller/FederationModerationController.php`, `drive/src/Http/Controller/FederationOsAdminController.php`, `drive/src/Http/Controller/LoginErrorController.php`, `drive/src/Security/SessionManager.php`, `drive/src/View/FederationReportPageRenderer.php`, `drive/tests/dataword3d_contract_smoke.php`, `drive/tests/index_federation_drop_smoke.php`, `drive/tests/mobile_capture_contract_smoke.php`, `drive/tests/office_dedicated_launcher_smoke.php`, `drive/tests/office_gateway_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/three-lab/drive3d-lab.php`, `drive/js/file-applications.js`, `drive/mail/js/desktop.js`, `drive/mail/js/mail.js`, `drive/tests/mail_cloud_phase5_desktop.js`, `drive/tests/mail_cloud_phase5_preview.js` |
 | `drive/federationcloud/moderation.php` | `drive/bloque_footer.php`, `drive/src/Admin/ProductionPreflightService.php`, `drive/src/View/FederationOsAdminRenderer.php`, `drive/tests/web_os_contract_smoke.php`, `drive/js/so-federation.js` |
 | `drive/federationcloud/portal.php` | `drive/bloque_carpetas.php`, `drive/so.php`, `drive/src/Federation/FederationService.php`, `drive/src/View/FederationDropPageRenderer.php`, `drive/src/View/FederationPageRenderer.php`, `drive/tests/web_os_contract_smoke.php`, `drive/js/arcadelink-share.js` |
-| `drive/federationdrop/d.php` | `drive/app_bootstrap.php`, `drive/dataword3d.php`, `drive/index.php`, `drive/login.php`, `drive/personal_aws_bootstrap.php`, `drive/s3.php`, `drive/so.php`, `drive/src/Federation/FederationDropService.php`, `drive/src/Http/Controller/LoginErrorController.php`, `drive/tests/catalog_folder_paths_regression.php`, `drive/tests/chunked_upload_cleanup_regression.php`, `drive/tests/dataword3d_contract_smoke.php`, `drive/tests/drive3d_native_action_context_test.php`, `drive/tests/federation_moderation_contract_smoke.php`, `drive/tests/federationcloud_smoke.php`, `drive/tests/file_copy_regression.php`, `drive/tests/file_mutation_csrf_regression.php`, `drive/tests/folder_deletion_regression.php`, `drive/tests/folder_textract_background_task_contract.php`, `drive/tests/fresh_install_contract_smoke.php`, `drive/tests/idle_stop_office_regression.php`, `drive/tests/media_processing_contract_smoke.php`, `drive/tests/media_worker_behavior_regression.php`, `drive/tests/mobile_capture_contract_smoke.php`, `drive/tests/office_conditional_save_regression.php`, `drive/tests/public_upload_rollback_regression.php`, `drive/tests/setup_entry_guard_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/three-lab/drive3d-lab.php`, `drive/upload/drivers/Chunked15MBUploader.php`, `drive/upload/drivers/DropboxUploader.php`, `drive/upload/drivers/LocalPresignedPutUploader.php`, `drive/upload/drivers/RemoteUrlUploader.php`, `drive/js/dataword3d.js`, `drive/js/drive3d-surface-placements.js`, `drive/js/mobile-capture.js`, `drive/js/so-screenshot-paste.js`, `drive/js/soportesMediaTypes.js`, `drive/js/subir-chunked.js`, `drive/js/subir-dropzone.js`, `drive/js/subir.js`, `drive/js/upload-center.js` |
-| `drive/federationdrop/index.php` | `drive/bloque_archivos.php`, `drive/bloque_carpetas.php`, `drive/dataword3d.php`, `drive/fastdrive-control.php`, `drive/folder-suggestions.php`, `drive/mobile_capture.php`, `drive/notebook-api.php`, `drive/notebook.php`, `drive/office-launch.php`, `drive/s3.php`, `drive/so.php`, `drive/src/Http/Controller/ActivityCostController.php`, `drive/src/Http/Controller/AuthController.php`, `drive/src/Http/Controller/FederationModerationController.php`, `drive/src/Http/Controller/FederationOsAdminController.php`, `drive/src/Http/Controller/LoginErrorController.php`, `drive/src/Security/SessionManager.php`, `drive/src/View/FederationReportPageRenderer.php`, `drive/tests/dataword3d_contract_smoke.php`, `drive/tests/index_federation_drop_smoke.php`, `drive/tests/mobile_capture_contract_smoke.php`, `drive/tests/office_dedicated_launcher_smoke.php`, `drive/tests/office_gateway_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/three-lab/drive3d-lab.php` |
-| `drive/guardar_texto.php` | `drive/editor.php` |
-| `drive/index.php` | `drive/bloque_archivos.php`, `drive/bloque_carpetas.php`, `drive/dataword3d.php`, `drive/fastdrive-control.php`, `drive/folder-suggestions.php`, `drive/mobile_capture.php`, `drive/notebook-api.php`, `drive/notebook.php`, `drive/office-launch.php`, `drive/s3.php`, `drive/so.php`, `drive/src/Http/Controller/ActivityCostController.php`, `drive/src/Http/Controller/AuthController.php`, `drive/src/Http/Controller/FederationModerationController.php`, `drive/src/Http/Controller/FederationOsAdminController.php`, `drive/src/Http/Controller/LoginErrorController.php`, `drive/src/Security/SessionManager.php`, `drive/src/View/FederationReportPageRenderer.php`, `drive/tests/dataword3d_contract_smoke.php`, `drive/tests/index_federation_drop_smoke.php`, `drive/tests/mobile_capture_contract_smoke.php`, `drive/tests/office_dedicated_launcher_smoke.php`, `drive/tests/office_gateway_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/three-lab/drive3d-lab.php` |
+| `drive/federationdrop/d.php` | `drive/app_bootstrap.php`, `drive/dataword3d.php`, `drive/index.php`, `drive/login.php`, `drive/personal_aws_bootstrap.php`, `drive/s3.php`, `drive/so.php`, `drive/src/Federation/FederationDropService.php`, `drive/src/Http/Controller/LoginErrorController.php`, `drive/tests/catalog_folder_paths_regression.php`, `drive/tests/chunked_upload_cleanup_regression.php`, `drive/tests/dataword3d_contract_smoke.php`, `drive/tests/drive3d_native_action_context_test.php`, `drive/tests/federation_moderation_contract_smoke.php`, `drive/tests/federationcloud_smoke.php`, `drive/tests/file_copy_regression.php`, `drive/tests/file_mutation_csrf_regression.php`, `drive/tests/folder_deletion_regression.php`, `drive/tests/folder_textract_background_task_contract.php`, `drive/tests/fresh_install_contract_smoke.php`, `drive/tests/idle_stop_office_regression.php`, `drive/tests/mail_cloud_phase4_database.php`, `drive/tests/mail_cloud_phase5_input.php`, `drive/tests/media_processing_contract_smoke.php`, `drive/tests/media_worker_behavior_regression.php`, `drive/tests/mobile_capture_contract_smoke.php`, `drive/tests/office_conditional_save_regression.php`, `drive/tests/public_upload_rollback_regression.php`, `drive/tests/setup_entry_guard_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/three-lab/drive3d-lab.php`, `drive/upload/drivers/Chunked15MBUploader.php`, `drive/upload/drivers/DropboxUploader.php`, `drive/upload/drivers/LocalPresignedPutUploader.php`, `drive/upload/drivers/RemoteUrlUploader.php`, `drive/js/dataword3d.js`, `drive/js/drive3d-surface-placements.js`, `drive/js/mobile-capture.js`, `drive/js/so-screenshot-paste.js`, `drive/js/soportesMediaTypes.js`, `drive/js/subir-chunked.js`, `drive/js/subir-dropzone.js`, `drive/js/subir.js`, `drive/js/upload-center.js` |
+| `drive/federationdrop/index.php` | `drive/bloque_archivos.php`, `drive/bloque_carpetas.php`, `drive/dataword3d.php`, `drive/fastdrive-control.php`, `drive/folder-suggestions.php`, `drive/mobile_capture.php`, `drive/notebook-api.php`, `drive/notebook.php`, `drive/office-launch.php`, `drive/s3.php`, `drive/so.php`, `drive/src/Http/Controller/ActivityCostController.php`, `drive/src/Http/Controller/AuthController.php`, `drive/src/Http/Controller/FederationModerationController.php`, `drive/src/Http/Controller/FederationOsAdminController.php`, `drive/src/Http/Controller/LoginErrorController.php`, `drive/src/Security/SessionManager.php`, `drive/src/View/FederationReportPageRenderer.php`, `drive/tests/dataword3d_contract_smoke.php`, `drive/tests/index_federation_drop_smoke.php`, `drive/tests/mobile_capture_contract_smoke.php`, `drive/tests/office_dedicated_launcher_smoke.php`, `drive/tests/office_gateway_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/three-lab/drive3d-lab.php`, `drive/js/file-applications.js`, `drive/mail/js/desktop.js`, `drive/mail/js/mail.js`, `drive/tests/mail_cloud_phase5_desktop.js`, `drive/tests/mail_cloud_phase5_preview.js` |
+| `drive/guardar_bloques_texto.php` | `drive/editor.php` |
+| `drive/index.php` | `drive/bloque_archivos.php`, `drive/bloque_carpetas.php`, `drive/dataword3d.php`, `drive/fastdrive-control.php`, `drive/folder-suggestions.php`, `drive/mobile_capture.php`, `drive/notebook-api.php`, `drive/notebook.php`, `drive/office-launch.php`, `drive/s3.php`, `drive/so.php`, `drive/src/Http/Controller/ActivityCostController.php`, `drive/src/Http/Controller/AuthController.php`, `drive/src/Http/Controller/FederationModerationController.php`, `drive/src/Http/Controller/FederationOsAdminController.php`, `drive/src/Http/Controller/LoginErrorController.php`, `drive/src/Security/SessionManager.php`, `drive/src/View/FederationReportPageRenderer.php`, `drive/tests/dataword3d_contract_smoke.php`, `drive/tests/index_federation_drop_smoke.php`, `drive/tests/mobile_capture_contract_smoke.php`, `drive/tests/office_dedicated_launcher_smoke.php`, `drive/tests/office_gateway_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/three-lab/drive3d-lab.php`, `drive/js/file-applications.js`, `drive/mail/js/desktop.js`, `drive/mail/js/mail.js`, `drive/tests/mail_cloud_phase5_desktop.js`, `drive/tests/mail_cloud_phase5_preview.js` |
 | `drive/leer_texto.php` | `drive/editor.php` |
 | `drive/login-error.php` | `drive/src/Http/Controller/AuthController.php`, `drive/src/Security/LoginPageGuard.php` |
 | `drive/login.php` | `drive/src/Federation/FederationDropGoogleAuthService.php`, `drive/src/Http/Controller/LoginErrorController.php`, `drive/src/View/FederationDropPageRenderer.php` |
 | `drive/logout.php` | `drive/dataword3d.php`, `drive/notebook.php`, `drive/s3.php`, `drive/so.php`, `drive/src/Federation/FederationDropGoogleAuthService.php`, `drive/src/View/FederationDropPageRenderer.php`, `drive/tests/web_os_contract_smoke.php` |
+| `drive/mail/admin-setup-view.php` | `drive/mail/index.php` |
+| `drive/mail/archive-preferences-view.php` | `drive/mail/index.php` |
+| `drive/mail/compose-view.php` | `drive/mail/index.php` |
+| `drive/mail/custom-setup-view.php` | `drive/mail/index.php`, `drive/tests/mail_cloud_phase5_preview.js` |
+| `drive/mail/desktop-window.php` | `drive/so.php`, `drive/tests/mail_cloud_phase5_desktop.js` |
+| `drive/mail/inbox-view.php` | `drive/mail/index.php`, `drive/tests/mail_cloud_phase5_preview.js` |
+| `drive/mail/index.php` | `drive/bloque_archivos.php`, `drive/bloque_carpetas.php`, `drive/dataword3d.php`, `drive/fastdrive-control.php`, `drive/folder-suggestions.php`, `drive/mobile_capture.php`, `drive/notebook-api.php`, `drive/notebook.php`, `drive/office-launch.php`, `drive/s3.php`, `drive/so.php`, `drive/src/Http/Controller/ActivityCostController.php`, `drive/src/Http/Controller/AuthController.php`, `drive/src/Http/Controller/FederationModerationController.php`, `drive/src/Http/Controller/FederationOsAdminController.php`, `drive/src/Http/Controller/LoginErrorController.php`, `drive/src/Security/SessionManager.php`, `drive/src/View/FederationReportPageRenderer.php`, `drive/tests/dataword3d_contract_smoke.php`, `drive/tests/index_federation_drop_smoke.php`, `drive/tests/mobile_capture_contract_smoke.php`, `drive/tests/office_dedicated_launcher_smoke.php`, `drive/tests/office_gateway_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/three-lab/drive3d-lab.php`, `drive/js/file-applications.js`, `drive/mail/js/desktop.js`, `drive/mail/js/mail.js`, `drive/tests/mail_cloud_phase5_desktop.js`, `drive/tests/mail_cloud_phase5_preview.js` |
+| `drive/mail/institutional-setup-view.php` | `drive/mail/index.php` |
+| `drive/mail/oauth-setup-view.php` | `drive/mail/index.php` |
 | `drive/node-status.php` | `drive/so.php`, `drive/src/Admin/ProductionPreflightService.php`, `drive/tests/web_os_contract_smoke.php`, `drive/js/so-node.js` |
 | `drive/notebook.php` | `drive/so.php`, `drive/tests/notebook_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/js/os-window-manager.js` |
 | `drive/office-launch.php` | `drive/so.php`, `drive/tests/office_dedicated_launcher_smoke.php`, `drive/tests/office_gateway_audio_persistence_smoke.php`, `drive/tests/office_gateway_contract_smoke.php`, `drive/tests/office_kde_chrome_launch_smoke.php`, `drive/tests/office_user_container_identity_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/tests/web_os_remote_applications_smoke.php`, `drive/tests/web_os_desktop_shell_functional.js` |
@@ -50,7 +59,7 @@
 | `drive/psesion.php` | `drive/index.php`, `drive/login.php`, `drive/tests/index_federation_drop_smoke.php` |
 | `drive/s3.php` | `drive/app_bootstrap.php`, `drive/ec2.php`, `drive/fastdrive-control.php`, `drive/personal_aws_bootstrap.php`, `drive/so.php`, `drive/src/Http/Controller/AbstractJsonController.php`, `drive/src/View/ActivityCostPageRenderer.php`, `drive/src/View/FederationModerationPageRenderer.php`, `drive/src/View/FederationPortalRenderer.php`, `drive/src/View/FederationReportPageRenderer.php`, `drive/src/View/PersonalAwsPageRenderer.php`, `drive/tests/drive3d_native_action_context_test.php`, `drive/tests/index_federation_drop_smoke.php`, `drive/tests/media_processing_contract_smoke.php`, `drive/tests/web_os_clipboard_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/up.php`, `drive/js/archivos.js`, `drive/js/carpetas.js`, `drive/js/federation-share-drive.js`, `drive/js/so.js`, `drive/js/subir.js`, `drive/tests/classic_mutation_csrf_functional.js` |
 | `drive/server-console.php` | `drive/ec2.php`, `drive/so.php`, `drive/tests/server_console_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/tests/web_os_remote_applications_smoke.php` |
-| `drive/setup/index.php` | `drive/bloque_archivos.php`, `drive/bloque_carpetas.php`, `drive/dataword3d.php`, `drive/fastdrive-control.php`, `drive/folder-suggestions.php`, `drive/mobile_capture.php`, `drive/notebook-api.php`, `drive/notebook.php`, `drive/office-launch.php`, `drive/s3.php`, `drive/so.php`, `drive/src/Http/Controller/ActivityCostController.php`, `drive/src/Http/Controller/AuthController.php`, `drive/src/Http/Controller/FederationModerationController.php`, `drive/src/Http/Controller/FederationOsAdminController.php`, `drive/src/Http/Controller/LoginErrorController.php`, `drive/src/Security/SessionManager.php`, `drive/src/View/FederationReportPageRenderer.php`, `drive/tests/dataword3d_contract_smoke.php`, `drive/tests/index_federation_drop_smoke.php`, `drive/tests/mobile_capture_contract_smoke.php`, `drive/tests/office_dedicated_launcher_smoke.php`, `drive/tests/office_gateway_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/three-lab/drive3d-lab.php` |
+| `drive/setup/index.php` | `drive/bloque_archivos.php`, `drive/bloque_carpetas.php`, `drive/dataword3d.php`, `drive/fastdrive-control.php`, `drive/folder-suggestions.php`, `drive/mobile_capture.php`, `drive/notebook-api.php`, `drive/notebook.php`, `drive/office-launch.php`, `drive/s3.php`, `drive/so.php`, `drive/src/Http/Controller/ActivityCostController.php`, `drive/src/Http/Controller/AuthController.php`, `drive/src/Http/Controller/FederationModerationController.php`, `drive/src/Http/Controller/FederationOsAdminController.php`, `drive/src/Http/Controller/LoginErrorController.php`, `drive/src/Security/SessionManager.php`, `drive/src/View/FederationReportPageRenderer.php`, `drive/tests/dataword3d_contract_smoke.php`, `drive/tests/index_federation_drop_smoke.php`, `drive/tests/mobile_capture_contract_smoke.php`, `drive/tests/office_dedicated_launcher_smoke.php`, `drive/tests/office_gateway_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/three-lab/drive3d-lab.php`, `drive/js/file-applications.js`, `drive/mail/js/desktop.js`, `drive/mail/js/mail.js`, `drive/tests/mail_cloud_phase5_desktop.js`, `drive/tests/mail_cloud_phase5_preview.js` |
 | `drive/so.php` | `drive/dataword3d.php`, `drive/mobile_capture.php`, `drive/s3.php`, `drive/src/Admin/ProductionPreflightService.php`, `drive/src/Http/Controller/AbstractJsonController.php`, `drive/src/Http/Controller/AuthController.php`, `drive/src/View/FederationPageRenderer.php`, `drive/tests/database_backup_contract_smoke.php`, `drive/tests/dataword3d_contract_smoke.php`, `drive/tests/drive3d_native_action_context_test.php`, `drive/tests/node_diagnostics_contract_smoke.php`, `drive/tests/node_mysql_monitor_contract_smoke.php`, `drive/tests/notebook_contract_smoke.php`, `drive/tests/office_dedicated_launcher_smoke.php`, `drive/tests/office_gateway_audio_persistence_smoke.php`, `drive/tests/office_gateway_contract_smoke.php`, `drive/tests/office_kde_chrome_launch_smoke.php`, `drive/tests/server_console_contract_smoke.php`, `drive/tests/web_os_clipboard_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/tests/web_os_desktop_shell_smoke.php`, `drive/tests/web_os_file_applications_smoke.php`, `drive/tests/web_os_interactions_theme_smoke.php`, `drive/tests/web_os_multiwindow_smoke.php`, `drive/tests/web_os_pending_fixes_smoke.php`, `drive/tests/web_os_remote_applications_smoke.php`, `drive/tests/web_os_theme_contract_smoke.php`, `drive/js/dataword3d.js`, `drive/js/drive3d-actions.js`, `drive/js/notebook.js`, `drive/js/os-window-manager.js`, `drive/js/so.js`, `drive/tests/background_tasks_refresh_functional.js` |
 | `drive/src/Admin/ManagedRuntimeEnvironment.php` | `drive/app_bootstrap.php`, `drive/personal_aws_bootstrap.php`, `drive/setup/api.php`, `drive/tests/fastdrive_control_contract_smoke.php`, `drive/tests/installer_service_reconcile_contract_smoke.php`, `drive/tests/server_admin_config_smoke.php` |
 | `drive/src/Http/Controller/LoginErrorController.php` | `drive/login-error.php` |
@@ -60,10 +69,10 @@
 | `drive/src/Setup/BootstrapSetupAuth.php` | `drive/setup/api.php`, `drive/setup/index.php`, `drive/tests/setup_bootstrap_smoke.php` |
 | `drive/src/Setup/SetupEntryGuard.php` | `drive/index.php`, `drive/tests/setup_entry_guard_smoke.php` |
 | `drive/thumb.php` | `drive/bloque_archivos.php`, `drive/dataword3d.php`, `drive/so.php`, `drive/src/Http/Controller/Drive3dBackgroundUploadController.php`, `drive/tests/dataword3d_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/js/file-applications.js`, `drive/js/imagenes.js` |
-| `drive/up.php` | `drive/so.php`, `drive/src/Admin/ProductionPreflightService.php`, `drive/src/Http/Controller/UploadCleanupController.php`, `drive/src/Upload/AdminMultipartUploadService.php`, `drive/tests/database_backup_contract_smoke.php`, `drive/tests/federation_moderation_contract_smoke.php`, `drive/tests/upload_catalog_registration_regression.php`, `drive/tests/upload_task_center_contract.php`, `drive/zoneup.php`, `drive/js/estilo.js`, `drive/js/so-node.js`, `drive/js/zoneup.js` |
+| `drive/up.php` | `drive/so.php`, `drive/src/Admin/ProductionPreflightService.php`, `drive/src/Http/Controller/UploadCleanupController.php`, `drive/src/Upload/AdminMultipartUploadService.php`, `drive/tests/database_backup_contract_smoke.php`, `drive/tests/federation_moderation_contract_smoke.php`, `drive/tests/mail_cloud_phase4_database.php`, `drive/tests/upload_catalog_registration_regression.php`, `drive/tests/upload_task_center_contract.php`, `drive/tests/web_os_contract_smoke.php`, `drive/zoneup.php`, `drive/js/estilo.js`, `drive/js/so-node.js`, `drive/js/zoneup.js`, `drive/mail/js/admin-setup.js`, `drive/mail/js/custom-setup.js`, `drive/tests/mail_cloud_phase5_custom_form.js` |
 | `drive/upload.php` | `drive/dataword3d.php`, `drive/s3.php`, `drive/so.php`, `drive/tests/mobile_capture_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/js/dataword3d.js`, `drive/js/mobile-capture.js`, `drive/js/so-screenshot-paste.js`, `drive/js/soportesMediaTypes.js`, `drive/js/subir-chunked.js`, `drive/js/subir-dropzone.js`, `drive/js/subir.js`, `drive/js/upload-center.js` |
 | `drive/validar_php.php` | `drive/editor.php` |
-| `drive/ver_archivo.php` | `drive/bloque_archivos.php`, `drive/dataword3d.php`, `drive/so.php`, `drive/src/Http/Controller/Drive3dBackgroundUploadController.php`, `drive/src/Media/MediaPlaylistService.php`, `drive/src/Security/Drive3dPreferenceSanitizer.php`, `drive/tests/drive3d_surface_picture_test.php`, `drive/tests/web_os_contract_smoke.php`, `drive/js/archivos.js`, `drive/js/imagenes.js` |
+| `drive/ver_archivo.php` | `drive/bloque_archivos.php`, `drive/dataword3d.php`, `drive/so.php`, `drive/src/Http/Controller/Drive3dBackgroundUploadController.php`, `drive/src/Media/MediaPlaylistService.php`, `drive/src/Security/Drive3dPreferenceSanitizer.php`, `drive/tests/drive3d_surface_picture_test.php`, `drive/tests/web_os_contract_smoke.php`, `drive/js/archivos.js`, `drive/js/imagenes.js`, `drive/js/so-appearance.js` |
 | `drive/zoneup.php` | `drive/so.php`, `drive/src/Upload/AdminMultipartUploadService.php`, `drive/js/zoneup.js` |
 
 ## PHP no alcanzables por referencias internas
@@ -76,7 +85,7 @@
 | `drive/api/native.php` | ninguna |
 | `drive/background_tasks.php` | `drive/js/background-tasks.js` |
 | `drive/bin/activity_retention.php` | ninguna |
-| `drive/bin/arcadecloud-drive-admin-helper.php` | `drive/tests/fastdrive_control_contract_smoke.php`, `drive/tests/installer_service_reconcile_contract_smoke.php`, `drive/tests/local_container_capabilities_regression.php`, `drive/tests/node_diagnostics_control_smoke.php`, `drive/tests/office_gateway_contract_smoke.php`, `drive/tests/server_console_contract_smoke.php`, `drive/tests/setup_finalize_contract_smoke.php`, `drive/tests/web_os_pending_fixes_smoke.php` |
+| `drive/bin/arcadecloud-drive-admin-helper.php` | `drive/tests/fastdrive_control_contract_smoke.php`, `drive/tests/installer_service_reconcile_contract_smoke.php`, `drive/tests/local_container_capabilities_regression.php`, `drive/tests/mail_cloud_phase5_admin_setup.php`, `drive/tests/node_diagnostics_control_smoke.php`, `drive/tests/office_gateway_contract_smoke.php`, `drive/tests/server_console_contract_smoke.php`, `drive/tests/setup_finalize_contract_smoke.php`, `drive/tests/web_os_pending_fixes_smoke.php` |
 | `drive/bin/arcadecloud-drive-updater.php` | `drive/tests/installer_service_reconcile_contract_smoke.php` |
 | `drive/bin/fastdrive_safe_worker_reload.php` | ninguna |
 | `drive/bin/federation_catalog_migrate.php` | `drive/src/Admin/ProductionPreflightService.php`, `drive/tests/federation_customs_contract_smoke.php`, `drive/tests/federation_moderation_contract_smoke.php`, `drive/tests/installer_service_reconcile_contract_smoke.php`, `drive/tests/setup_finalize_contract_smoke.php` |
@@ -91,6 +100,12 @@
 | `drive/bin/federation_replica_presence.php` | ninguna |
 | `drive/bin/federation_sync.php` | `drive/src/Admin/ProductionPreflightService.php`, `drive/tests/federation_customs_contract_smoke.php`, `drive/tests/federation_replica_reconnect_contract_smoke.php` |
 | `drive/bin/folder_textract_worker.php` | `drive/src/Application/BackgroundWorkerLauncher.php`, `drive/tests/folder_textract_background_task_contract.php` |
+| `drive/bin/mail_cloud_archive_worker.php` | ninguna |
+| `drive/bin/mail_cloud_backup_cipher.php` | ninguna |
+| `drive/bin/mail_cloud_backup_restore_directory.php` | ninguna |
+| `drive/bin/mail_cloud_local_retention.php` | ninguna |
+| `drive/bin/mail_cloud_migrate.php` | `drive/tests/installer_service_reconcile_contract_smoke.php` |
+| `drive/bin/mail_cloud_verify_receipt.php` | ninguna |
 | `drive/bin/media_processing_worker.php` | ninguna |
 | `drive/bin/move_job_worker.php` | `drive/src/Application/BackgroundWorkerLauncher.php` |
 | `drive/bin/node_pressure_collect.php` | ninguna |
@@ -142,7 +157,7 @@
 | `drive/federationcloud/replica-resolve.php` | `drive/src/Federation/FederationHttpClient.php`, `drive/src/Federation/FederationReplicaResolverService.php`, `drive/tests/federation_public_download_failover_smoke.php` |
 | `drive/federationcloud/replica.php` | `drive/src/Admin/ProductionPreflightService.php`, `drive/js/federation-portal.js` |
 | `drive/federationcloud/report-api.php` | `drive/src/View/FederationReportPageRenderer.php` |
-| `drive/federationcloud/report.php` | `drive/tests/federation_moderation_contract_smoke.php`, `drive/js/federation-drop.js`, `drive/js/federation-portal.js` |
+| `drive/federationcloud/report.php` | `drive/tests/federation_moderation_contract_smoke.php`, `drive/js/federation-drop.js`, `drive/js/federation-portal.js`, `drive/mail/js/admin-setup.js` |
 | `drive/federationcloud/resolve.php` | `drive/src/Federation/FederationHttpClient.php`, `drive/src/Federation/FederationReplicaResolverService.php`, `drive/src/Federation/FederationResolverService.php`, `drive/tests/federation_public_download_failover_smoke.php` |
 | `drive/federationcloud/resource.php` | `drive/src/Admin/ProductionPreflightService.php` |
 | `drive/federationcloud/search.php` | `drive/src/Admin/ProductionPreflightService.php`, `drive/js/federation-portal.js` |
@@ -158,8 +173,16 @@
 | `drive/folder-suggestions.php` | `drive/tests/web_os_contract_smoke.php`, `drive/tests/web_os_multiwindow_smoke.php`, `drive/js/os-window-manager.js` |
 | `drive/generar_token.php` | `drive/tests/web_os_clipboard_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php`, `drive/js/archivos.js`, `drive/js/so-share.js` |
 | `drive/generate_folder_detail.php` | `drive/js/so-folders.js` |
+| `drive/guardar_texto.php` | ninguna |
 | `drive/image-rotate.php` | `drive/js/file-applications.js` |
 | `drive/listar_carpetas.php` | `drive/js/carpetas.js` |
+| `drive/mail/admin-setup.php` | `drive/mail/js/admin-setup.js` |
+| `drive/mail/inbox.php` | `drive/mail/js/archive-preferences.js`, `drive/mail/js/inbox.js`, `drive/tests/mail_cloud_phase5_inbox.js` |
+| `drive/mail/oauth-begin.php` | `drive/mail/js/oauth-setup.js` |
+| `drive/mail/oauth-callback.php` | `drive/src/Mail/Setup/MailOAuthDesktopProfile.php`, `drive/tests/mail_cloud_phase4_database.php`, `drive/tests/mail_cloud_phase5_oauth_profile.php`, `drive/tests/mail_cloud_phase5_oauth_secret.php` |
+| `drive/mail/remove-account.php` | `drive/mail/js/mail.js`, `drive/tests/mail_cloud_phase5_preview.js` |
+| `drive/mail/setup.php` | `drive/mail/js/admin-setup.js`, `drive/mail/js/custom-setup.js`, `drive/tests/mail_cloud_phase5_custom_form.js` |
+| `drive/mail/submission.php` | `drive/mail/js/compose.js`, `drive/tests/mail_cloud_phase7_compose.js` |
 | `drive/media_playlist.php` | `drive/js/media-floating.js`, `drive/js/os-media-cloud.js` |
 | `drive/media_processing.php` | `drive/tests/media_processing_contract_smoke.php`, `drive/js/background-tasks.js`, `drive/js/compute-node-idle.js`, `drive/js/media-processing.js` |
 | `drive/migrations/20260930_add_users_os_preferences.php` | ninguna |
@@ -199,7 +222,7 @@
 | `drive/src/Activity/UserAwsAccounting.php` | `drive/tests/user_aws_accounting_smoke.php` |
 | `drive/src/Admin/ArcadeCloudUpdaterService.php` | `drive/tests/federation_moderation_contract_smoke.php`, `drive/tests/installer_service_reconcile_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php` |
 | `drive/src/Admin/DatabaseBackupService.php` | `drive/tests/database_backup_contract_smoke.php` |
-| `drive/src/Admin/DatabaseSqlDumpWriter.php` | `drive/src/Admin/ProductionPreflightService.php`, `drive/tests/database_backup_contract_smoke.php`, `drive/tests/database_dump_full_integration.php` |
+| `drive/src/Admin/DatabaseSqlDumpWriter.php` | `drive/src/Admin/ProductionPreflightService.php`, `drive/tests/database_backup_contract_smoke.php`, `drive/tests/database_backup_encoding_regression.php`, `drive/tests/database_dump_full_integration.php` |
 | `drive/src/Admin/FastDriveControlService.php` | `drive/tests/compute_admission_lock_contract_smoke.php`, `drive/tests/fastdrive_control_contract_smoke.php` |
 | `drive/src/Admin/FastDriveWakeService.php` | `drive/tests/fastdrive_control_contract_smoke.php` |
 | `drive/src/Admin/NodeServiceControlService.php` | `drive/tests/node_diagnostics_control_smoke.php` |
@@ -229,7 +252,8 @@
 | `drive/src/Application/NativeDriveService.php` | ninguna |
 | `drive/src/Application/PhpLintService.php` | ninguna |
 | `drive/src/Application/TemporaryZip.php` | ninguna |
-| `drive/src/Application/TextFileService.php` | ninguna |
+| `drive/src/Application/TextBlockDecoder.php` | `drive/tests/text_editor_range_regression.php` |
+| `drive/src/Application/TextFileService.php` | `drive/tests/text_editor_range_regression.php` |
 | `drive/src/Application/UploadDestinationService.php` | ninguna |
 | `drive/src/Application/ZipDownloadService.php` | ninguna |
 | `drive/src/Application/ZipExplorerService.php` | `drive/tests/native_zip_json_authorization.php`, `drive/tests/zip_lambda_integration_contract_smoke.php`, `drive/tests/zip_large_archive_contract_smoke.php` |
@@ -383,6 +407,7 @@
 | `drive/src/Http/Controller/ImageRotationController.php` | ninguna |
 | `drive/src/Http/Controller/LegacyUploadController.php` | ninguna |
 | `drive/src/Http/Controller/LegalDriveController.php` | ninguna |
+| `drive/src/Http/Controller/MailAdminSetupController.php` | ninguna |
 | `drive/src/Http/Controller/MediaPlaylistController.php` | ninguna |
 | `drive/src/Http/Controller/MediaProcessingController.php` | `drive/tests/media_processing_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php` |
 | `drive/src/Http/Controller/MoveJobController.php` | `drive/tests/web_os_clipboard_contract_smoke.php`, `drive/tests/web_os_contract_smoke.php` |
@@ -408,14 +433,96 @@
 | `drive/src/Http/Controller/UploadController.php` | `drive/tests/dataword3d_contract_smoke.php`, `drive/tests/federation_moderation_contract_smoke.php`, `drive/tests/upload_task_center_contract.php` |
 | `drive/src/Http/Controller/UserProfileController.php` | ninguna |
 | `drive/src/Http/JsonResponse.php` | `drive/tests/native_zip_json_authorization.php` |
-| `drive/src/Http/Request.php` | `drive/tests/native_authentication_regression.php` |
+| `drive/src/Http/Request.php` | `drive/tests/mail_cloud_phase5_input.php`, `drive/tests/mail_cloud_phase5_oauth_profile.php`, `drive/tests/mail_cloud_phase5_oauth_secret.php`, `drive/tests/native_authentication_regression.php` |
 | `drive/src/Http/ZipCapacityNotice.php` | `drive/tests/local_disk_admission_test.php` |
 | `drive/src/Integration/LegalApiConfig.php` | `drive/tests/legal_api_config_test.php` |
 | `drive/src/Integration/LegalCatalogRepository.php` | ninguna |
 | `drive/src/Integration/LegalDriveService.php` | ninguna |
 | `drive/src/Integration/LegalFileGrantRepository.php` | ninguna |
+| `drive/src/Mail/Accounts/MailAccountRepository.php` | ninguna |
+| `drive/src/Mail/Accounts/MailAccountResetRepository.php` | `drive/tests/mail_cloud_phase4_database.php` |
+| `drive/src/Mail/Accounts/MailArchivePreferencesRepository.php` | ninguna |
+| `drive/src/Mail/Accounts/MailCredentialCipher.php` | `drive/tests/mail_cloud_phase3_cipher.php`, `drive/tests/mail_cloud_phase3_keyring.php`, `drive/tests/mail_cloud_phase8_backup.php` |
+| `drive/src/Mail/Accounts/MailCredentialKeyFile.php` | ninguna |
+| `drive/src/Mail/Accounts/MailCredentialKeyring.php` | `drive/tests/mail_cloud_phase3_keyring.php`, `drive/tests/mail_cloud_phase8_backup.php` |
+| `drive/src/Mail/Accounts/MailCredentialRepository.php` | ninguna |
+| `drive/src/Mail/Accounts/MailCredentialRotationRepository.php` | ninguna |
+| `drive/src/Mail/Accounts/MailEndpointRepository.php` | `drive/tests/mail_cloud_phase4_database.php` |
+| `drive/src/Mail/Accounts/MailRuntimeAdmission.php` | `drive/tests/mail_cloud_phase4_database.php` |
+| `drive/src/Mail/Accounts/MailRuntimeImap.php` | `drive/tests/mail_cloud_phase4_database.php` |
+| `drive/src/Mail/Accounts/MailRuntimeSnapshotRepository.php` | `drive/tests/mail_cloud_phase4_database.php` |
+| `drive/src/Mail/Archive/MailArchiveJobRepository.php` | `drive/tests/mail_cloud_phase4_database.php` |
+| `drive/src/Mail/Archive/MailArchiveObjectRepository.php` | `drive/tests/mail_cloud_phase4_database.php` |
+| `drive/src/Mail/Archive/MailArchiveStore.php` | ninguna |
+| `drive/src/Mail/Archive/MailBackupCipher.php` | `drive/tests/mail_cloud_phase8_backup.php` |
+| `drive/src/Mail/Archive/MailBackupDirectoryRestore.php` | ninguna |
+| `drive/src/Mail/Archive/MailBackupObjectReader.php` | `drive/tests/mail_cloud_phase4_database.php` |
+| `drive/src/Mail/Archive/MailHistoryIndex.php` | `drive/tests/mail_cloud_phase4_database.php` |
+| `drive/src/Mail/Archive/MailLocalRetention.php` | ninguna |
+| `drive/src/Mail/Archive/MailLocalRetentionRepository.php` | `drive/tests/mail_cloud_phase4_database.php` |
+| `drive/src/Mail/Archive/MailScheduledArchivePreferences.php` | `drive/tests/mail_cloud_phase4_database.php` |
+| `drive/src/Mail/Archive/MailScheduledArchiveWorker.php` | ninguna |
+| `drive/src/Mail/MailAccountRemovalController.php` | ninguna |
+| `drive/src/Mail/MailArchiveLayout.php` | `drive/tests/mail_cloud_phase1_archive_layout.php` |
+| `drive/src/Mail/MailArchivePreferences.php` | `drive/tests/mail_cloud_phase1_archive_preferences.php`, `drive/tests/mail_cloud_phase3_database.php` |
+| `drive/src/Mail/MailDesktopLaunch.php` | `drive/tests/mail_cloud_phase5_launch.php` |
+| `drive/src/Mail/MailInboxController.php` | ninguna |
+| `drive/src/Mail/MailInboxRequest.php` | `drive/tests/mail_cloud_phase5_input.php` |
+| `drive/src/Mail/MailLaunchPolicy.php` | `drive/tests/mail_cloud_phase1_launch_policy.php`, `drive/tests/mail_cloud_phase5_launch.php` |
+| `drive/src/Mail/MailReaderUnavailable.php` | ninguna |
+| `drive/src/Mail/MailRuntimeCapacity.php` | `drive/tests/mail_cloud_phase4_database.php` |
+| `drive/src/Mail/Setup/MailAccessProbe.php` | `drive/tests/mail_cloud_phase4_probe.php` |
+| `drive/src/Mail/Setup/MailCloudSchemaMigrationService.php` | `drive/tests/mail_cloud_phase4_database.php` |
+| `drive/src/Mail/Setup/MailCustomAccountSetup.php` | `drive/tests/mail_cloud_phase4_database.php` |
+| `drive/src/Mail/Setup/MailCustomSetupInput.php` | `drive/tests/mail_cloud_phase5_input.php` |
+| `drive/src/Mail/Setup/MailDesktopConfig.php` | `drive/tests/mail_cloud_phase5_admin_setup.php`, `drive/tests/mail_cloud_phase5_launch.php` |
+| `drive/src/Mail/Setup/MailImapActivation.php` | `drive/tests/mail_cloud_phase4_database.php` |
+| `drive/src/Mail/Setup/MailInstitutionalAccountSetup.php` | `drive/tests/mail_cloud_phase4_database.php` |
+| `drive/src/Mail/Setup/MailInstitutionalEntitlements.php` | `drive/tests/mail_cloud_phase4_database.php`, `drive/tests/mail_cloud_phase5_admin_setup.php`, `drive/tests/mail_cloud_phase5_institutional.php` |
+| `drive/src/Mail/Setup/MailOAuthAccountLock.php` | `drive/tests/mail_cloud_phase4_database.php` |
+| `drive/src/Mail/Setup/MailOAuthClientSecretFile.php` | `drive/tests/mail_cloud_phase5_oauth_secret.php` |
+| `drive/src/Mail/Setup/MailOAuthDesktopAccount.php` | `drive/tests/mail_cloud_phase4_database.php` |
+| `drive/src/Mail/Setup/MailOAuthDesktopProfile.php` | `drive/tests/mail_cloud_phase4_database.php`, `drive/tests/mail_cloud_phase5_oauth_profile.php` |
+| `drive/src/Mail/Setup/MailOAuthExchangeCoordinator.php` | `drive/tests/mail_cloud_phase4_database.php` |
+| `drive/src/Mail/Setup/MailOAuthHttpTransport.php` | ninguna |
+| `drive/src/Mail/Setup/MailOAuthRefreshCoordinator.php` | `drive/tests/mail_cloud_phase4_database.php` |
+| `drive/src/Mail/Setup/MailOAuthRequest.php` | `drive/tests/mail_cloud_phase5_oauth_profile.php`, `drive/tests/mail_cloud_phase5_oauth_secret.php` |
+| `drive/src/Mail/Setup/MailOAuthSetupAuthorization.php` | ninguna |
+| `drive/src/Mail/Setup/MailOAuthState.php` | ninguna |
+| `drive/src/Mail/Setup/MailOAuthTokenClient.php` | `drive/tests/mail_cloud_phase5_oauth_secret.php` |
+| `drive/src/Mail/Setup/MailOAuthTokenRepository.php` | `drive/tests/mail_cloud_phase3_database.php`, `drive/tests/mail_cloud_phase4_database.php` |
+| `drive/src/Mail/Setup/MailPasswordSetupVerification.php` | `drive/tests/mail_cloud_phase4_database.php` |
+| `drive/src/Mail/Setup/MailProviderCatalog.php` | `drive/tests/mail_cloud_phase4_database.php` |
+| `drive/src/Mail/Setup/MailSetupAvailability.php` | `drive/tests/mail_cloud_phase4_database.php`, `drive/tests/mail_cloud_phase5_oauth_profile.php` |
+| `drive/src/Mail/Setup/MailSetupHttpGuard.php` | `drive/tests/mail_cloud_phase5_input.php` |
 | `drive/src/Mail/SmtpConfig.php` | `drive/tests/smtp_config_smoke.php` |
 | `drive/src/Mail/SmtpEmailService.php` | `drive/tests/federation_drop_contract_smoke.php` |
+| `drive/src/Mail/Submission/MailComposePreferencesRepository.php` | ninguna |
+| `drive/src/Mail/Submission/MailDraftRepository.php` | ninguna |
+| `drive/src/Mail/Submission/MailDriveAttachments.php` | ninguna |
+| `drive/src/Mail/Submission/MailMimeComposer.php` | `drive/tests/mail_cloud_phase2_mime.php` |
+| `drive/src/Mail/Submission/MailRuntimeSmtp.php` | ninguna |
+| `drive/src/Mail/Submission/MailSendCoordinator.php` | ninguna |
+| `drive/src/Mail/Submission/MailSmtpAdmission.php` | ninguna |
+| `drive/src/Mail/Submission/MailSubmissionController.php` | ninguna |
+| `drive/src/Mail/Submission/MailSubmissionRepository.php` | ninguna |
+| `drive/src/Mail/Transport/ExternalMailAddressPolicy.php` | `drive/tests/mail_cloud_phase2_address_policy.php` |
+| `drive/src/Mail/Transport/ExternalMailConnector.php` | `drive/tests/mail_cloud_phase2_address_policy.php` |
+| `drive/src/Mail/Transport/ImapTransport.php` | `drive/tests/mail_cloud_phase4_database.php`, `drive/tests/mail_cloud_phase5_input.php` |
+| `drive/src/Mail/Transport/InstitutionalImapConnector.php` | ninguna |
+| `drive/src/Mail/Transport/MailEndpoint.php` | `drive/tests/mail_cloud_phase2_address_policy.php`, `drive/tests/mail_cloud_phase2_endpoint.php`, `drive/tests/mail_cloud_phase3_database.php`, `drive/tests/mail_cloud_phase4_database.php`, `drive/tests/mail_cloud_phase5_input.php` |
+| `drive/src/Mail/Transport/MailHtmlSanitizer.php` | `drive/tests/mail_cloud_phase2_mime.php` |
+| `drive/src/Mail/Transport/MailMessageReader.php` | `drive/tests/mail_cloud_phase2_mime.php` |
+| `drive/src/Mail/Transport/MailSasl.php` | ninguna |
+| `drive/src/Mail/Transport/MailTlsSessionGuard.php` | ninguna |
+| `drive/src/Mail/Transport/MailWire.php` | ninguna |
+| `drive/src/Mail/Transport/MailparseMimeDecoder.php` | `drive/tests/mail_cloud_phase2_mime.php` |
+| `drive/src/Mail/Transport/MimeDecoder.php` | `drive/tests/mail_cloud_phase2_mime.php` |
+| `drive/src/Mail/Transport/ReadOnlyImapSession.php` | `drive/tests/mail_cloud_phase5_input.php` |
+| `drive/src/Mail/Transport/SmtpSubmissionSession.php` | ninguna |
+| `drive/src/Mail/Transport/SmtpTransport.php` | ninguna |
+| `drive/src/Mail/Transport/StartTlsNegotiator.php` | ninguna |
+| `drive/src/Mail/Transport/WritableImapSession.php` | `drive/tests/mail_cloud_phase5_input.php` |
 | `drive/src/Media/DerivedImageAssetService.php` | `drive/tests/web_os_contract_smoke.php` |
 | `drive/src/Media/MediaPlaylistRepository.php` | ninguna |
 | `drive/src/Media/MediaPlaylistService.php` | `drive/tests/web_os_contract_smoke.php` |
@@ -468,9 +575,9 @@
 | `drive/src/Storage/FolderRepository.php` | `drive/tests/web_os_contract_smoke.php`, `drive/tests/web_os_multiwindow_smoke.php` |
 | `drive/src/Storage/MoveJobStore.php` | `drive/tests/web_os_contract_smoke.php` |
 | `drive/src/Storage/S3ObjectCopyService.php` | `drive/tests/storage_object_name_codec_regression.php` |
-| `drive/src/Storage/StorageObjectNameCodec.php` | `drive/tests/chunked_upload_cleanup_regression.php`, `drive/tests/public_upload_invitation_regression.php`, `drive/tests/storage_object_name_codec_regression.php` |
+| `drive/src/Storage/StorageObjectNameCodec.php` | `drive/tests/chunked_upload_cleanup_regression.php`, `drive/tests/mail_cloud_phase4_database.php`, `drive/tests/public_upload_invitation_regression.php`, `drive/tests/storage_object_name_codec_regression.php` |
 | `drive/src/Storage/StorageUsageService.php` | ninguna |
-| `drive/src/Storage/UserStoragePath.php` | `drive/tests/chunked_upload_cleanup_regression.php`, `drive/tests/native_drive_policy_regression.php` |
+| `drive/src/Storage/UserStoragePath.php` | `drive/tests/chunked_upload_cleanup_regression.php`, `drive/tests/mail_cloud_phase1_archive_layout.php`, `drive/tests/native_drive_policy_regression.php` |
 | `drive/src/Storage/UserStorageProvisioner.php` | ninguna |
 | `drive/src/Sync/NodeSyncService.php` | ninguna |
 | `drive/src/Sync/S3SyncService.php` | ninguna |
@@ -499,8 +606,8 @@
 | `drive/src/Upload/PublicSharedBrowserRepository.php` | ninguna |
 | `drive/src/Upload/PublicSharedBrowserService.php` | ninguna |
 | `drive/src/Upload/PublicUploadInvitation.php` | `drive/tests/public_upload_invitation_regression.php` |
-| `drive/src/Upload/SingleUploadService.php` | `drive/tests/federation_moderation_contract_smoke.php` |
-| `drive/src/Upload/UploadCatalogRepository.php` | `drive/tests/federation_moderation_contract_smoke.php`, `drive/tests/upload_catalog_registration_regression.php` |
+| `drive/src/Upload/SingleUploadService.php` | `drive/tests/federation_moderation_contract_smoke.php`, `drive/tests/mail_cloud_phase4_database.php` |
+| `drive/src/Upload/UploadCatalogRepository.php` | `drive/tests/federation_moderation_contract_smoke.php`, `drive/tests/mail_cloud_phase4_database.php`, `drive/tests/upload_catalog_registration_regression.php` |
 | `drive/src/Upload/UploadCleanupService.php` | `drive/tests/chunked_upload_cleanup_regression.php` |
 | `drive/src/Upload/UploadTaskReconciler.php` | ninguna |
 | `drive/src/Upload/UploadTaskStore.php` | `drive/tests/upload_task_center_contract.php`, `drive/tests/upload_task_reconcile_contract.php`, `drive/tests/upload_task_terminal_regression.php` |
@@ -541,6 +648,7 @@
 | `drive/tests/compute_admission_lock_contract_smoke.php` | ninguna |
 | `drive/tests/cost_cache_budget_test.php` | ninguna |
 | `drive/tests/database_backup_contract_smoke.php` | ninguna |
+| `drive/tests/database_backup_encoding_regression.php` | ninguna |
 | `drive/tests/database_dump_full_integration.php` | ninguna |
 | `drive/tests/database_schema_contract_smoke.php` | ninguna |
 | `drive/tests/dataword3d_contract_smoke.php` | ninguna |
@@ -585,6 +693,34 @@
 | `drive/tests/local_container_capabilities_regression.php` | ninguna |
 | `drive/tests/local_disk_admission_test.php` | ninguna |
 | `drive/tests/login_lockout_regression.php` | ninguna |
+| `drive/tests/mail_cloud_phase1_archive_layout.php` | ninguna |
+| `drive/tests/mail_cloud_phase1_archive_preferences.php` | ninguna |
+| `drive/tests/mail_cloud_phase1_launch_policy.php` | ninguna |
+| `drive/tests/mail_cloud_phase2_address_policy.php` | ninguna |
+| `drive/tests/mail_cloud_phase2_al2023.php` | ninguna |
+| `drive/tests/mail_cloud_phase2_endpoint.php` | ninguna |
+| `drive/tests/mail_cloud_phase2_mime.php` | ninguna |
+| `drive/tests/mail_cloud_phase2_protocol.php` | ninguna |
+| `drive/tests/mail_cloud_phase2_sasl.php` | ninguna |
+| `drive/tests/mail_cloud_phase2_submission.php` | ninguna |
+| `drive/tests/mail_cloud_phase2_tls.php` | ninguna |
+| `drive/tests/mail_cloud_phase3_cipher.php` | ninguna |
+| `drive/tests/mail_cloud_phase3_database.php` | ninguna |
+| `drive/tests/mail_cloud_phase3_keyfile.php` | ninguna |
+| `drive/tests/mail_cloud_phase3_keyring.php` | ninguna |
+| `drive/tests/mail_cloud_phase4_database.php` | ninguna |
+| `drive/tests/mail_cloud_phase4_oauth.php` | ninguna |
+| `drive/tests/mail_cloud_phase4_probe.php` | ninguna |
+| `drive/tests/mail_cloud_phase4_profiles.php` | ninguna |
+| `drive/tests/mail_cloud_phase4_tokens.php` | ninguna |
+| `drive/tests/mail_cloud_phase5_admin_setup.php` | ninguna |
+| `drive/tests/mail_cloud_phase5_input.php` | ninguna |
+| `drive/tests/mail_cloud_phase5_institutional.php` | ninguna |
+| `drive/tests/mail_cloud_phase5_launch.php` | ninguna |
+| `drive/tests/mail_cloud_phase5_oauth_profile.php` | ninguna |
+| `drive/tests/mail_cloud_phase5_oauth_secret.php` | ninguna |
+| `drive/tests/mail_cloud_phase8_backup.php` | ninguna |
+| `drive/tests/mail_cloud_phase8_directory_restore.php` | ninguna |
 | `drive/tests/media_processing_contract_smoke.php` | ninguna |
 | `drive/tests/media_worker_behavior_regression.php` | ninguna |
 | `drive/tests/mobile_capture_contract_smoke.php` | ninguna |
@@ -626,6 +762,7 @@
 | `drive/tests/sync_repository_regression.php` | ninguna |
 | `drive/tests/sync_schema_migrator_regression.php` | ninguna |
 | `drive/tests/system_panel_fixture.php` | ninguna |
+| `drive/tests/text_editor_range_regression.php` | ninguna |
 | `drive/tests/thumbnail_cache_budget_test.php` | ninguna |
 | `drive/tests/transcribe_s3_recovery_contract_smoke.php` | ninguna |
 | `drive/tests/upload_catalog_registration_regression.php` | ninguna |

@@ -20,12 +20,21 @@
     "drive/federationcloud/portal.php",
     "drive/federationdrop/d.php",
     "drive/federationdrop/index.php",
-    "drive/guardar_texto.php",
+    "drive/guardar_bloques_texto.php",
     "drive/index.php",
     "drive/leer_texto.php",
     "drive/login-error.php",
     "drive/login.php",
     "drive/logout.php",
+    "drive/mail/admin-setup-view.php",
+    "drive/mail/archive-preferences-view.php",
+    "drive/mail/compose-view.php",
+    "drive/mail/custom-setup-view.php",
+    "drive/mail/desktop-window.php",
+    "drive/mail/inbox-view.php",
+    "drive/mail/index.php",
+    "drive/mail/institutional-setup-view.php",
+    "drive/mail/oauth-setup-view.php",
     "drive/node-status.php",
     "drive/notebook.php",
     "drive/office-launch.php",
@@ -131,6 +140,10 @@
         "drive/bin/federation_replica_presence.php",
         "drive/bin/federation_sync.php",
         "drive/bin/folder_textract_worker.php",
+        "drive/bin/mail_cloud_archive_worker.php",
+        "drive/bin/mail_cloud_local_retention.php",
+        "drive/bin/mail_cloud_migrate.php",
+        "drive/bin/mail_cloud_verify_receipt.php",
         "drive/bin/media_processing_worker.php",
         "drive/bin/move_job_worker.php",
         "drive/bin/polly_reconcile.php",
@@ -209,11 +222,20 @@
         "drive/folder-suggestions.php",
         "drive/generar_token.php",
         "drive/generate_folder_detail.php",
+        "drive/guardar_bloques_texto.php",
         "drive/guardar_texto.php",
         "drive/image-rotate.php",
         "drive/leer_texto.php",
         "drive/listar_carpetas.php",
         "drive/logout.php",
+        "drive/mail/admin-setup.php",
+        "drive/mail/inbox.php",
+        "drive/mail/index.php",
+        "drive/mail/oauth-begin.php",
+        "drive/mail/oauth-callback.php",
+        "drive/mail/remove-account.php",
+        "drive/mail/setup.php",
+        "drive/mail/submission.php",
         "drive/media_playlist.php",
         "drive/media_processing.php",
         "drive/migrations/20260930_add_users_os_preferences.php",
@@ -310,12 +332,13 @@
     },
     {
       "path": "drive/bin/arcadecloud-drive-admin-helper.php",
-      "size": 54098,
+      "size": 67106,
       "active": false,
       "references": [
         "drive/tests/fastdrive_control_contract_smoke.php",
         "drive/tests/installer_service_reconcile_contract_smoke.php",
         "drive/tests/local_container_capabilities_regression.php",
+        "drive/tests/mail_cloud_phase5_admin_setup.php",
         "drive/tests/node_diagnostics_control_smoke.php",
         "drive/tests/office_gateway_contract_smoke.php",
         "drive/tests/server_console_contract_smoke.php",
@@ -432,6 +455,44 @@
         "drive/src/Application/BackgroundWorkerLauncher.php",
         "drive/tests/folder_textract_background_task_contract.php"
       ]
+    },
+    {
+      "path": "drive/bin/mail_cloud_archive_worker.php",
+      "size": 1060,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/bin/mail_cloud_backup_cipher.php",
+      "size": 4021,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/bin/mail_cloud_backup_restore_directory.php",
+      "size": 1753,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/bin/mail_cloud_local_retention.php",
+      "size": 1341,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/bin/mail_cloud_migrate.php",
+      "size": 740,
+      "active": false,
+      "references": [
+        "drive/tests/installer_service_reconcile_contract_smoke.php"
+      ]
+    },
+    {
+      "path": "drive/bin/mail_cloud_verify_receipt.php",
+      "size": 1347,
+      "active": false,
+      "references": []
     },
     {
       "path": "drive/bin/media_processing_worker.php",
@@ -724,7 +785,7 @@
     },
     {
       "path": "drive/editor.php",
-      "size": 16583,
+      "size": 25974,
       "active": true,
       "references": [
         "drive/bloque_archivos.php",
@@ -871,7 +932,12 @@
         "drive/tests/office_dedicated_launcher_smoke.php",
         "drive/tests/office_gateway_contract_smoke.php",
         "drive/tests/web_os_contract_smoke.php",
-        "drive/three-lab/drive3d-lab.php"
+        "drive/three-lab/drive3d-lab.php",
+        "drive/js/file-applications.js",
+        "drive/mail/js/desktop.js",
+        "drive/mail/js/mail.js",
+        "drive/tests/mail_cloud_phase5_desktop.js",
+        "drive/tests/mail_cloud_phase5_preview.js"
       ]
     },
     {
@@ -1080,7 +1146,8 @@
       "references": [
         "drive/tests/federation_moderation_contract_smoke.php",
         "drive/js/federation-drop.js",
-        "drive/js/federation-portal.js"
+        "drive/js/federation-portal.js",
+        "drive/mail/js/admin-setup.js"
       ]
     },
     {
@@ -1195,6 +1262,8 @@
         "drive/tests/folder_textract_background_task_contract.php",
         "drive/tests/fresh_install_contract_smoke.php",
         "drive/tests/idle_stop_office_regression.php",
+        "drive/tests/mail_cloud_phase4_database.php",
+        "drive/tests/mail_cloud_phase5_input.php",
         "drive/tests/media_processing_contract_smoke.php",
         "drive/tests/media_worker_behavior_regression.php",
         "drive/tests/mobile_capture_contract_smoke.php",
@@ -1274,7 +1343,12 @@
         "drive/tests/office_dedicated_launcher_smoke.php",
         "drive/tests/office_gateway_contract_smoke.php",
         "drive/tests/web_os_contract_smoke.php",
-        "drive/three-lab/drive3d-lab.php"
+        "drive/three-lab/drive3d-lab.php",
+        "drive/js/file-applications.js",
+        "drive/mail/js/desktop.js",
+        "drive/mail/js/mail.js",
+        "drive/tests/mail_cloud_phase5_desktop.js",
+        "drive/tests/mail_cloud_phase5_preview.js"
       ]
     },
     {
@@ -1307,12 +1381,18 @@
       ]
     },
     {
-      "path": "drive/guardar_texto.php",
-      "size": 255,
+      "path": "drive/guardar_bloques_texto.php",
+      "size": 262,
       "active": true,
       "references": [
         "drive/editor.php"
       ]
+    },
+    {
+      "path": "drive/guardar_texto.php",
+      "size": 255,
+      "active": false,
+      "references": []
     },
     {
       "path": "drive/image-rotate.php",
@@ -1351,7 +1431,12 @@
         "drive/tests/office_dedicated_launcher_smoke.php",
         "drive/tests/office_gateway_contract_smoke.php",
         "drive/tests/web_os_contract_smoke.php",
-        "drive/three-lab/drive3d-lab.php"
+        "drive/three-lab/drive3d-lab.php",
+        "drive/js/file-applications.js",
+        "drive/mail/js/desktop.js",
+        "drive/mail/js/mail.js",
+        "drive/tests/mail_cloud_phase5_desktop.js",
+        "drive/tests/mail_cloud_phase5_preview.js"
       ]
     },
     {
@@ -1401,6 +1486,175 @@
         "drive/src/Federation/FederationDropGoogleAuthService.php",
         "drive/src/View/FederationDropPageRenderer.php",
         "drive/tests/web_os_contract_smoke.php"
+      ]
+    },
+    {
+      "path": "drive/mail/admin-setup-view.php",
+      "size": 2749,
+      "active": true,
+      "references": [
+        "drive/mail/index.php"
+      ]
+    },
+    {
+      "path": "drive/mail/admin-setup.php",
+      "size": 470,
+      "active": false,
+      "references": [
+        "drive/mail/js/admin-setup.js"
+      ]
+    },
+    {
+      "path": "drive/mail/archive-preferences-view.php",
+      "size": 1374,
+      "active": true,
+      "references": [
+        "drive/mail/index.php"
+      ]
+    },
+    {
+      "path": "drive/mail/compose-view.php",
+      "size": 3100,
+      "active": true,
+      "references": [
+        "drive/mail/index.php"
+      ]
+    },
+    {
+      "path": "drive/mail/custom-setup-view.php",
+      "size": 2863,
+      "active": true,
+      "references": [
+        "drive/mail/index.php",
+        "drive/tests/mail_cloud_phase5_preview.js"
+      ]
+    },
+    {
+      "path": "drive/mail/desktop-window.php",
+      "size": 992,
+      "active": true,
+      "references": [
+        "drive/so.php",
+        "drive/tests/mail_cloud_phase5_desktop.js"
+      ]
+    },
+    {
+      "path": "drive/mail/inbox-view.php",
+      "size": 4485,
+      "active": true,
+      "references": [
+        "drive/mail/index.php",
+        "drive/tests/mail_cloud_phase5_preview.js"
+      ]
+    },
+    {
+      "path": "drive/mail/inbox.php",
+      "size": 2206,
+      "active": false,
+      "references": [
+        "drive/mail/js/archive-preferences.js",
+        "drive/mail/js/inbox.js",
+        "drive/tests/mail_cloud_phase5_inbox.js"
+      ]
+    },
+    {
+      "path": "drive/mail/index.php",
+      "size": 18439,
+      "active": true,
+      "references": [
+        "drive/bloque_archivos.php",
+        "drive/bloque_carpetas.php",
+        "drive/dataword3d.php",
+        "drive/fastdrive-control.php",
+        "drive/folder-suggestions.php",
+        "drive/mobile_capture.php",
+        "drive/notebook-api.php",
+        "drive/notebook.php",
+        "drive/office-launch.php",
+        "drive/s3.php",
+        "drive/so.php",
+        "drive/src/Http/Controller/ActivityCostController.php",
+        "drive/src/Http/Controller/AuthController.php",
+        "drive/src/Http/Controller/FederationModerationController.php",
+        "drive/src/Http/Controller/FederationOsAdminController.php",
+        "drive/src/Http/Controller/LoginErrorController.php",
+        "drive/src/Security/SessionManager.php",
+        "drive/src/View/FederationReportPageRenderer.php",
+        "drive/tests/dataword3d_contract_smoke.php",
+        "drive/tests/index_federation_drop_smoke.php",
+        "drive/tests/mobile_capture_contract_smoke.php",
+        "drive/tests/office_dedicated_launcher_smoke.php",
+        "drive/tests/office_gateway_contract_smoke.php",
+        "drive/tests/web_os_contract_smoke.php",
+        "drive/three-lab/drive3d-lab.php",
+        "drive/js/file-applications.js",
+        "drive/mail/js/desktop.js",
+        "drive/mail/js/mail.js",
+        "drive/tests/mail_cloud_phase5_desktop.js",
+        "drive/tests/mail_cloud_phase5_preview.js"
+      ]
+    },
+    {
+      "path": "drive/mail/institutional-setup-view.php",
+      "size": 877,
+      "active": true,
+      "references": [
+        "drive/mail/index.php"
+      ]
+    },
+    {
+      "path": "drive/mail/oauth-begin.php",
+      "size": 2842,
+      "active": false,
+      "references": [
+        "drive/mail/js/oauth-setup.js"
+      ]
+    },
+    {
+      "path": "drive/mail/oauth-callback.php",
+      "size": 3454,
+      "active": false,
+      "references": [
+        "drive/src/Mail/Setup/MailOAuthDesktopProfile.php",
+        "drive/tests/mail_cloud_phase4_database.php",
+        "drive/tests/mail_cloud_phase5_oauth_profile.php",
+        "drive/tests/mail_cloud_phase5_oauth_secret.php"
+      ]
+    },
+    {
+      "path": "drive/mail/oauth-setup-view.php",
+      "size": 747,
+      "active": true,
+      "references": [
+        "drive/mail/index.php"
+      ]
+    },
+    {
+      "path": "drive/mail/remove-account.php",
+      "size": 1495,
+      "active": false,
+      "references": [
+        "drive/mail/js/mail.js",
+        "drive/tests/mail_cloud_phase5_preview.js"
+      ]
+    },
+    {
+      "path": "drive/mail/setup.php",
+      "size": 6393,
+      "active": false,
+      "references": [
+        "drive/mail/js/admin-setup.js",
+        "drive/mail/js/custom-setup.js",
+        "drive/tests/mail_cloud_phase5_custom_form.js"
+      ]
+    },
+    {
+      "path": "drive/mail/submission.php",
+      "size": 1799,
+      "active": false,
+      "references": [
+        "drive/mail/js/compose.js",
+        "drive/tests/mail_cloud_phase7_compose.js"
       ]
     },
     {
@@ -1782,12 +2036,17 @@
         "drive/tests/office_dedicated_launcher_smoke.php",
         "drive/tests/office_gateway_contract_smoke.php",
         "drive/tests/web_os_contract_smoke.php",
-        "drive/three-lab/drive3d-lab.php"
+        "drive/three-lab/drive3d-lab.php",
+        "drive/js/file-applications.js",
+        "drive/mail/js/desktop.js",
+        "drive/mail/js/mail.js",
+        "drive/tests/mail_cloud_phase5_desktop.js",
+        "drive/tests/mail_cloud_phase5_preview.js"
       ]
     },
     {
       "path": "drive/so.php",
-      "size": 138830,
+      "size": 139093,
       "active": true,
       "references": [
         "drive/dataword3d.php",
@@ -1899,7 +2158,7 @@
     },
     {
       "path": "drive/src/Admin/ArcadeCloudUpdaterService.php",
-      "size": 7478,
+      "size": 8823,
       "active": false,
       "references": [
         "drive/tests/federation_moderation_contract_smoke.php",
@@ -1917,11 +2176,12 @@
     },
     {
       "path": "drive/src/Admin/DatabaseSqlDumpWriter.php",
-      "size": 20652,
+      "size": 22926,
       "active": false,
       "references": [
         "drive/src/Admin/ProductionPreflightService.php",
         "drive/tests/database_backup_contract_smoke.php",
+        "drive/tests/database_backup_encoding_regression.php",
         "drive/tests/database_dump_full_integration.php"
       ]
     },
@@ -1965,7 +2225,7 @@
     },
     {
       "path": "drive/src/Admin/PrivilegedServerHelper.php",
-      "size": 12935,
+      "size": 13732,
       "active": false,
       "references": [
         "drive/setup/api.php",
@@ -2061,7 +2321,7 @@
     },
     {
       "path": "drive/src/Application/FileAccessService.php",
-      "size": 4239,
+      "size": 4814,
       "active": false,
       "references": [
         "drive/tests/arcadelink_bulk_contract_regression.php"
@@ -2168,10 +2428,20 @@
       "references": []
     },
     {
-      "path": "drive/src/Application/TextFileService.php",
-      "size": 7171,
+      "path": "drive/src/Application/TextBlockDecoder.php",
+      "size": 4366,
       "active": false,
-      "references": []
+      "references": [
+        "drive/tests/text_editor_range_regression.php"
+      ]
+    },
+    {
+      "path": "drive/src/Application/TextFileService.php",
+      "size": 16026,
+      "active": false,
+      "references": [
+        "drive/tests/text_editor_range_regression.php"
+      ]
     },
     {
       "path": "drive/src/Application/UploadDestinationService.php",
@@ -2257,7 +2527,7 @@
     },
     {
       "path": "drive/src/Aws/FileRecordLocator.php",
-      "size": 2320,
+      "size": 2872,
       "active": false,
       "references": [
         "drive/tests/media_processing_contract_smoke.php"
@@ -3380,6 +3650,12 @@
       ]
     },
     {
+      "path": "drive/src/Http/Controller/MailAdminSetupController.php",
+      "size": 8692,
+      "active": false,
+      "references": []
+    },
+    {
       "path": "drive/src/Http/Controller/MediaPlaylistController.php",
       "size": 896,
       "active": false,
@@ -3441,7 +3717,7 @@
     },
     {
       "path": "drive/src/Http/Controller/OsPreferencesController.php",
-      "size": 6222,
+      "size": 6372,
       "active": false,
       "references": [
         "drive/tests/dataword3d_contract_smoke.php",
@@ -3497,7 +3773,7 @@
     },
     {
       "path": "drive/src/Http/Controller/ShareController.php",
-      "size": 3406,
+      "size": 3811,
       "active": false,
       "references": []
     },
@@ -3515,7 +3791,7 @@
     },
     {
       "path": "drive/src/Http/Controller/TextEditorController.php",
-      "size": 2053,
+      "size": 4932,
       "active": false,
       "references": []
     },
@@ -3570,6 +3846,9 @@
       "size": 3083,
       "active": false,
       "references": [
+        "drive/tests/mail_cloud_phase5_input.php",
+        "drive/tests/mail_cloud_phase5_oauth_profile.php",
+        "drive/tests/mail_cloud_phase5_oauth_secret.php",
         "drive/tests/native_authentication_regression.php"
       ]
     },
@@ -3608,6 +3887,436 @@
       "references": []
     },
     {
+      "path": "drive/src/Mail/Accounts/MailAccountRepository.php",
+      "size": 4105,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Mail/Accounts/MailAccountResetRepository.php",
+      "size": 2574,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase4_database.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Accounts/MailArchivePreferencesRepository.php",
+      "size": 3733,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Mail/Accounts/MailCredentialCipher.php",
+      "size": 3457,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase3_cipher.php",
+        "drive/tests/mail_cloud_phase3_keyring.php",
+        "drive/tests/mail_cloud_phase8_backup.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Accounts/MailCredentialKeyFile.php",
+      "size": 3282,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Mail/Accounts/MailCredentialKeyring.php",
+      "size": 2726,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase3_keyring.php",
+        "drive/tests/mail_cloud_phase8_backup.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Accounts/MailCredentialRepository.php",
+      "size": 3136,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Mail/Accounts/MailCredentialRotationRepository.php",
+      "size": 4576,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Mail/Accounts/MailEndpointRepository.php",
+      "size": 3285,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase4_database.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Accounts/MailRuntimeAdmission.php",
+      "size": 3709,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase4_database.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Accounts/MailRuntimeImap.php",
+      "size": 13056,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase4_database.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Accounts/MailRuntimeSnapshotRepository.php",
+      "size": 3107,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase4_database.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Archive/MailArchiveJobRepository.php",
+      "size": 6729,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase4_database.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Archive/MailArchiveObjectRepository.php",
+      "size": 5198,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase4_database.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Archive/MailArchiveStore.php",
+      "size": 17478,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Mail/Archive/MailBackupCipher.php",
+      "size": 5855,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase8_backup.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Archive/MailBackupDirectoryRestore.php",
+      "size": 3856,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Mail/Archive/MailBackupObjectReader.php",
+      "size": 1767,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase4_database.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Archive/MailHistoryIndex.php",
+      "size": 6718,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase4_database.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Archive/MailLocalRetention.php",
+      "size": 1511,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Mail/Archive/MailLocalRetentionRepository.php",
+      "size": 2562,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase4_database.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Archive/MailScheduledArchivePreferences.php",
+      "size": 4506,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase4_database.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Archive/MailScheduledArchiveWorker.php",
+      "size": 11004,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Mail/MailAccountRemovalController.php",
+      "size": 2192,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Mail/MailArchiveLayout.php",
+      "size": 1279,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase1_archive_layout.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/MailArchivePreferences.php",
+      "size": 1481,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase1_archive_preferences.php",
+        "drive/tests/mail_cloud_phase3_database.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/MailDesktopLaunch.php",
+      "size": 2761,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase5_launch.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/MailInboxController.php",
+      "size": 8605,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Mail/MailInboxRequest.php",
+      "size": 5387,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase5_input.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/MailLaunchPolicy.php",
+      "size": 1594,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase1_launch_policy.php",
+        "drive/tests/mail_cloud_phase5_launch.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/MailReaderUnavailable.php",
+      "size": 608,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Mail/MailRuntimeCapacity.php",
+      "size": 2062,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase4_database.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Setup/MailAccessProbe.php",
+      "size": 2736,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase4_probe.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Setup/MailCloudSchemaMigrationService.php",
+      "size": 4485,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase4_database.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Setup/MailCustomAccountSetup.php",
+      "size": 4053,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase4_database.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Setup/MailCustomSetupInput.php",
+      "size": 1902,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase5_input.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Setup/MailDesktopConfig.php",
+      "size": 5276,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase5_admin_setup.php",
+        "drive/tests/mail_cloud_phase5_launch.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Setup/MailImapActivation.php",
+      "size": 5593,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase4_database.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Setup/MailInstitutionalAccountSetup.php",
+      "size": 2807,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase4_database.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Setup/MailInstitutionalEntitlements.php",
+      "size": 2291,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase4_database.php",
+        "drive/tests/mail_cloud_phase5_admin_setup.php",
+        "drive/tests/mail_cloud_phase5_institutional.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Setup/MailOAuthAccountLock.php",
+      "size": 1580,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase4_database.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Setup/MailOAuthClientSecretFile.php",
+      "size": 2791,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase5_oauth_secret.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Setup/MailOAuthDesktopAccount.php",
+      "size": 1835,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase4_database.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Setup/MailOAuthDesktopProfile.php",
+      "size": 2466,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase4_database.php",
+        "drive/tests/mail_cloud_phase5_oauth_profile.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Setup/MailOAuthExchangeCoordinator.php",
+      "size": 4642,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase4_database.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Setup/MailOAuthHttpTransport.php",
+      "size": 2137,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Mail/Setup/MailOAuthRefreshCoordinator.php",
+      "size": 6718,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase4_database.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Setup/MailOAuthRequest.php",
+      "size": 2504,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase5_oauth_profile.php",
+        "drive/tests/mail_cloud_phase5_oauth_secret.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Setup/MailOAuthSetupAuthorization.php",
+      "size": 2790,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Mail/Setup/MailOAuthState.php",
+      "size": 2878,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Mail/Setup/MailOAuthTokenClient.php",
+      "size": 4221,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase5_oauth_secret.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Setup/MailOAuthTokenRepository.php",
+      "size": 9321,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase3_database.php",
+        "drive/tests/mail_cloud_phase4_database.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Setup/MailPasswordSetupVerification.php",
+      "size": 4955,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase4_database.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Setup/MailProviderCatalog.php",
+      "size": 1951,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase4_database.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Setup/MailSetupAvailability.php",
+      "size": 1111,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase4_database.php",
+        "drive/tests/mail_cloud_phase5_oauth_profile.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Setup/MailSetupHttpGuard.php",
+      "size": 973,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase5_input.php"
+      ]
+    },
+    {
       "path": "drive/src/Mail/SmtpConfig.php",
       "size": 4293,
       "active": false,
@@ -3621,6 +4330,189 @@
       "active": false,
       "references": [
         "drive/tests/federation_drop_contract_smoke.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Submission/MailComposePreferencesRepository.php",
+      "size": 3876,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Mail/Submission/MailDraftRepository.php",
+      "size": 4786,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Mail/Submission/MailDriveAttachments.php",
+      "size": 4097,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Mail/Submission/MailMimeComposer.php",
+      "size": 9220,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase2_mime.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Submission/MailRuntimeSmtp.php",
+      "size": 7321,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Mail/Submission/MailSendCoordinator.php",
+      "size": 1762,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Mail/Submission/MailSmtpAdmission.php",
+      "size": 3759,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Mail/Submission/MailSubmissionController.php",
+      "size": 11600,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Mail/Submission/MailSubmissionRepository.php",
+      "size": 8673,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Mail/Transport/ExternalMailAddressPolicy.php",
+      "size": 1768,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase2_address_policy.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Transport/ExternalMailConnector.php",
+      "size": 3514,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase2_address_policy.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Transport/ImapTransport.php",
+      "size": 1015,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase4_database.php",
+        "drive/tests/mail_cloud_phase5_input.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Transport/InstitutionalImapConnector.php",
+      "size": 1224,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Mail/Transport/MailEndpoint.php",
+      "size": 1613,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase2_address_policy.php",
+        "drive/tests/mail_cloud_phase2_endpoint.php",
+        "drive/tests/mail_cloud_phase3_database.php",
+        "drive/tests/mail_cloud_phase4_database.php",
+        "drive/tests/mail_cloud_phase5_input.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Transport/MailHtmlSanitizer.php",
+      "size": 2463,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase2_mime.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Transport/MailMessageReader.php",
+      "size": 7349,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase2_mime.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Transport/MailSasl.php",
+      "size": 1626,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Mail/Transport/MailTlsSessionGuard.php",
+      "size": 1147,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Mail/Transport/MailWire.php",
+      "size": 2691,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Mail/Transport/MailparseMimeDecoder.php",
+      "size": 5304,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase2_mime.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Transport/MimeDecoder.php",
+      "size": 546,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase2_mime.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Transport/ReadOnlyImapSession.php",
+      "size": 23925,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase5_input.php"
+      ]
+    },
+    {
+      "path": "drive/src/Mail/Transport/SmtpSubmissionSession.php",
+      "size": 8401,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Mail/Transport/SmtpTransport.php",
+      "size": 473,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Mail/Transport/StartTlsNegotiator.php",
+      "size": 4666,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Mail/Transport/WritableImapSession.php",
+      "size": 10232,
+      "active": false,
+      "references": [
+        "drive/tests/mail_cloud_phase5_input.php"
       ]
     },
     {
@@ -3854,7 +4746,7 @@
     },
     {
       "path": "drive/src/Security/OsPreferenceNodeResolver.php",
-      "size": 1310,
+      "size": 1207,
       "active": false,
       "references": [
         "drive/tests/web_os_contract_smoke.php",
@@ -3884,7 +4776,7 @@
     },
     {
       "path": "drive/src/Security/SessionManager.php",
-      "size": 6543,
+      "size": 6647,
       "active": true,
       "references": [
         "drive/src/Security/LoginPageGuard.php",
@@ -4084,6 +4976,7 @@
       "active": false,
       "references": [
         "drive/tests/chunked_upload_cleanup_regression.php",
+        "drive/tests/mail_cloud_phase4_database.php",
         "drive/tests/public_upload_invitation_regression.php",
         "drive/tests/storage_object_name_codec_regression.php"
       ]
@@ -4100,6 +4993,7 @@
       "active": false,
       "references": [
         "drive/tests/chunked_upload_cleanup_regression.php",
+        "drive/tests/mail_cloud_phase1_archive_layout.php",
         "drive/tests/native_drive_policy_regression.php"
       ]
     },
@@ -4325,18 +5219,20 @@
     },
     {
       "path": "drive/src/Upload/SingleUploadService.php",
-      "size": 3560,
+      "size": 5369,
       "active": false,
       "references": [
-        "drive/tests/federation_moderation_contract_smoke.php"
+        "drive/tests/federation_moderation_contract_smoke.php",
+        "drive/tests/mail_cloud_phase4_database.php"
       ]
     },
     {
       "path": "drive/src/Upload/UploadCatalogRepository.php",
-      "size": 5307,
+      "size": 5957,
       "active": false,
       "references": [
         "drive/tests/federation_moderation_contract_smoke.php",
+        "drive/tests/mail_cloud_phase4_database.php",
         "drive/tests/upload_catalog_registration_regression.php"
       ]
     },
@@ -4404,7 +5300,7 @@
     },
     {
       "path": "drive/src/View/FederationModerationPageRenderer.php",
-      "size": 9145,
+      "size": 9211,
       "active": false,
       "references": [
         "drive/tests/federation_moderation_contract_smoke.php",
@@ -4414,7 +5310,7 @@
     },
     {
       "path": "drive/src/View/FederationOsAdminRenderer.php",
-      "size": 10267,
+      "size": 10333,
       "active": false,
       "references": [
         "drive/tests/system_panel_fixture.php",
@@ -4627,8 +5523,14 @@
       "references": []
     },
     {
+      "path": "drive/tests/database_backup_encoding_regression.php",
+      "size": 2003,
+      "active": false,
+      "references": []
+    },
+    {
       "path": "drive/tests/database_dump_full_integration.php",
-      "size": 4018,
+      "size": 4414,
       "active": false,
       "references": []
     },
@@ -4850,7 +5752,7 @@
     },
     {
       "path": "drive/tests/installer_service_reconcile_contract_smoke.php",
-      "size": 18294,
+      "size": 19028,
       "active": false,
       "references": []
     },
@@ -4887,6 +5789,174 @@
     {
       "path": "drive/tests/login_lockout_regression.php",
       "size": 4413,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/mail_cloud_phase1_archive_layout.php",
+      "size": 1431,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/mail_cloud_phase1_archive_preferences.php",
+      "size": 953,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/mail_cloud_phase1_launch_policy.php",
+      "size": 1203,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/mail_cloud_phase2_address_policy.php",
+      "size": 2098,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/mail_cloud_phase2_al2023.php",
+      "size": 2196,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/mail_cloud_phase2_endpoint.php",
+      "size": 1352,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/mail_cloud_phase2_mime.php",
+      "size": 7065,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/mail_cloud_phase2_protocol.php",
+      "size": 7726,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/mail_cloud_phase2_sasl.php",
+      "size": 1584,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/mail_cloud_phase2_submission.php",
+      "size": 1686,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/mail_cloud_phase2_tls.php",
+      "size": 1604,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/mail_cloud_phase3_cipher.php",
+      "size": 1296,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/mail_cloud_phase3_database.php",
+      "size": 7847,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/mail_cloud_phase3_keyfile.php",
+      "size": 1532,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/mail_cloud_phase3_keyring.php",
+      "size": 1427,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/mail_cloud_phase4_database.php",
+      "size": 55763,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/mail_cloud_phase4_oauth.php",
+      "size": 2348,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/mail_cloud_phase4_probe.php",
+      "size": 980,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/mail_cloud_phase4_profiles.php",
+      "size": 1616,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/mail_cloud_phase4_tokens.php",
+      "size": 1873,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/mail_cloud_phase5_admin_setup.php",
+      "size": 4332,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/mail_cloud_phase5_input.php",
+      "size": 4424,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/mail_cloud_phase5_institutional.php",
+      "size": 1039,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/mail_cloud_phase5_launch.php",
+      "size": 2888,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/mail_cloud_phase5_oauth_profile.php",
+      "size": 1321,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/mail_cloud_phase5_oauth_secret.php",
+      "size": 1451,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/mail_cloud_phase8_backup.php",
+      "size": 2296,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/mail_cloud_phase8_directory_restore.php",
+      "size": 2690,
       "active": false,
       "references": []
     },
@@ -5137,6 +6207,12 @@
       "references": []
     },
     {
+      "path": "drive/tests/text_editor_range_regression.php",
+      "size": 8875,
+      "active": false,
+      "references": []
+    },
+    {
       "path": "drive/tests/thumbnail_cache_budget_test.php",
       "size": 2269,
       "active": false,
@@ -5198,7 +6274,7 @@
     },
     {
       "path": "drive/tests/web_os_contract_smoke.php",
-      "size": 92158,
+      "size": 92694,
       "active": false,
       "references": []
     },
@@ -5379,12 +6455,17 @@
         "drive/src/Upload/AdminMultipartUploadService.php",
         "drive/tests/database_backup_contract_smoke.php",
         "drive/tests/federation_moderation_contract_smoke.php",
+        "drive/tests/mail_cloud_phase4_database.php",
         "drive/tests/upload_catalog_registration_regression.php",
         "drive/tests/upload_task_center_contract.php",
+        "drive/tests/web_os_contract_smoke.php",
         "drive/zoneup.php",
         "drive/js/estilo.js",
         "drive/js/so-node.js",
-        "drive/js/zoneup.js"
+        "drive/js/zoneup.js",
+        "drive/mail/js/admin-setup.js",
+        "drive/mail/js/custom-setup.js",
+        "drive/tests/mail_cloud_phase5_custom_form.js"
       ]
     },
     {
@@ -5564,7 +6645,8 @@
         "drive/tests/drive3d_surface_picture_test.php",
         "drive/tests/web_os_contract_smoke.php",
         "drive/js/archivos.js",
-        "drive/js/imagenes.js"
+        "drive/js/imagenes.js",
+        "drive/js/so-appearance.js"
       ]
     },
     {

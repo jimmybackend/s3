@@ -14,14 +14,25 @@ final class TextEditorController extends AbstractJsonController
         try {
             $userId = $this->guardAuthenticated();
             $key = $this->request->queryString('archivo');
+            $page = null;
+            if ($this->request->hasQuery('bloque')) {
+                $page = filter_var($this->request->queryString('bloque'), FILTER_VALIDATE_INT, [
+                    'options' => ['min_range' => 1],
+                ]);
+                if ($page === false) {
+                    throw new \RuntimeException('El bloque solicitado no es válido.', 400);
+                }
+            }
             $service = new TextFileService(
                 $this->app->fileRecordLocator(),
                 $this->app->s3(),
                 $this->app->bucket()
             );
-            JsonResponse::send(['estado'=>'ok','data'=>$service->read($userId, $key)]);
+            $data = $service->read($userId, $key, $page, $this->request->queryString('etag'));
+            JsonResponse::send(['estado'=>'ok','data'=>$data]);
         } catch (\Throwable $error) {
-            JsonResponse::send(['estado'=>'error','mensaje'=>$error->getMessage()], 500);
+            $status = in_array($error->getCode(), [400, 409, 416, 422], true) ? $error->getCode() : 500;
+            JsonResponse::send(['estado'=>'error','mensaje'=>$error->getMessage()], $status);
         }
     }
 

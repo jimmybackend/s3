@@ -3,7 +3,7 @@
  * Editor de texto con Monaco.
  *
  * Requisitos backend esperados:
- * - leer_texto.php?archivo=...        => JSON { estado, data: { nombre, contenido, lenguaje? } }
+ * - leer_texto.php?archivo=...&bloque=1 => JSON con contenido y paginación
  * - guardar_texto.php                 => POST archivo, contenido => JSON { estado, mensaje? }
  * - validar_php.php                   => POST archivo, contenido => JSON { estado, valido, errores[] }
  */
@@ -99,6 +99,19 @@ button:disabled {
     min-height: 0;
     width: 100%;
 }
+#blockNavigation {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 6px 10px;
+    background: #111827;
+    border-top: 1px solid #374151;
+    font-size: 13px;
+}
+#blockNavigation[hidden] { display: none; }
+#blockNavigation button { min-height: 34px; }
 #mobileSelectionBar {
     display: none;
     flex: 0 0 auto;
@@ -169,11 +182,11 @@ button:disabled {
 
 <div id="toolbar">
     <div class="group">
-        <button type="button" id="btnGuardar" onclick="guardar()">Guardar</button>
-        <button type="button" onclick="deshacer()">Deshacer</button>
-        <button type="button" onclick="rehacer()">Rehacer</button>
+        <button type="button" id="btnGuardar" data-requires-editing disabled onclick="guardar()">Guardar</button>
+        <button type="button" data-requires-editing disabled onclick="deshacer()">Deshacer</button>
+        <button type="button" data-requires-editing disabled onclick="rehacer()">Rehacer</button>
         <button type="button" onclick="buscar()">Buscar</button>
-        <button type="button" onclick="reemplazar()">Reemplazar</button>
+        <button type="button" data-requires-editing disabled onclick="reemplazar()">Reemplazar</button>
         <button type="button" onclick="irALinea()">Ir a l¨ªnea</button>
         <button type="button" onclick="toggleWordWrap()">Word wrap</button>
         <button type="button" id="btnValidarPhp" onclick="validarPHP()" style="display:none;">Validar PHP</button>
@@ -207,8 +220,8 @@ button:disabled {
         <button type="button" data-mobile-edit="end" title="Marcar dónde termina la selección">Marcar fin</button>
         <button type="button" data-mobile-edit="all">Todo</button>
         <button type="button" data-mobile-edit="copy">Copiar</button>
-        <button type="button" data-mobile-edit="cut">Cortar</button>
-        <button type="button" data-mobile-edit="paste">Pegar</button>
+        <button type="button" data-mobile-edit="cut" data-requires-editing disabled>Cortar</button>
+        <button type="button" data-mobile-edit="paste" data-requires-editing disabled>Pegar</button>
     </div>
     <output id="mobileSelectionStatus" aria-live="polite">Toca el texto para ubicar el cursor.</output>
     <div id="mobilePastePanel" hidden>
@@ -219,6 +232,11 @@ button:disabled {
     </div>
 </section>
 <div id="editor"></div>
+<nav id="blockNavigation" aria-label="Bloques del archivo" hidden>
+    <button type="button" id="previousBlock" disabled>← Anterior</button>
+    <button type="button" id="nextBlock" disabled>Siguiente →</button>
+    <span id="blockPosition" aria-live="polite"></span>
+</nav>
 
 <script src="https://unpkg.com/monaco-editor@0.44.0/min/vs/loader.js"></script>
 <script src="js/editor-mobile-selection.js?v=<?= (int)filemtime(__DIR__ . '/js/editor-mobile-selection.js') ?>"></script>
@@ -228,6 +246,22 @@ let editor = null;
 let tieneCambios = false;
 let wordWrapActivo = false;
 let lenguajeActual = 'plaintext';
+let paginacion = null;
+let cargandoBloque = false;
+
+function puedeEditar() {
+    return paginacion?.total === 1 && !cargandoBloque;
+}
+
+function actualizarNavegacion() {
+    const lecturaPorBloques = paginacion?.total > 1;
+    document.getElementById('blockNavigation').hidden = !lecturaPorBloques;
+    document.getElementById('previousBlock').disabled = !lecturaPorBloques || cargandoBloque || paginacion.bloque === 1;
+    document.getElementById('nextBlock').disabled = !lecturaPorBloques || cargandoBloque || paginacion.bloque === paginacion.total;
+    if (lecturaPorBloques) {
+        document.getElementById('blockPosition').textContent = `Bloque ${paginacion.bloque} de ${paginacion.total} · Solo lectura`;
+    }
+}
 
 const lenguajesDisponibles = [
     'plaintext','markdown','html','css','scss','less',
@@ -287,7 +321,7 @@ function marcarGuardado(guardado) {
 
 function actualizarBotonValidar() {
     const boton = document.getElementById('btnValidarPhp');
-    boton.style.display = lenguajeActual === 'php' ? 'inline-block' : 'none';
+    boton.style.display = puedeEditar() && lenguajeActual === 'php' ? 'inline-block' : 'none';
 }
 
 function aplicarLenguaje(lang) {
@@ -359,7 +393,7 @@ require(['vs/editor/editor.main'], function () {
         lineNumbers: 'on',
         roundedSelection: false,
         scrollBeyondLastLine: false,
-        readOnly: false,
+        readOnly: true,
         wordWrap: 'off',
         formatOnPaste: true,
         formatOnType: true,
@@ -368,7 +402,7 @@ require(['vs/editor/editor.main'], function () {
     });
 
     editor.onDidChangeModelContent(() => {
-        marcarGuardado(false);
+        if (puedeEditar()) marcarGuardado(false);
     });
 
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, function () {
@@ -409,33 +443,60 @@ window.addEventListener('beforeunload', function (e) {
     e.returnValue = '';
 });
 
-async function cargarArchivo() {
+document.getElementById('previousBlock').addEventListener('click', () => cargarArchivo(paginacion.bloque - 1));
+document.getElementById('nextBlock').addEventListener('click', () => cargarArchivo(paginacion.bloque + 1));
+
+async function cargarArchivo(bloque = 1) {
+    if (cargandoBloque || bloque < 1 || bloque > (paginacion?.total ?? 1)) return;
+
+    cargandoBloque = true;
+    actualizarNavegacion();
     setStatus('Cargando...', 'info');
-
     try {
-        const res = await fetch('leer_texto.php?archivo=' + encodeURIComponent(archivo));
+        const consulta = new URLSearchParams({ archivo, bloque: String(bloque) });
+        if (paginacion?.etag) consulta.set('etag', paginacion.etag);
+        const res = await fetch('leer_texto.php?' + consulta);
         const json = await res.json();
+        if (!res.ok || json.estado !== 'ok') {
+            throw new Error(json.mensaje || 'Error al leer el archivo.');
+        }
+        const nuevaPaginacion = json.data.paginacion;
+        if (!nuevaPaginacion || nuevaPaginacion.bloque !== bloque || nuevaPaginacion.total < bloque) {
+            throw new Error('El servidor no devolvió el bloque solicitado.');
+        }
 
-        if (json.estado === 'ok') {
-            const nombre = json.data.nombre || archivo;
-            const lenguaje = json.data.lenguaje || detectarLenguaje(nombre);
-
-            editor.setValue(json.data.contenido || '');
-            document.getElementById('fileName').textContent = nombre;
-            document.title = 'Editor - ' + nombre;
-            aplicarLenguaje(lenguaje);
-            marcarGuardado(true);
+        const primeraCarga = paginacion === null;
+        paginacion = nuevaPaginacion;
+        const lecturaPorBloques = paginacion.total > 1;
+        const nombre = json.data.nombre || archivo;
+        editor.setValue(json.data.contenido || '');
+        editor.setPosition({ lineNumber: 1, column: 1 });
+        editor.setScrollTop(0);
+        editor.setScrollLeft(0);
+        document.getElementById('fileName').textContent = nombre;
+        document.title = 'Editor - ' + nombre;
+        if (primeraCarga) {
+            aplicarLenguaje(lecturaPorBloques ? 'plaintext' : (json.data.lenguaje || detectarLenguaje(nombre)));
+        }
+        if (lecturaPorBloques) {
+            setStatus('Búsqueda en el bloque actual', 'info');
         } else {
-            setStatus(json.mensaje || 'Error al leer', 'error');
+            marcarGuardado(true);
         }
     } catch (error) {
-        console.error(error);
-        setStatus('Error al cargar archivo', 'error');
+        setStatus(error instanceof SyntaxError ? 'Error al cargar archivo' : error.message, 'error');
+    } finally {
+        cargandoBloque = false;
+        const editable = puedeEditar();
+        editor.updateOptions({ readOnly: !editable, minimap: { enabled: editable } });
+        document.querySelectorAll('[data-requires-editing]').forEach(boton => { boton.disabled = !editable; });
+        actualizarBotonValidar();
+        actualizarNavegacion();
     }
 }
 
 async function guardar() {
-    if (!editor) return;
+    if (!editor || !puedeEditar()) return;
 
     setStatus('Guardando...', 'info');
 
@@ -463,7 +524,7 @@ async function guardar() {
 }
 
 async function validarPHP() {
-    if (!editor || lenguajeActual !== 'php') {
+    if (!editor || !puedeEditar() || lenguajeActual !== 'php') {
         return;
     }
 
@@ -540,7 +601,7 @@ function buscar() {
 }
 
 function reemplazar() {
-    if (!editor) return;
+    if (!editor || !puedeEditar()) return;
     editor.getAction('editor.action.startFindReplaceAction').run();
 }
 

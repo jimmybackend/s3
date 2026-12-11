@@ -22,4 +22,39 @@ assert.ok(html.includes('data-mail-add-account') && !html.includes('data-mail-pa
 assert.ok(html.includes('data-mail-remove-dialog') && html.includes('data-mail-remove-confirm'));
 const form=fs.readFileSync('drive/mail/custom-setup-view.php','utf8');
 assert.ok(form.includes('type="password"') && form.includes('data-csrf') && form.includes('type="submit" disabled'));
-console.log('Mail preview navigation contract passed');
+const removal = new Map();
+const button = make({mailRemove:'7', mailAddress:'fixture@example.org'});
+const dialog = {
+  dataset:{csrf:'fixture'}, addEventListener() {}, showModal() {}, close() {},
+  querySelector(selector) {
+    if (!removal.has(selector)) removal.set(selector, make({}));
+    return removal.get(selector);
+  }
+};
+vm.runInNewContext(fs.readFileSync('drive/mail/js/mail.js','utf8'), {
+  document: {
+    querySelector: selector => selector === '[data-mail-remove-dialog]' ? dialog : null,
+    querySelectorAll: selector => selector === '[data-mail-remove]' ? [button] : [],
+  },
+  fetch: async (url, options) => {
+    calls.push([url, JSON.parse(options.body)]);
+    return {ok: false, json: async () => ({ok: false})};
+  },
+});
+const calls = [];
+(async () => {
+  const confirm = dialog.querySelector('[data-mail-remove-confirm]');
+  const acknowledge = dialog.querySelector('[data-mail-remove-acknowledge]');
+  button.click();
+  assert.equal(confirm.disabled, true);
+  await confirm.click();
+  assert.deepEqual(calls, []);
+  acknowledge.checked = true;
+  acknowledge.click();
+  await confirm.click();
+  assert.deepEqual(calls, [['remove-account.php', {account:'7', acknowledge:true}]]);
+  button.click();
+  assert.equal(acknowledge.checked, false);
+  assert.equal(confirm.disabled, true);
+  console.log('Mail navigation and explicit account removal confirmation passed');
+})().catch(error => { console.error(error); process.exitCode = 1; });

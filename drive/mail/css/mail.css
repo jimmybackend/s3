@@ -195,3 +195,15 @@ button:focus-visible{outline:3px solid #0866ad;outline-offset:2px}
   }
   .mail-compose .mail-compose-controls button { min-height: 44px; }
 }
+
+.mail-sidebar-heading h2 { white-space: nowrap; }
+.mail-inbox .mail-sidebar-heading .mail-icon-button { flex: 0 0 30px; }
+.mail-inbox .mail-folders [data-inbox-folders] { display: grid; gap: 3px; }
+.mail-inbox .mail-folders [data-inbox-folders] li { margin: 0; }
+.mail-inbox .mail-folders [data-inbox-folders] button { min-height: 32px; }
+.mail-remove-acknowledgement { display: flex; align-items: flex-start; gap: 8px; }
+.mail-remove-acknowledgement input { margin-top: 4px; }
+.mail-remove-actions button:disabled { opacity: .55; cursor: default; }
+@media (max-width: 720px) {
+  .mail-inbox .mail-folders [data-inbox-folders] button { min-height: 44px; }
+}

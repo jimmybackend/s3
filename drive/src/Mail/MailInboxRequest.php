@@ -13,6 +13,7 @@ final class MailInboxRequest
         $fields = match ($action) {
             'accounts'=>['action'],
             'history'=>['action','before'],
+            'sent_history'=>['action','before','account'],
             'history_preview'=>['action','catalog_id'],
             'history_attachment'=>['action','catalog_id','part_id'],
             'history_archive_attachment'=>['action','catalog_id','part_id'],

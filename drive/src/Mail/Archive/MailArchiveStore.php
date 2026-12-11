@@ -63,10 +63,10 @@ final class MailArchiveStore
         (new MailHistoryIndex($this->app->db(), $owner))->record($account, $sourceId, $catalogId, $source['kind'], $identity, $headers);
     }
 
-    public function history(int $owner, ?int $before): array
+    public function history(int $owner, ?int $before, ?int $sentAccount = null): array
     {
         $this->requireEnabled();
-        $page = (new MailHistoryIndex($this->app->db(), $owner))->page($before);
+        $page = (new MailHistoryIndex($this->app->db(), $owner))->page($before, $sentAccount);
         $visible = [];
         foreach ($page['messages'] as $message) {
             try {

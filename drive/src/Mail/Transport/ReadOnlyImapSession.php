@@ -217,6 +217,7 @@ class ReadOnlyImapSession implements ImapTransport
         self::validateSearch($search, $filter);
         $criteria = match ($filter) {
             'unread'=>' UNSEEN',
+            'read'=>' SEEN',
             'flagged'=>' FLAGGED',
             default=>'',
         };
@@ -366,7 +367,7 @@ class ReadOnlyImapSession implements ImapTransport
     public static function validateSearch(string $search, string $filter): void
     {
         if (strlen($search) > 240 || !preg_match('//u', $search) || preg_match('/[\x00-\x1f\x7f]/', $search)
-            || !in_array($filter, ['all', 'unread', 'flagged'], true)) {
+            || !in_array($filter, ['all', 'unread', 'read', 'flagged'], true)) {
             throw new RuntimeException('Invalid IMAP mailbox search.');
         }
     }

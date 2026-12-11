@@ -70,6 +70,7 @@ class MailPreviewApplication {
     const dialog = this.document.querySelector?.('[data-mail-remove-dialog]');
     if (!dialog) return;
     const confirm = dialog.querySelector('[data-mail-remove-confirm]');
+    const acknowledge = dialog.querySelector('[data-mail-remove-acknowledge]');
     const cancel = dialog.querySelector('[data-mail-remove-cancel]');
     const status = dialog.querySelector('[data-mail-remove-status]');
     let account = '';
@@ -78,24 +79,27 @@ class MailPreviewApplication {
       button.addEventListener('click', () => {
         account = button.dataset.mailRemove;
         dialog.querySelector('[data-mail-remove-address]').textContent = button.dataset.mailAddress;
+        acknowledge.checked = false;
+        confirm.disabled = true;
         status.textContent = '';
         dialog.showModal();
       });
     });
+    acknowledge.addEventListener('change', () => { confirm.disabled = removing || !acknowledge.checked; });
     cancel.addEventListener('click', () => dialog.close());
     dialog.addEventListener('cancel', event => {
       if (removing) event.preventDefault();
     });
     confirm.addEventListener('click', async () => {
-      if (removing) return;
+      if (removing || !acknowledge.checked) return;
       removing = true;
-      cancel.disabled = confirm.disabled = true;
+      cancel.disabled = confirm.disabled = acknowledge.disabled = true;
       status.textContent = 'Eliminando cuenta…';
       try {
         const response = await fetch('remove-account.php', {
           method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
           headers: {'Content-Type':'application/json', 'X-Mail-CSRF':dialog.dataset.csrf},
-          body: JSON.stringify({account}),
+          body: JSON.stringify({account, acknowledge: true}),
         });
         const result = await response.json();
         if (!response.ok || result.ok !== true) {
@@ -107,7 +111,8 @@ class MailPreviewApplication {
         status.textContent = 'No se pudo confirmar la eliminación. Recarga Mis cuentas antes de reintentar.';
       } finally {
         removing = false;
-        cancel.disabled = confirm.disabled = false;
+        cancel.disabled = acknowledge.disabled = false;
+        confirm.disabled = !acknowledge.checked;
       }
     });
   }

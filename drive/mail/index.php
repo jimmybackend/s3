@@ -188,14 +188,21 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
   </li>
 <?php endforeach; ?>
 </ul>
-<dialog class="mail-remove-dialog" data-mail-remove-dialog data-csrf="<?= $e($accountRemovalCsrf) ?>" aria-labelledby="mail-remove-title">
+<dialog class="mail-remove-dialog" data-mail-remove-dialog data-csrf="<?= $e($accountRemovalCsrf) ?>" aria-labelledby="mail-remove-title" aria-describedby="mail-remove-consequences">
   <h2 id="mail-remove-title">Eliminar cuenta</h2>
   <p data-mail-remove-address></p>
-  <p>Se eliminarán de ArcadeCloud las credenciales, los borradores y la firma vinculados a esta cuenta. El buzón y los mensajes del proveedor se conservarán.</p>
+  <div id="mail-remove-consequences">
+    <p>Perderás el acceso a esta cuenta desde ArcadeCloud. Se eliminarán sus credenciales, borradores locales, firma, historial de intentos de envío y preferencias de archivo y respaldo automático.</p>
+    <p>El buzón y los mensajes del proveedor seguirán disponibles. Los correos, adjuntos y respaldos que ya guardaste en S3 se conservarán en <strong>Mis datos → Email</strong>.</p>
+  </div>
+  <label class="mail-remove-acknowledgement">
+    <input type="checkbox" data-mail-remove-acknowledge>
+    Entiendo qué datos perderé y acepto eliminar esta cuenta de ArcadeCloud.
+  </label>
   <p data-mail-remove-status role="status"></p>
   <div class="mail-remove-actions">
     <button type="button" data-mail-remove-cancel autofocus>Cancelar</button>
-    <button type="button" class="mail-remove-button" data-mail-remove-confirm>Eliminar cuenta</button>
+    <button type="button" class="mail-remove-button" data-mail-remove-confirm disabled>Eliminar cuenta</button>
   </div>
 </dialog>
 <?php endif; ?>

@@ -626,6 +626,19 @@ if (is_file(__DIR__.'/../../vendor/autoload.php')) {
         check($retention->candidate(1, $outboundId, 30) === null);
         $db->query("UPDATE MailCloudAccounts SET provider='custom' WHERE id=".(int)$outboundId);
 
+        $sentName = 'Enviado.eml';
+        $sentObject = $codec->createFileObjectName($sentName);
+        $mock->append(new \Aws\Result());
+        $sent = $uploader->upload($filename, $sentName, $route, 1, 'message/rfc822', 13, 'fixture', 'mail', $sentObject);
+        $sentSource = hash('sha256', 'sent history fixture', true);
+        $archive->reserve($outboundId, 1, $sentSource, hash('sha256', 'message bytes', true), $route, $sentObject, 13, 1024);
+        $archive->complete($outboundId, $sentSource, $sent['id']);
+        $history->record($outboundId, $sentSource, $sent['id'], 'sent', ['Submission',0,0], ['subject'=>'Enviado']);
+        check(array_column($history->page(null, $outboundId)['messages'], 'catalog_id') === [(string)$sent['id']]);
+        check($history->page($sent['id'], $outboundId)['messages'] === []);
+        check($foreignHistory->page(null, $outboundId)['messages'] === []);
+
+
 
     } finally {
         fclose($eml);
@@ -718,6 +731,11 @@ denied(fn()=>$sender->send(str_repeat('c',32),$outboundId,1,$hash,$neverSubmit))
 $foreignAccounts = new MailAccountRepository($db2, 2);
 check(!$foreignAccounts->remove($outboundId));
 check($a->remove($outboundId) && !$a->remove($outboundId));
+if (isset($sent, $history)) {
+    check($history->reference($sent['id']) !== null);
+    check(array_column($history->page(null, $outboundId)['messages'], 'catalog_id') === [(string)$sent['id']]);
+    check($catalog->findActiveObject(1, $route, $sentObject) !== null);
+}
 check((int)$db->query('SELECT COUNT(*) FROM MailCloudArchiveObjects WHERE account_id=' . $outboundId)->fetch_row()[0] >= 1);
 foreach (['MailCloudCredentials', 'MailCloudEndpoints', 'MailCloudDrafts', 'MailCloudSignatures', 'MailCloudSubmissions', 'MailCloudArchiveJobs', 'MailCloudAttachmentJobs', 'MailCloudBackupJobs'] as $table) {
     check((int)$db->query("SELECT COUNT(*) FROM $table WHERE account_id=" . $outboundId)->fetch_row()[0] === 0);

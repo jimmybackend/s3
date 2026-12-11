@@ -14,7 +14,7 @@ final class MailAccountResetRepository
     }
 
     /** Owns the transaction. Caller must supply a dedicated connection with no outer transaction. */
-    public function resetCustom(int $accountId,int $expectedRevision): int
+    public function resetCustom(int $accountId,int $expectedRevision, ?callable $replace = null): int
     {
         if ($accountId<1 || $expectedRevision<1 || $expectedRevision>=4294967295) throw new RuntimeException('Invalid reset context.');
         $owner=$this->ownerId;
@@ -38,6 +38,7 @@ final class MailAccountResetRepository
                     if (!$s->execute()) throw new RuntimeException('Reset cleanup failed.');
                 } finally {$s->close();}
             }
+            if ($replace !== null) $replace($expectedRevision+1);
             if (!$this->db->commit()) throw new RuntimeException('Account reset commit failed.');
             return $expectedRevision+1;
         } catch (\Throwable $e) {

@@ -557,6 +557,12 @@ async function cargarArchivo(bloque = 1, codificacion = codificacionSeleccionada
 
         const primeraCarga = paginacion === null;
         const base = { texto: json.data.contenido || '', inicio: nuevaPaginacion.inicioByte };
+        const nombre = json.data.nombre || archivo;
+        if (primeraCarga) {
+            const respaldoDelNodo = /^ArcadeCloud_DB_\d{4}-\d{2}-\d{2}_\d{6}\.sql$/i.test(nombre)
+                && base.texto.startsWith('-- ArcadeCloud Drive verified logical database backup');
+            editor.updateOptions({ unicodeHighlight: { invisibleCharacters: !respaldoDelNodo } });
+        }
         const borrador = nuevaPaginacion.soloLectura ? null : new window.EditorRangeDraft(base.texto, base.inicio);
         borrador?.restore(cambiosPorBloque.get(bloque) || []);
         paginacion = nuevaPaginacion;
@@ -565,7 +571,6 @@ async function cargarArchivo(bloque = 1, codificacion = codificacionSeleccionada
         baseBloque = borrador ? base : null;
         csrfEditor = json.data.csrf;
         const lecturaPorBloques = paginacion.total > 1;
-        const nombre = json.data.nombre || archivo;
         editor.setValue(borrador ? borrador.text() : base.texto);
         editor.getModel().setEOL(monaco.editor.EndOfLineSequence.LF);
         historialBloque.clear();

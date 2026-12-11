@@ -5,7 +5,7 @@ const html = fs.readFileSync(__dirname + '/../editor.php', 'utf8');
 const script = html.split('<script>').at(-1).split('</script>')[0].replace(/<\?=.*?\?>/g, '"Backup/test.sql"');
 const draftScript = fs.readFileSync(__dirname + '/../js/editor-range-draft.js', 'utf8');
 
-function screen(total) {
+function screen(total, backup = false) {
     const nodes = new Map();
     const get = id => {
         if (!nodes.has(id)) nodes.set(id, { addEventListener(event, callback) { this[event] = callback; }, style: {} });
@@ -14,7 +14,7 @@ function screen(total) {
     const fetched = [];
     const model = {
         setValue(value) { this.value = value; },
-        updateOptions(options) { this.options = options; },
+        updateOptions(options) { this.options = { ...this.options, ...options }; },
         setPosition() {}, setScrollTop() {}, setScrollLeft() {},
         getModel() { return { setEOL() {}, getAlternativeVersionId() { return 1; } }; },
     };
@@ -54,7 +54,9 @@ function screen(total) {
                             soloLectura: Boolean(control.legacy && page === total),
                         },
                         csrf: 'fixture',
-                        lenguaje: 'sql', nombre: 'test.sql', contenido: 'Block ' + page,
+                        lenguaje: 'sql',
+                        nombre: backup ? 'ArcadeCloud_DB_2026-12-08_170924.sql' : 'test.sql',
+                        contenido: backup && page === 1 ? '-- ArcadeCloud Drive verified logical database backup\n' : 'Block ' + page,
                     },
                 }),
             };
@@ -118,8 +120,14 @@ function screen(total) {
     await vm.runInContext('cargarArchivo()', small.context);
     assert.equal(small.get('blockNavigation').hidden, true);
     assert.equal(small.model.options.padding.bottom, 0);
+    assert.equal(small.model.options.unicodeHighlight.invisibleCharacters, true);
     assert.equal(small.control.disabled, false);
     assert.equal(small.model.options.readOnly, false);
+    const backup = screen(4, true);
+    await vm.runInContext('cargarArchivo()', backup.context);
+    assert.equal(backup.model.options.unicodeHighlight.invisibleCharacters, false);
+    await backup.get('nextBlock').click();
+    assert.equal(backup.model.options.unicodeHighlight.invisibleCharacters, false);
     const draft = new (vm.runInContext('window.EditorRangeDraft', context))('\uFEFFAá\r\n🙂\nZ', 0);
     assert.equal(draft.text(), 'Aá\n🙂\nZ');
     draft.apply([{ rangeOffset: 6, rangeLength: 1, text: 'Z!' }, { rangeOffset: 1, rangeLength: 1, text: 'B' }]);

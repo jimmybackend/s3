@@ -94,24 +94,47 @@ button:disabled {
     font-weight: 600;
 }
 
-#editor {
+#editorPane {
+    position: relative;
     flex: 1 1 0;
     min-height: 0;
+}
+#editor {
     width: 100%;
+    height: 100%;
 }
 #blockNavigation {
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 6px 10px;
-    background: #111827;
-    border-top: 1px solid #374151;
-    font-size: 13px;
+    position: absolute;
+    z-index: 5;
+    right: max(20px, env(safe-area-inset-right));
+    bottom: max(16px, env(safe-area-inset-bottom));
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 6px;
+    width: min(218px, calc(100% - 40px));
+    pointer-events: none;
 }
 #blockNavigation[hidden] { display: none; }
-#blockNavigation button { min-height: 34px; }
+#blockNavigation button {
+    pointer-events: auto;
+    min-height: 34px;
+    padding: 4px;
+    background: rgb(17 24 39 / 76%);
+    border-color: rgb(148 163 184 / 65%);
+}
+#blockNavigation button:hover, #blockNavigation button:focus-visible {
+    background: rgb(17 24 39 / 96%);
+}
+#blockPosition {
+    grid-column: 1 / -1;
+    justify-self: end;
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: rgb(17 24 39 / 72%);
+    color: #fff;
+    font-size: 11px;
+    text-align: right;
+}
 #mobileSelectionBar {
     display: none;
     flex: 0 0 auto;
@@ -205,6 +228,19 @@ button:disabled {
     </div>
 
     <div class="group">
+        <label for="encodingSelect">Codificación</label>
+        <select id="encodingSelect">
+            <option value="auto">Automática</option>
+            <option value="Windows-1252">Windows-1252</option>
+            <option value="ISO-8859-1">Latin-1</option>
+            <option value="UTF-16LE">UTF-16 LE</option>
+            <option value="UTF-16BE">UTF-16 BE</option>
+            <option value="UTF-32LE">UTF-32 LE</option>
+            <option value="UTF-32BE">UTF-32 BE</option>
+        </select>
+    </div>
+
+    <div class="group">
         <label for="themeSelect">Tema</label>
         <select id="themeSelect">
             <option value="vs-dark">Oscuro</option>
@@ -231,12 +267,14 @@ button:disabled {
         <button type="button" data-mobile-edit="cancel">Cancelar</button>
     </div>
 </section>
-<div id="editor"></div>
-<nav id="blockNavigation" aria-label="Bloques del archivo" hidden>
-    <button type="button" id="previousBlock" disabled>← Anterior</button>
-    <button type="button" id="nextBlock" disabled>Siguiente →</button>
-    <span id="blockPosition" aria-live="polite"></span>
-</nav>
+<div id="editorPane">
+    <div id="editor"></div>
+    <nav id="blockNavigation" aria-label="Bloques del archivo" hidden>
+        <button type="button" id="previousBlock" disabled>← Anterior</button>
+        <button type="button" id="nextBlock" disabled>Siguiente →</button>
+        <span id="blockPosition" aria-live="polite"></span>
+    </nav>
+</div>
 
 <script src="https://unpkg.com/monaco-editor@0.44.0/min/vs/loader.js"></script>
 <script src="js/editor-range-draft.js?v=<?= (int)filemtime(__DIR__ . '/js/editor-range-draft.js') ?>"></script>
@@ -256,6 +294,7 @@ let errorBorrador = false;
 const cambiosPorBloque = new Map();
 let baseBloque = null;
 const historialBloque = new Map();
+let codificacionSeleccionada = 'auto';
 
 function puedeEditar() {
     return borradorActual !== null && !cargandoBloque && !guardandoBloque && !errorBorrador;
@@ -268,14 +307,20 @@ function actualizarNavegacion() {
     document.getElementById('previousBlock').disabled = !lecturaPorBloques || ocupado || paginacion.bloque === 1;
     document.getElementById('nextBlock').disabled = !lecturaPorBloques || ocupado || paginacion.bloque === paginacion.total;
     if (lecturaPorBloques) {
-        document.getElementById('blockPosition').textContent = `Bloque ${paginacion.bloque} de ${paginacion.total} · Buscar en este bloque`;
+        document.getElementById('blockPosition').textContent =
+            `Bloque ${paginacion.bloque} de ${paginacion.total} · ${paginacion.soloLectura ? 'Solo lectura' : 'Buscar en este bloque'}`;
     }
 }
 
 function actualizarEdicion() {
     const editable = puedeEditar();
-    editor.updateOptions({ readOnly: !editable, minimap: { enabled: paginacion?.total === 1 } });
+    editor.updateOptions({
+        readOnly: !editable,
+        minimap: { enabled: paginacion?.total === 1 },
+        padding: { bottom: paginacion?.total > 1 ? 84 : 0 }
+    });
     document.querySelectorAll('[data-requires-editing]').forEach(boton => { boton.disabled = !editable; });
+    document.getElementById('encodingSelect').disabled = tieneCambios || cargandoBloque || guardandoBloque || errorBorrador;
     actualizarBotonValidar();
     actualizarNavegacion();
 }
@@ -329,6 +374,7 @@ function limpiarMarcadores() {
 
 function marcarGuardado(guardado) {
     tieneCambios = !guardado;
+    document.getElementById('encodingSelect').disabled = tieneCambios || cargandoBloque || guardandoBloque || errorBorrador;
     if (guardado) {
         setStatus('Guardado', 'ok');
     } else {
@@ -482,8 +528,12 @@ window.addEventListener('beforeunload', function (e) {
 
 document.getElementById('previousBlock').addEventListener('click', () => cargarArchivo(paginacion.bloque - 1));
 document.getElementById('nextBlock').addEventListener('click', () => cargarArchivo(paginacion.bloque + 1));
+document.getElementById('encodingSelect').addEventListener('change', async function () {
+    if (!tieneCambios) await cargarArchivo(paginacion?.bloque ?? 1, this.value);
+    this.value = codificacionSeleccionada;
+});
 
-async function cargarArchivo(bloque = 1) {
+async function cargarArchivo(bloque = 1, codificacion = codificacionSeleccionada) {
     if (cargandoBloque || guardandoBloque || errorBorrador || bloque < 1 || bloque > (paginacion?.total ?? 1)) return;
 
     cargandoBloque = true;
@@ -492,6 +542,8 @@ async function cargarArchivo(bloque = 1) {
     try {
         const consulta = new URLSearchParams({ archivo, bloque: String(bloque) });
         if (paginacion?.etag) consulta.set('etag', paginacion.etag);
+        const formato = codificacion === 'auto' && codificacionSeleccionada === 'auto' ? paginacion?.codificacion : codificacion;
+        if (formato && formato !== 'auto') consulta.set('codificacion', formato);
         const res = await fetch('leer_texto.php?' + consulta);
         const json = await res.json();
         if (!res.ok || json.estado !== 'ok') {
@@ -505,15 +557,16 @@ async function cargarArchivo(bloque = 1) {
 
         const primeraCarga = paginacion === null;
         const base = { texto: json.data.contenido || '', inicio: nuevaPaginacion.inicioByte };
-        const borrador = new window.EditorRangeDraft(base.texto, base.inicio);
-        borrador.restore(cambiosPorBloque.get(bloque) || []);
+        const borrador = nuevaPaginacion.soloLectura ? null : new window.EditorRangeDraft(base.texto, base.inicio);
+        borrador?.restore(cambiosPorBloque.get(bloque) || []);
         paginacion = nuevaPaginacion;
+        codificacionSeleccionada = codificacion;
         borradorActual = borrador;
-        baseBloque = base;
+        baseBloque = borrador ? base : null;
         csrfEditor = json.data.csrf;
         const lecturaPorBloques = paginacion.total > 1;
         const nombre = json.data.nombre || archivo;
-        editor.setValue(borrador.text());
+        editor.setValue(borrador ? borrador.text() : base.texto);
         editor.getModel().setEOL(monaco.editor.EndOfLineSequence.LF);
         historialBloque.clear();
         historialBloque.set(editor.getModel().getAlternativeVersionId(), cambiosPorBloque.get(bloque) || []);
@@ -528,6 +581,12 @@ async function cargarArchivo(bloque = 1) {
             aplicarLenguaje(lecturaPorBloques ? 'plaintext' : (json.data.lenguaje || detectarLenguaje(nombre)));
         }
         marcarGuardado(cambiosPorBloque.size === 0);
+        if (paginacion.soloLectura) {
+            const formatoVisible = paginacion.codificacion === 'UTF-8'
+                ? 'Bytes no UTF-8 expresados como \\xNN'
+                : paginacion.codificacion;
+            setStatus(formatoVisible + ' · Solo lectura' + (tieneCambios ? ' · Cambios pendientes en otros bloques' : ''), 'warn');
+        }
     } catch (error) {
         setStatus(error instanceof SyntaxError ? 'Error al cargar archivo' : error.message, 'error');
     } finally {

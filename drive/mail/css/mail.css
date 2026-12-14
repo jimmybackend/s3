@@ -259,7 +259,16 @@ button:focus-visible{outline:3px solid #0866ad;outline-offset:2px}
 .mail-drive-contents li { min-width:0; }
 .mail-drive-contents li[hidden] { display:none; }
 .mail-drive-contents li button { width:100%; min-height:76px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; overflow-wrap:anywhere; font-size:12px; }
-.mail-drive-contents button[data-drive-kind="folder"]::before { content:"📁"; font-size:26px; }
+.mail-drive-contents button[data-drive-kind="folder"]::before, .mail-compose [data-compose-drive-open]::before {
+  content: "";
+  display: inline-block;
+  width: 36px;
+  height: 30px;
+  background: #26c6ff;
+  border-radius: 3px;
+  clip-path: polygon(0 8%, 36% 8%, 47% 23%, 100% 23%, 100% 100%, 0 100%);
+}
+.mail-compose [data-compose-drive-open]::before { width: 18px; height: 15px; vertical-align: middle; margin-right: 6px; }
 .mail-drive-contents button[data-drive-kind="file"]::before { content:"📄"; font-size:26px; }
 .mail-drive-explorer [data-compose-drive-status]:empty { display:none; }
 @media(max-width:520px) {

@@ -218,19 +218,15 @@ button:focus-visible{outline:3px solid #0866ad;outline-offset:2px}
 [data-mail-custom-edit] label { min-width: 0; }
 .mail-inbox .mail-folders [data-mail-view="drafts"] { min-height: 44px; }
 
-/* Fill the reader without overriding the mobile list/reader visibility rules. */
+
 @media (min-width: 721px) {
   .mail-inbox .mail-reader { display: flex; flex-direction: column; min-width: 0; }
 }
-.mail-inbox .mail-reader [data-inbox-reader] { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; min-width: 0; }
-.mail-inbox .mail-reader [data-inbox-reader] > iframe {
-  display: block;
-  flex: 1 0 auto;
-  height: max(440px, calc(100dvh - 160px));
-  min-height: 440px;
-}
-@media (max-width: 720px) {
-  .mail-inbox .mail-reader [data-inbox-reader] > iframe {
-    height: max(440px, calc(100dvh - 185px));
-  }
-}
+.mail-inbox .mail-reader [data-inbox-reader] { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mail-inbox .mail-reader [data-inbox-reader] > iframe { display: block; width: 100%; min-height: 100px; flex: none; resize: vertical; overflow: auto; }
+.mail-message-details, .mail-message-attachments { border: 1px solid #dbe3ec; border-radius: 6px; padding: 6px 8px; }
+.mail-message-details summary, .mail-message-attachments summary { cursor: pointer; font-weight: 600; }
+.mail-message-details p { margin: 3px 0; line-height: 1.35; }
+.mail-message-attachments ul { margin-top: 5px; }
+.mail-message-attachments button { width: 100%; text-align: left; }
+.mail-new-message svg { width: 23px; height: 23px; display: block; }

@@ -750,7 +750,8 @@ class MailInbox {
       const frame = this.element('iframe');
       frame.setAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
       frame.title = 'Contenido del mensaje';
-      frame.srcdoc = '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'">' + preview.html;
+      frame.setAttribute('referrerpolicy', 'no-referrer');
+      frame.srcdoc = '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src https: http:; base-uri \'none\'; form-action \'none\'">' + preview.html;
       this.reader.append(frame);
     } else if (preview.text !== null) {
       this.reader.append(this.element('pre', preview.text));

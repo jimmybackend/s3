@@ -153,6 +153,7 @@ class ArcadeCloudUploadCenter {
 
     this.document.body.appendChild(modal);
     this.modal = modal;
+    this.bindWindowDrag(modal);
 
     modal.querySelectorAll('[data-upload-close]').forEach((button) => {
       button.addEventListener('click', () => this.close());
@@ -319,6 +320,51 @@ class ArcadeCloudUploadCenter {
     this.modal.hidden = true;
     this.clipboardGeneration++;
     this.clipboard = { image: null, text: '' };
+  }
+
+  bindWindowDrag(panel) {
+    const header = panel.querySelector('.drive-upload-head');
+    let drag = null;
+    const clamp = (x, y) => {
+      const rect = panel.getBoundingClientRect();
+      return {
+        x: Math.max(0, Math.min(x, this.window.innerWidth - rect.width)),
+        y: Math.max(0, Math.min(y, this.window.innerHeight - rect.height))
+      };
+    };
+    const place = (x, y) => {
+      const position = clamp(x, y);
+      panel.style.left = position.x + 'px';
+      panel.style.top = position.y + 'px';
+      panel.style.right = 'auto';
+      panel.style.bottom = 'auto';
+    };
+    header?.addEventListener('pointerdown', event => {
+      if (event.button !== 0 || event.target.closest('button, input, a')) return;
+      const rect = panel.getBoundingClientRect();
+      drag = { id: event.pointerId, dx: event.clientX - rect.left, dy: event.clientY - rect.top };
+      header.setPointerCapture(event.pointerId);
+      event.preventDefault();
+    });
+    header?.addEventListener('pointermove', event => {
+      if (!drag || drag.id !== event.pointerId) return;
+      place(event.clientX - drag.dx, event.clientY - drag.dy);
+    });
+    for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      header?.addEventListener(name, event => {
+        if (drag?.id === event.pointerId) drag = null;
+      });
+    }
+    const keepVisible = () => {
+      if (panel.hidden || !panel.style.left) return;
+      const rect = panel.getBoundingClientRect();
+      place(rect.left, rect.top);
+    };
+    this.window.addEventListener('resize', keepVisible);
+    if (this.window.ResizeObserver) {
+      const observer = new this.window.ResizeObserver(keepVisible);
+      observer.observe(panel);
+    }
   }
 
   moveMethod(delta) {

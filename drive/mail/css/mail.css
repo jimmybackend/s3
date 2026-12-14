@@ -218,9 +218,10 @@ button:focus-visible{outline:3px solid #0866ad;outline-offset:2px}
 [data-mail-custom-edit] label { min-width: 0; }
 .mail-inbox .mail-folders [data-mail-view="drafts"] { min-height: 44px; }
 
-/* Let the message body occupy the unused vertical space in the mail reader.
-   The HTML iframe remains sandboxed; long messages scroll inside the reader. */
-.mail-inbox .mail-reader { display: flex; flex-direction: column; min-width: 0; }
+/* Fill the reader without overriding the mobile list/reader visibility rules. */
+@media (min-width: 721px) {
+  .mail-inbox .mail-reader { display: flex; flex-direction: column; min-width: 0; }
+}
 .mail-inbox .mail-reader [data-inbox-reader] { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; min-width: 0; }
 .mail-inbox .mail-reader [data-inbox-reader] > iframe {
   display: block;

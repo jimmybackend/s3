@@ -159,7 +159,7 @@ class ArcadeCloudOsAppearance {
     const url = enabled ? String(this.state.wallpaper || '') : '';
     this.document.body.classList.toggle('os-wallpaper-none', !enabled);
     desktop?.classList.toggle('has-custom-wallpaper', Boolean(url));
-    if (desktop) desktop.style.backgroundImage = url ? this.wallpaperCss(url) : '';
+    desktop?.style.setProperty('--os-wallpaper-image', url ? this.wallpaperCss(url) : '');
     const preview = this.document.getElementById('osAppearancePreview');
     if (preview) preview.style.backgroundImage = url ? this.wallpaperCss(url) : '';
   }

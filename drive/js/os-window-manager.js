@@ -393,8 +393,8 @@ class ArcadeCloudWindowManager {
     const step = (this.layoutSequence++ % 7) * 32;
     const baseLeft = Math.round(this.window.innerWidth * .04);
     const baseTop = Math.round(this.window.innerHeight * .06);
-    const left = saved ? geometry.left : Math.min(baseLeft + step, this.window.innerWidth - geometry.width - 8);
-    const top = saved ? geometry.top : Math.min(baseTop + step, this.window.innerHeight - geometry.height - 58);
+    const left = Math.max(0, Math.min(saved ? geometry.left : baseLeft + step, this.window.innerWidth - geometry.width - 8));
+    const top = Math.max(0, Math.min(saved ? geometry.top : baseTop + step, this.window.innerHeight - geometry.height - 58));
     element.style.width = `${geometry.width}px`;
     element.style.height = `${geometry.height}px`;
     element.style.left = `${Math.round(left)}px`;

@@ -381,7 +381,7 @@ webOsContract(str_contains($paths['preferences_endpoint'], "'theme'"), 'endpoint
 webOsContract(str_contains($paths['preferences_endpoint'], 'HTTP_X_CSRF_TOKEN'), 'endpoint de preferencias conserva CSRF');
 webOsContract(str_contains($paths['preferences_schema'], 'information_schema.COLUMNS'), 'migración comprueba el campo antes del ALTER TABLE');
 webOsContract(str_contains($paths['updater_service'], 'UserOsPreferencesSchemaService'), 'actualización ejecuta la migración de preferencias');
-webOsContract(str_contains($paths['css'], 'height:calc(100dvh - 46px)'), 'escritorio usa la altura dinámica disponible sobre la barra de tareas');
+webOsContract(str_contains($paths['css'], 'position:fixed;inset:0 0 46px'), 'escritorio ocupa la ventana del navegador por encima de la barra de tareas');
 webOsContract(str_contains($paths['css'], 'background-size:cover'), 'fondo cubre el escritorio manteniendo proporción');
 webOsContract(str_contains($paths['css'], 'background-image:none!important'), 'modo sin imagen elimina realmente el fondo');
 webOsContract(str_contains($paths['shell'], 'js/so-appearance.js'), 'Web OS carga el controlador de apariencia');

@@ -39,7 +39,7 @@ final class MailArchiveJobRepository
             SELECT a.owner_id,a.id,d.direction,UTC_TIMESTAMP()
             FROM MailCloudAccounts a
             LEFT JOIN MailCloudArchivePreferences p ON p.owner_id=a.owner_id AND p.account_id=a.id
-            JOIN Users u ON u.id=p.owner_id AND u.userstatus='Activo'
+            JOIN Users u ON u.id=a.owner_id AND u.userstatus='Activo'
             CROSS JOIN (SELECT 'received' AS direction UNION ALL SELECT 'sent') d
             LEFT JOIN {$this->table} j
                 ON j.owner_id=a.owner_id AND j.account_id=a.id AND j.direction=d.direction

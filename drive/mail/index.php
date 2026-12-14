@@ -5,7 +5,7 @@ header('Content-Type: text/html; charset=UTF-8');
 header('Cache-Control: private, no-store');
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: SAMEORIGIN');
-header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
+header("Content-Security-Policy: default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' https: http:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
 header('Referrer-Policy: no-referrer');
 require_once dirname(__DIR__).'/app_bootstrap.php';
 $app=\ArcadeCloud\Drive\Core\ApplicationKernel::app();

@@ -73,6 +73,8 @@ const Inbox = vm.runInContext('MailInbox', context);
   const frame = inbox.reader.children[1];
   assert.equal(frame.attributes.sandbox, 'allow-popups allow-popups-to-escape-sandbox');
   assert.ok(frame.srcdoc.includes("default-src 'none'"));
+  assert.ok(frame.srcdoc.includes("img-src https: http:"));
+  assert.equal(frame.attributes.referrerpolicy, 'no-referrer');
   assert.equal(requests[2][0], 'inbox.php');
   assert.equal(requests[2][1].headers['X-Mail-CSRF'], 'csrf-fixture');
   assert.deepEqual(JSON.parse(requests[2][1].body), {

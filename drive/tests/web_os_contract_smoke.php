@@ -138,7 +138,12 @@ webOsContract(str_contains($paths['preferences_endpoint'], 'mergePatch($session-
 webOsContract(str_contains($paths['media_cloud_js'], 'this.videoScreenGeometry[this.layoutMode]') && str_contains($paths['media_cloud_js'], 'applySavedVideoGeometry()') && str_contains($paths['preferences_endpoint'], "'videoScreenGeometry'"), 'pantalla flotante conserva posición por modo de dispositivo');
 webOsContract(str_contains($paths['window_manager_js'], 'DESKTOP_PERSISTENCE_BREAKPOINT = 700') && str_contains($paths['window_manager_js'], 'usesDesktopPersistence()'), 'posición y tamaño persistentes se limitan a vista de computadora');
 webOsContract(str_contains($paths['window_manager_js'], 'left: rect.left') && str_contains($paths['window_manager_js'], 'top: rect.top') && str_contains($paths['window_manager_js'], 'persistCurrentGeometry(record)'), 'gestor guarda posición y tamaño reales al mover, redimensionar o cerrar');
-webOsContract(str_contains($paths['window_manager_js'], 'const saved = this.usesDesktopPersistence()') && str_contains($paths['window_manager_js'], 'const left = saved ? geometry.left'), 'ventanas de escritorio recuperan la posición preferida del usuario');
+webOsContract(
+    str_contains($paths['window_manager_js'], 'const saved = this.usesDesktopPersistence()')
+    && str_contains($paths['window_manager_js'], 'Math.min(saved ? geometry.left : baseLeft + step, this.window.innerWidth - geometry.width - 8)')
+    && str_contains($paths['window_manager_js'], 'Math.min(saved ? geometry.top : baseTop + step, this.window.innerHeight - geometry.height - 58)'),
+    'ventanas de escritorio recuperan la posición preferida dentro del área visible'
+);
 webOsContract(str_contains($paths['window_manager_js'], 'this.window.innerWidth - 16') && str_contains($paths['window_manager_js'], 'width: Math.round(rect.width)'), 'persistencia conserva el tamaño real de la ventana hasta el máximo visible');
 webOsContract(str_contains($paths['window_manager_js'], 'allocatePreferenceSlot(app)') && str_contains($paths['window_manager_js'], "preferenceKey === 'explorer-1'"), 'cada ventana Mis datos usa un slot persistente independiente explorer-1..N');
 webOsContract(str_contains($paths['window_manager_js'], 'record.preferenceKey') && str_contains($paths['window_manager_js'], 'savePreference(record.app, geometry, record.preferenceKey)'), 'posición y tamaño se guardan por instancia de Mis datos');
@@ -381,7 +386,7 @@ webOsContract(str_contains($paths['preferences_endpoint'], "'theme'"), 'endpoint
 webOsContract(str_contains($paths['preferences_endpoint'], 'HTTP_X_CSRF_TOKEN'), 'endpoint de preferencias conserva CSRF');
 webOsContract(str_contains($paths['preferences_schema'], 'information_schema.COLUMNS'), 'migración comprueba el campo antes del ALTER TABLE');
 webOsContract(str_contains($paths['updater_service'], 'UserOsPreferencesSchemaService'), 'actualización ejecuta la migración de preferencias');
-webOsContract(str_contains($paths['css'], 'height:calc(100dvh - 46px)'), 'escritorio usa la altura dinámica disponible sobre la barra de tareas');
+webOsContract(str_contains($paths['css'], 'position:fixed;inset:0 0 46px'), 'escritorio ocupa la ventana del navegador por encima de la barra de tareas');
 webOsContract(str_contains($paths['css'], 'background-size:cover'), 'fondo cubre el escritorio manteniendo proporción');
 webOsContract(str_contains($paths['css'], 'background-image:none!important'), 'modo sin imagen elimina realmente el fondo');
 webOsContract(str_contains($paths['shell'], 'js/so-appearance.js'), 'Web OS carga el controlador de apariencia');

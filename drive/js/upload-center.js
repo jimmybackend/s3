@@ -120,6 +120,9 @@ class ArcadeCloudUploadCenter {
               <div class="drive-upload-paste-zone" data-upload-paste-zone tabindex="0">
                 Si el navegador no permite leer automáticamente, toca aquí y usa Ctrl+V / Pegar.
               </div>
+              <div class="drive-upload-clipboard-footer">
+                <button type="button" data-upload-close>Cerrar</button>
+              </div>
             </article>
           </div>
 

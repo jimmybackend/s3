@@ -18,6 +18,7 @@ on:
       - 'drive/css/upload-center.css'
       - 'drive/css/compute-node-idle.css'
       - 'drive/js/so.js'
+      - 'drive/js/so-appearance.js'
       - 'drive/js/file-security.js'
       - 'drive/js/so-search.js'
       - 'drive/js/archivos.js'
@@ -131,6 +132,7 @@ on:
       - 'drive/css/upload-center.css'
       - 'drive/css/compute-node-idle.css'
       - 'drive/js/so.js'
+      - 'drive/js/so-appearance.js'
       - 'drive/js/file-security.js'
       - 'drive/js/so-search.js'
       - 'drive/js/archivos.js'
@@ -289,6 +291,7 @@ jobs:
       - name: JavaScript syntax
         run: |
           node --check drive/js/so.js
+          node --check drive/js/so-appearance.js
           node --check drive/js/editor-mobile-selection.js
           node --check drive/js/so-new-text-file.js
           node --check drive/tests/web_os_empty_text_mobile.test.cjs

@@ -117,28 +117,18 @@ const Inbox = vm.runInContext('MailInbox', context);
   assert.deepEqual(Array.from(conversation, group => Array.from(group, row => row.message.uid)),
     [[3, 2, 1], [5], [6], [7]]);
   inbox.archiveEnabled = true;
-  inbox.renderPreview({headers: {}, text: 'Cuerpo', html: null, attachments: []},
-    {uid: 42, uid_validity: 7}, inbox.account, 'INBOX');
-  responses.push({name: 'Correo.eml'});
-  inbox.reader.children[1].click();
-  await new Promise(resolve => setImmediate(resolve));
-  assert.deepEqual(JSON.parse(requests.at(-1)[1].body), {
-    action: 'archive', account: '9007199254740993', revision: '2', mailbox: 'INBOX',
-    uid: 42, uid_validity: 7, part_id: null,
-  });
-  inbox.renderPreview({headers: {}, text: 'Archivado', html: null, attachments: [], hide_manual_archive: true},
+  inbox.renderPreview({headers: {from: 'ci@example.org', date: 'Today'}, text: 'Cuerpo', html: null, attachments: []},
     {uid: 42, uid_validity: 7}, inbox.account, 'INBOX');
   assert.ok(inbox.reader.children.every(node => node.textContent !== 'Guardar correo en Email'));
+  const details = inbox.reader.children.find(node => node.children[0]?.textContent === 'Detalles del mensaje');
+  assert.equal(details.children.length, 3);
   responses.push({headers: {}, text: 'Cuerpo de la copia', html: null, attachments: [{part_id: '1.2', filename: 'documento.pdf'}]});
   await inbox.openArchivedMessage({catalog_id: '95'});
   assert.deepEqual(JSON.parse(requests.at(-1)[1].body), {action: 'history_preview', catalog_id: '95'});
-  const attachment = inbox.reader.children.at(-1).children[0];
-  responses.push({name: 'documento.pdf'});
-  attachment.children[1].click();
-  await new Promise(resolve => setImmediate(resolve));
-  assert.deepEqual(JSON.parse(requests.at(-1)[1].body), {
-    action: 'history_archive_attachment', catalog_id: '95', part_id: '1.2',
-  });
+  const attachments = inbox.reader.children.find(node => node.children[0]?.textContent === 'Adjuntos (1)');
+  assert.equal(attachments.open, true);
+  assert.equal(attachments.children[1].children[0].children.length, 1);
+  assert.equal(attachments.children[1].children[0].children[0].textContent, 'documento.pdf');
   inbox.unified = false;
   responses.push([
     {name: 'Spam', selectable: true}, {name: 'INBOX', selectable: true, role: 'inbox'},

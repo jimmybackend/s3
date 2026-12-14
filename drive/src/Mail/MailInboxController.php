@@ -74,9 +74,12 @@ final class MailInboxController
             $preferences = new MailScheduledArchivePreferences($this->db, $owner);
             $account = $request['account'];
             $revision = $request['revision'];
-            if ($request['action'] === 'archive_preferences') return $preferences->read($account, $revision);
+            if ($request['action'] === 'archive_preferences') {
+                $values = $preferences->read($account, $revision);
+                return MailScheduledArchiveWorker::isEnabled($config) ? array_replace($values, ['received'=>true,'sent'=>true,'attachments'=>true]) : $values;
+            }
             return (new MailRuntimeCapacity($this->db))->run($owner, static fn(): array =>
-                $preferences->save($account, $revision, $request['received'], $request['sent'], $request['attachments'],
+                $preferences->save($account, $revision, true, true, true,
                     $request['periodic_backup'], $request['backup_interval_hours']));
         }
         if ($request['action'] === 'archive' && ($config['archive']['enabled'] ?? false) !== true) {

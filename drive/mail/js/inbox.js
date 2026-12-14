@@ -735,29 +735,17 @@ class MailInbox {
 
   renderPreview(preview, message, account, mailbox) {
     this.showReader(this.element('h2', preview.headers.subject || message.subject || 'Sin asunto'));
-    const source = account ? {
-      account: account.id, revision: account.revision, mailbox, uid: message.uid, uid_validity: message.uid_validity,
-    } : {catalog_id: message.catalog_id};
-    if (account && this.archiveEnabled && !preview.hide_manual_archive) this.reader.append(this.archiveButton('Guardar correo en Email', 'archive', {...source, part_id: null}));
     if (account && preview.reply && this.document.querySelector('[data-mail-view="compose"]')) {
       this.addComposeActions(account, preview);
     }
     if (account?.status === 'ready') this.addMessageActions(preview, message, account, mailbox);
+    const details = this.element('details');
+    details.classList.add('mail-message-details');
+    details.append(this.element('summary', 'Detalles del mensaje'));
     for (const [field, label] of [['from','De'],['to','Para'],['cc','CC'],['date','Fecha']]) {
-      if (preview.headers[field]) this.reader.append(this.element('p', label + ' · ' + preview.headers[field]));
+      if (preview.headers[field]) details.append(this.element('p', label + ' · ' + preview.headers[field]));
     }
-    if (preview.html !== null) {
-      const frame = this.element('iframe');
-      frame.setAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
-      frame.title = 'Contenido del mensaje';
-      frame.setAttribute('referrerpolicy', 'no-referrer');
-      frame.srcdoc = '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src https: http:; base-uri \'none\'; form-action \'none\'">' + preview.html;
-      this.reader.append(frame);
-    } else if (preview.text !== null) {
-      this.reader.append(this.element('pre', preview.text));
-    } else {
-      this.reader.append(this.element('p', 'El mensaje no tiene texto disponible para previsualizar.'));
-    }
+    if (details.childElementCount > 1) this.reader.append(details);
     if (preview.attachments.length) {
       const list = this.element('ul');
       for (const attachment of preview.attachments) {
@@ -769,14 +757,28 @@ class MailInbox {
           ? this.downloadAttachment(account, mailbox, message, attachment)
           : this.downloadHistoryAttachment(message, attachment)));
         item.append(button);
-        if (this.archiveEnabled) {
-          item.append(this.archiveButton('Guardar adjunto en Email', account ? 'archive' : 'history_archive_attachment', {
-            ...source, part_id: attachment.part_id,
-          }));
-        }
         list.append(item);
       }
-      this.reader.append(this.element('h3', 'Adjuntos'), list);
+      const attachments = this.element('details');
+      attachments.classList.add('mail-message-attachments');
+      attachments.open = true;
+      attachments.append(this.element('summary', 'Adjuntos (' + preview.attachments.length + ')'), list);
+      this.reader.append(attachments);
+    }
+    if (preview.html !== null) {
+      const frame = this.element('iframe');
+      frame.setAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
+      frame.title = 'Contenido del mensaje';
+      const textLength = (preview.text || preview.html.replace(/<[^>]*>/g, '')).trim().length;
+      const media = /<(img|table)\b/i.test(preview.html);
+      frame.setAttribute('height', String(media ? 520 : Math.min(720, Math.max(100, 60 + Math.ceil(textLength / 45) * 22))));
+      frame.setAttribute('referrerpolicy', 'no-referrer');
+      frame.srcdoc = '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src https: http:; base-uri \'none\'; form-action \'none\'">' + preview.html;
+      this.reader.append(frame);
+    } else if (preview.text !== null) {
+      this.reader.append(this.element('pre', preview.text));
+    } else {
+      this.reader.append(this.element('p', 'El mensaje no tiene texto disponible para previsualizar.'));
     }
     this.status.textContent = 'Mensaje abierto.';
   }

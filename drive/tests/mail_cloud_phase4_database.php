@@ -728,6 +728,9 @@ $db->query("UPDATE MailCloudAccounts SET provider='custom' WHERE id=".(int)$outb
 check($jobs->next()['direction'] === 'sent');
 $automatic->save($outboundId, 1, false, false);
 check($jobs->next() === null);
+$mandatory = new \ArcadeCloud\Drive\Mail\Archive\MailArchiveJobRepository($db, false, false, true);
+$mandatory->seed();
+check($mandatory->next() !== null);
 $attachmentJobs = new \ArcadeCloud\Drive\Mail\Archive\MailArchiveJobRepository($db, true);
 $attachmentJobs->seed();
 check($attachmentJobs->next() === null);

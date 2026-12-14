@@ -10,7 +10,7 @@ final class MailArchiveJobRepository
 {
     private readonly string $table;
 
-    public function __construct(private readonly mysqli $db, private readonly bool $attachments = false, private readonly bool $backup = false)
+    public function __construct(private readonly mysqli $db, private readonly bool $attachments = false, private readonly bool $backup = false, private readonly bool $mandatory = false)
     {
         $this->table = $backup ? 'MailCloudBackupJobs' : ($attachments ? 'MailCloudAttachmentJobs' : 'MailCloudArchiveJobs');
     }
@@ -18,6 +18,7 @@ final class MailArchiveJobRepository
     private function enabled(string $direction): string
     {
         if ($this->backup) return 'p.periodic_backup=1';
+        if ($this->mandatory) return '1=1';
         return $this->attachments ? 'p.attachments=1'
             : "(($direction='received' AND p.received=1) OR ($direction='sent' AND p.sent=1))";
     }
@@ -27,7 +28,7 @@ final class MailArchiveJobRepository
         return " FROM {$this->table} j
             JOIN MailCloudAccounts a ON a.owner_id=j.owner_id AND a.id=j.account_id AND a.status='ready'
             JOIN Users u ON u.id=a.owner_id AND u.userstatus='Activo'
-            JOIN MailCloudArchivePreferences p ON p.owner_id=j.owner_id AND p.account_id=j.account_id
+            LEFT JOIN MailCloudArchivePreferences p ON p.owner_id=j.owner_id AND p.account_id=j.account_id
             WHERE j.next_run_at<=UTC_TIMESTAMP() AND " . $this->enabled('j.direction');
     }
 
@@ -35,15 +36,15 @@ final class MailArchiveJobRepository
     {
         $eligible = $this->enabled('d.direction');
         if (!$this->db->query("INSERT INTO {$this->table} (owner_id,account_id,direction,next_run_at)
-            SELECT p.owner_id,p.account_id,d.direction,UTC_TIMESTAMP()
-            FROM MailCloudArchivePreferences p
-            JOIN MailCloudAccounts a ON a.owner_id=p.owner_id AND a.id=p.account_id AND a.status='ready'
-            JOIN Users u ON u.id=p.owner_id AND u.userstatus='Activo'
+            SELECT a.owner_id,a.id,d.direction,UTC_TIMESTAMP()
+            FROM MailCloudAccounts a
+            LEFT JOIN MailCloudArchivePreferences p ON p.owner_id=a.owner_id AND p.account_id=a.id
+            JOIN Users u ON u.id=a.owner_id AND u.userstatus='Activo'
             CROSS JOIN (SELECT 'received' AS direction UNION ALL SELECT 'sent') d
             LEFT JOIN {$this->table} j
-                ON j.owner_id=p.owner_id AND j.account_id=p.account_id AND j.direction=d.direction
-            WHERE j.account_id IS NULL AND $eligible
-            ORDER BY p.account_id,d.direction LIMIT 100
+                ON j.owner_id=a.owner_id AND j.account_id=a.id AND j.direction=d.direction
+            WHERE a.status='ready' AND j.account_id IS NULL AND $eligible
+            ORDER BY a.id,d.direction LIMIT 100
             ON DUPLICATE KEY UPDATE last_uid={$this->table}.last_uid")) {
             throw new RuntimeException('Scheduled archive job discovery failed.');
         }
@@ -71,8 +72,8 @@ final class MailArchiveJobRepository
         $stmt = $this->db->prepare("INSERT INTO MailCloudArchiveJobs (owner_id,account_id,direction,next_run_at)
             SELECT a.owner_id,a.id,'received',UTC_TIMESTAMP()
             FROM MailCloudAccounts a JOIN Users u ON u.id=a.owner_id AND u.userstatus='Activo'
-            JOIN MailCloudArchivePreferences p ON p.owner_id=a.owner_id AND p.account_id=a.id AND p.received=1
-            WHERE a.owner_id=? AND a.id=? AND a.provider='institutional' AND a.status='ready'
+            LEFT JOIN MailCloudArchivePreferences p ON p.owner_id=a.owner_id AND p.account_id=a.id
+            WHERE ".($this->mandatory ? '1=1' : 'p.received=1')." AND a.owner_id=? AND a.id=? AND a.provider='institutional' AND a.status='ready'
             ON DUPLICATE KEY UPDATE next_run_at=LEAST(MailCloudArchiveJobs.next_run_at,VALUES(next_run_at))");
         if (!$stmt) throw new RuntimeException('Receipt archive trigger unavailable.');
         try {
@@ -97,7 +98,7 @@ final class MailArchiveJobRepository
     public function due(int $owner, int $account, string $direction): ?array
     {
         $stmt = $this->db->prepare(
-            'SELECT j.mailbox,j.uid_validity,j.last_uid,a.config_revision,a.provider,p.backup_interval_hours,'
+            'SELECT j.mailbox,j.uid_validity,j.last_uid,a.config_revision,a.provider,COALESCE(p.backup_interval_hours,168) AS backup_interval_hours,'
             . ($this->attachments ? 'j.part_offset' : '0 AS part_offset')
             . $this->eligible() . ' AND j.owner_id=? AND j.account_id=? AND j.direction=?'
         );

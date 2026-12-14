@@ -116,7 +116,7 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
   <strong>Esforzados Mail Cloud</strong>
   <?php if ($runtimeCsrf === ''): ?><span>Vista preliminar</span><?php endif; ?>
   <?php if ($state === 'available'): ?>
-    <button class="mail-new-message" type="button" data-mail-view="compose" aria-pressed="false">Redactar</button>
+    <button class="mail-new-message" type="button" data-mail-view="compose" aria-pressed="false" title="Redactar" aria-label="Redactar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21 15 9M6 18C1 8 13 2 22 2c0 9-6 20-16 16ZM10 14l-1-6m5 2h6M3 21h6"/></svg></button>
   <?php endif; ?>
   <details class="mail-navigation" data-mail-disclosure>
     <summary><span aria-hidden="true">☰</span> Herramientas</summary>

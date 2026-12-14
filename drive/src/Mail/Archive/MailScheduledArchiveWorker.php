@@ -28,15 +28,15 @@ final class MailScheduledArchiveWorker
         if ($receipt !== null) {
             if (!$automatic) return ['state'=>'disabled', 'saved'=>0];
             [$owner, $account] = $receipt;
-            $jobs = new MailArchiveJobRepository($db);
+            $jobs = new MailArchiveJobRepository($db, false, false, true);
             if (!$jobs->wakeReceipt($owner, $account)) return ['state'=>'idle', 'saved'=>0];
             $target = ['owner_id'=>$owner, 'account_id'=>$account, 'direction'=>'received'];
             $mode = 'receipt';
         } else {
             $queue = [];
             if ($automatic) {
-                $queue['messages'] = new MailArchiveJobRepository($db);
-                $queue['attachments'] = new MailArchiveJobRepository($db, true);
+                $queue['messages'] = new MailArchiveJobRepository($db, false, false, true);
+                $queue['attachments'] = new MailArchiveJobRepository($db, true, false, true);
             }
             if ($periodic) $queue['backup'] = new MailArchiveJobRepository($db, false, true);
             $target = null;
@@ -153,6 +153,11 @@ final class MailScheduledArchiveWorker
                 if ($file['kind'] !== 'received' || !self::isEnabled(MailDesktopConfig::load())) break;
                 $store->save($owner, $account, $revision, [$mailbox, $validity, $uid, null], $file);
                 $saved++;
+                $offset = 0;
+                do {
+                    $parts = $this->saveAttachments($store, $owner, $account, $revision, $mailbox, $validity, $uid, $file['stream'], $offset);
+                    $offset = $parts['offset'];
+                } while ($offset < $parts['total']);
             } finally {
                 fclose($file['stream']);
             }
@@ -189,8 +194,7 @@ final class MailScheduledArchiveWorker
     {
         return ($config['enabled'] ?? false) === true
             && ($config['runtime_enabled'] ?? false) === true
-            && ($config['archive']['enabled'] ?? false) === true
-            && ($config['archive']['automatic_enabled'] ?? false) === true;
+            && ($config['archive']['enabled'] ?? false) === true;
     }
 
     public static function backupEnabled(array $config): bool

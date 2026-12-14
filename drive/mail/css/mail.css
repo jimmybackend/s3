@@ -267,3 +267,15 @@ button:focus-visible{outline:3px solid #0866ad;outline-offset:2px}
   .mail-drive-explorer { width:94%; padding:8px; }
   .mail-compose .mail-drive-contents ul { grid-template-columns:repeat(auto-fill,minmax(90px,1fr)); }
 }
+
+/* Slim toolbar: compose and settings share the same compact dimensions. */
+.mail-header { min-height: 36px; padding: 2px 10px; gap: 6px; flex-wrap: nowrap; }
+.mail-header > strong { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mail-header > .mail-navigation { flex: 0 0 auto; margin-left: 0; }
+.mail-header .mail-new-message, .mail-header .mail-navigation summary { display: flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 34px; height: 32px; min-height: 32px; padding: 0; }
+.mail-header .mail-navigation summary svg { display: block; width: 21px; height: 21px; }
+.mail-header .mail-new-message svg { width: 21px; height: 21px; }
+@media (max-width: 720px) {
+  .mail-header { padding-inline: 8px; }
+  .mail-header > strong { font-size: 13px; }
+}

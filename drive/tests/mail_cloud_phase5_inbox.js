@@ -57,10 +57,10 @@ const Inbox = vm.runInContext('MailInbox', context);
   inbox.folder = 'INBOX';
   await inbox.loadPage(true);
   assert.equal(inbox.messageList.childElementCount, 0);
-  assert.equal(inbox.more.hidden, false);
+  assert.equal(inbox.more.disabled, false);
   await inbox.loadPage(false);
   assert.equal(inbox.messageList.childElementCount, 1);
-  assert.equal(inbox.more.hidden, true);
+  assert.equal(inbox.more.disabled, true);
   assert.deepEqual(JSON.parse(requests[1][1].body), {
     action: 'page', account: '9007199254740993', revision: '2', mailbox: 'INBOX', before_uid: 5000, uid_validity: 7,
   });
@@ -99,14 +99,14 @@ const Inbox = vm.runInContext('MailInbox', context);
     {uid_validity: 7, next_before_uid: null, messages: []},
   );
   await inbox.loadPage(true);
-  assert.equal(inbox.more.hidden, false);
+  assert.equal(inbox.more.disabled, false);
   assert.equal(inbox.messageList.childElementCount, 1);
   await inbox.loadPage(false);
   assert.deepEqual(JSON.parse(requests.at(-1)[1].body), {
     action: 'page', account: '9007199254740993', revision: '2', mailbox: 'INBOX',
     before_uid: 60, uid_validity: 7, search: 'teología', filter: 'unread',
   });
-  assert.equal(inbox.more.hidden, true);
+  assert.equal(inbox.more.disabled, true);
   const entry = (id, keys, account = '1', mailbox = 'INBOX') => ({
     message: {uid: id, uid_validity: 7, thread_keys: keys}, account: {id: account}, mailbox,
   });
@@ -176,6 +176,19 @@ const Inbox = vm.runInContext('MailInbox', context);
   assert.equal(root.dataset.mailReading, undefined);
   assert.equal(inbox.renderFolderViews().find(view => view.id === 'trash').mailbox, 'Trash');
 
+  inbox.messages = Array.from({length: 12}, (_, i) => entry(i + 1, []));
+  inbox.remoteMore = false;
+  inbox.historyMode = false;
+  inbox.currentView = null;
+  inbox.pageIndex = 0;
+  inbox.renderMessages();
+  assert.equal(inbox.messageList.childElementCount, 5);
+  await inbox.navigatePage('last');
+  assert.equal(inbox.messageList.childElementCount, 2);
+  await inbox.navigatePage('previous');
+  assert.equal(inbox.messageList.childElementCount, 5);
+  await inbox.navigatePage('first');
+  assert.equal(inbox.pageIndex, 0);
   console.log('Mail inbox cursors, unified accounts and sandbox rendering contracts passed');
 })().catch(error => {
   console.error(error);

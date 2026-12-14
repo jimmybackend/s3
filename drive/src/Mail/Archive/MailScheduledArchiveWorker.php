@@ -194,8 +194,7 @@ final class MailScheduledArchiveWorker
     {
         return ($config['enabled'] ?? false) === true
             && ($config['runtime_enabled'] ?? false) === true
-            && ($config['archive']['enabled'] ?? false) === true
-            ;
+            && ($config['archive']['enabled'] ?? false) === true;
     }
 
     public static function backupEnabled(array $config): bool

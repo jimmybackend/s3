@@ -548,15 +548,20 @@ class ArcadeCloudOsShell {
         this.showContext(entry, event.clientX, event.clientY);
       });
 
-      entry.addEventListener('click', (event) => {
-        const menu = event.target.closest('.os-entry-menu');
-        if (menu) {
-          event.preventDefault();
-          const rect = entry.getBoundingClientRect();
-          this.showContext(entry, rect.right - 20, rect.top + 30);
-          return;
+      const menu = entry.parentElement.querySelector(':scope > .os-entry-menu[aria-controls="fileContextMenu"]');
+      menu?.addEventListener('click', (event) => {
+        if (event.detail === 0) {
+          const explorer = entry.closest('.os-explorer-window');
+          if (explorer) this.activateWindow(explorer);
         }
+        const rect = menu.getBoundingClientRect();
+        this.showContext(entry, rect.left, rect.bottom);
+        if (event.detail === 0) {
+          this.context?.querySelector('button:not([hidden]):not(:disabled):not(.is-context-page-hidden)')?.focus();
+        }
+      });
 
+      entry.addEventListener('click', (event) => {
         event.preventDefault();
 
         const now = Date.now();
@@ -1478,7 +1483,7 @@ class ArcadeCloudOsShell {
 
   bindDocumentDismiss() {
     this.document.addEventListener('click', (event) => {
-      if (!event.target.closest('#fileContextMenu') && !event.target.closest('.os-file-entry')) {
+      if (!event.target.closest('#fileContextMenu, .os-file-entry, .os-entry-menu[aria-controls="fileContextMenu"]')) {
         this.hideContext();
       }
 

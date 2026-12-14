@@ -197,7 +197,6 @@ class ArcadeCloudOsFolderActions {
       entry.dataset.osFolderBound = '1';
 
       entry.addEventListener('click', (event) => {
-        if (event.target.closest('.os-folder-entry-menu')) return;
         event.preventDefault();
         if (this.window.matchMedia('(pointer: coarse)').matches) {
           const rect = entry.getBoundingClientRect();
@@ -213,20 +212,13 @@ class ArcadeCloudOsFolderActions {
         this.showContext(this.folderFromEntry(entry), event.clientX, event.clientY, false);
       });
 
-      entry.addEventListener('click', (event) => {
-        const menu = event.target.closest('.os-folder-entry-menu');
-        if (!menu) return;
-
-        event.preventDefault();
-        event.stopPropagation();
-
+      const menu = entry.parentElement.querySelector(':scope > .os-folder-entry-menu');
+      menu?.addEventListener('click', (event) => {
         const rect = menu.getBoundingClientRect();
-        this.showContext(
-          this.folderFromEntry(entry),
-          rect.right - 12,
-          rect.top + 24,
-          false
-        );
+        this.showContext(this.folderFromEntry(entry), rect.left, rect.bottom, false);
+        if (event.detail === 0) {
+          this.context?.querySelector('button:not([hidden]):not(:disabled)')?.focus();
+        }
       });
     });
   }

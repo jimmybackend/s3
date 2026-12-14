@@ -459,23 +459,29 @@ if ($isDrive3dNativeActions) ob_start();
             <span></span><strong>Nombre</strong><strong>Tipo</strong><strong>Tamaño</strong><strong>Fecha</strong><span></span>
           </div>
           <?php foreach ($folders as $folder): ?>
-            <a class="os-entry os-folder-entry"
-               href="so.php?ruta=<?= rawurlencode((string)$folder['prefix']) ?>"
-               data-folder-route="<?= $e((string)$folder['prefix']) ?>"
-               data-folder-name="<?= $e((string)$folder['name']) ?>"
-               data-folder-root="0"
-               data-list-type="Carpeta"
-               data-list-size="—"
-               data-list-date=""
-               title="<?= $e($folder['name']) ?>">
-              <span class="os-entry-menu os-folder-entry-menu" aria-hidden="true"><i class="fas fa-ellipsis-vertical"></i></span>
-              <span class="os-entry-icon"><i class="fas fa-folder"></i></span>
-              <span class="os-entry-name"><?= $e($folder['name']) ?></span>
-              <span class="os-entry-meta">Carpeta</span>
-              <span class="os-entry-list-type">Carpeta</span>
-              <span class="os-entry-list-size">—</span>
-              <span class="os-entry-list-date">—</span>
-            </a>
+            <div class="os-entry-item">
+              <a class="os-entry os-folder-entry"
+                 href="so.php?ruta=<?= rawurlencode((string)$folder['prefix']) ?>"
+                 data-folder-route="<?= $e((string)$folder['prefix']) ?>"
+                 data-folder-name="<?= $e((string)$folder['name']) ?>"
+                 data-folder-root="0"
+                 data-list-type="Carpeta"
+                 data-list-size="—"
+                 data-list-date=""
+                 title="<?= $e($folder['name']) ?>">
+                <span class="os-entry-icon"><i class="fas fa-folder"></i></span>
+                <span class="os-entry-name"><?= $e($folder['name']) ?></span>
+                <span class="os-entry-meta">Carpeta</span>
+                <span class="os-entry-list-type">Carpeta</span>
+                <span class="os-entry-list-size">—</span>
+                <span class="os-entry-list-date">—</span>
+              </a>
+              <button type="button" class="os-entry-menu os-folder-entry-menu"
+                      aria-controls="folderContextMenu" aria-label="Acciones de carpeta <?= $e($folder['name']) ?>"
+                      title="Ver acciones">
+                <i class="fas fa-ellipsis-vertical" aria-hidden="true"></i>
+              </button>
+            </div>
           <?php endforeach; ?>
 
           <?php foreach ($files as $row): ?>
@@ -512,66 +518,72 @@ if ($isDrive3dNativeActions) ob_start();
               $listSize = $formatBytes((int)($row['Tamano'] ?? 0));
               $listDate = trim((string)($row['Fecha'] ?? ''));
             ?>
-            <button type="button"
-                    class="os-entry os-file-entry<?= $locked ? ' is-locked' : '' ?>"
-                    data-file-id="<?= $fileId ?>"
-                    data-name="<?= $e($name) ?>"
-                    data-ext="<?= $e($ext) ?>"
-                    data-mime="<?= $e($mime) ?>"
-                    data-key="<?= $e($key) ?>"
-                    data-bytes="<?= (int)($row['Tamano'] ?? 0) ?>"
-                    data-updated-at="<?= $e((string)($row['Fecha'] ?? '')) ?>"
-                    data-created-at="<?= $e((string)($row['Fecha'] ?? '')) ?>"
-                    data-list-type="<?= $e($listType) ?>"
-                    data-list-size="<?= $e($listSize) ?>"
-                    data-list-date="<?= $e($listDate) ?>"
-                    data-open-url="<?= $e($openUrl) ?>"
-                    data-wallpaper-url="<?= $isImage && !$locked ? $e('ver_archivo.php?archivo=' . $keyQ) : '' ?>"
-                    data-download-url="<?= $e($downloadUrl) ?>"
-                    data-edit-url="<?= $e($editUrl) ?>"
-                    data-office-url="<?= $e($officeUrl) ?>"
-                    <?php if ($isSuperAdmin): ?>data-classic-url="s3.php"<?php endif; ?>
-                    data-locked="<?= $locked ? '1' : '0' ?>"
-                    data-has-security="<?= FileViewHelper::hasSecurity($row) ? '1' : '0' ?>"
-                    data-unlocked="<?= (($row['AccessType'] ?? 'normal') === 'unlocked') ? '1' : '0' ?>"
-                    data-hint="<?= $e((string)($row['SecureHint'] ?? '')) ?>"
-                    data-image="<?= $isImage ? '1' : '0' ?>"
-                    data-audio="<?= $isAudio ? '1' : '0' ?>"
-                    data-video="<?= $isVideo ? '1' : '0' ?>"
-                    data-textract="<?= $canTextract ? '1' : '0' ?>"
-                    data-translate="<?= $canTranslate ? '1' : '0' ?>"
-                    data-rekognition="<?= $canRekognition ? '1' : '0' ?>"
-                    data-transcribe="<?= $canTranscribe ? '1' : '0' ?>"
-                    data-comprehend="<?= $canComprehend ? '1' : '0' ?>"
-                    data-polly="<?= $canPolly ? '1' : '0' ?>"
-                    title="<?= $e($name) ?>">
-              <span class="os-entry-menu" aria-hidden="true"><i class="fas fa-ellipsis-vertical"></i></span>
-              <?php if (($isImage || $isVideo) && !$locked): ?>
-                <span class="os-entry-thumb-wrap">
-                  <img class="os-entry-thumbnail"
-                       <?php if ($isVideo): ?>
-                       data-video-poster data-video-thumb="<?= $e($thumbUrl) ?>"
-                       data-video-source="<?= $e($openUrl) ?>"
-                       <?php else: ?>
-                       src="<?= $e($thumbUrl) ?>"
-                       <?php endif; ?>
-                       width="96" height="72"
-                       loading="lazy"
-                       decoding="async"
-                       alt="Miniatura de <?= $e($name) ?>">
-                  <?php if ($isVideo): ?><span class="arcade-video-badge" aria-label="Video"><i class="fas fa-video"></i></span><?php endif; ?>
-                </span>
-              <?php else: ?>
-                <span class="os-entry-icon os-file-type-<?= $e($icon['category']) ?>">
-                  <i class="fas <?= $e($locked ? 'fa-lock' : $icon['icon']) ?>"></i>
-                </span>
-              <?php endif; ?>
-              <span class="os-entry-name"><?= $e($name) ?></span>
-              <span class="os-entry-meta"><?= $e($locked ? 'Protegido' : $formatBytes((int)($row['Tamano'] ?? 0))) ?></span>
-              <span class="os-entry-list-type"><?= $e($listType) ?></span>
-              <span class="os-entry-list-size"><?= $e($listSize) ?></span>
-              <span class="os-entry-list-date"><?= $e($listDate !== '' ? $listDate : '—') ?></span>
-            </button>
+            <div class="os-entry-item">
+              <button type="button"
+                      class="os-entry os-file-entry<?= $locked ? ' is-locked' : '' ?>"
+                      data-file-id="<?= $fileId ?>"
+                      data-name="<?= $e($name) ?>"
+                      data-ext="<?= $e($ext) ?>"
+                      data-mime="<?= $e($mime) ?>"
+                      data-key="<?= $e($key) ?>"
+                      data-bytes="<?= (int)($row['Tamano'] ?? 0) ?>"
+                      data-updated-at="<?= $e((string)($row['Fecha'] ?? '')) ?>"
+                      data-created-at="<?= $e((string)($row['Fecha'] ?? '')) ?>"
+                      data-list-type="<?= $e($listType) ?>"
+                      data-list-size="<?= $e($listSize) ?>"
+                      data-list-date="<?= $e($listDate) ?>"
+                      data-open-url="<?= $e($openUrl) ?>"
+                      data-wallpaper-url="<?= $isImage && !$locked ? $e('ver_archivo.php?archivo=' . $keyQ) : '' ?>"
+                      data-download-url="<?= $e($downloadUrl) ?>"
+                      data-edit-url="<?= $e($editUrl) ?>"
+                      data-office-url="<?= $e($officeUrl) ?>"
+                      <?php if ($isSuperAdmin): ?>data-classic-url="s3.php"<?php endif; ?>
+                      data-locked="<?= $locked ? '1' : '0' ?>"
+                      data-has-security="<?= FileViewHelper::hasSecurity($row) ? '1' : '0' ?>"
+                      data-unlocked="<?= (($row['AccessType'] ?? 'normal') === 'unlocked') ? '1' : '0' ?>"
+                      data-hint="<?= $e((string)($row['SecureHint'] ?? '')) ?>"
+                      data-image="<?= $isImage ? '1' : '0' ?>"
+                      data-audio="<?= $isAudio ? '1' : '0' ?>"
+                      data-video="<?= $isVideo ? '1' : '0' ?>"
+                      data-textract="<?= $canTextract ? '1' : '0' ?>"
+                      data-translate="<?= $canTranslate ? '1' : '0' ?>"
+                      data-rekognition="<?= $canRekognition ? '1' : '0' ?>"
+                      data-transcribe="<?= $canTranscribe ? '1' : '0' ?>"
+                      data-comprehend="<?= $canComprehend ? '1' : '0' ?>"
+                      data-polly="<?= $canPolly ? '1' : '0' ?>"
+                      title="<?= $e($name) ?>">
+                <?php if (($isImage || $isVideo) && !$locked): ?>
+                  <span class="os-entry-thumb-wrap">
+                    <img class="os-entry-thumbnail"
+                         <?php if ($isVideo): ?>
+                         data-video-poster data-video-thumb="<?= $e($thumbUrl) ?>"
+                         data-video-source="<?= $e($openUrl) ?>"
+                         <?php else: ?>
+                         src="<?= $e($thumbUrl) ?>"
+                         <?php endif; ?>
+                         width="96" height="72"
+                         loading="lazy"
+                         decoding="async"
+                         alt="Miniatura de <?= $e($name) ?>">
+                    <?php if ($isVideo): ?><span class="arcade-video-badge" aria-label="Video"><i class="fas fa-video"></i></span><?php endif; ?>
+                  </span>
+                <?php else: ?>
+                  <span class="os-entry-icon os-file-type-<?= $e($icon['category']) ?>">
+                    <i class="fas <?= $e($locked ? 'fa-lock' : $icon['icon']) ?>"></i>
+                  </span>
+                <?php endif; ?>
+                <span class="os-entry-name"><?= $e($name) ?></span>
+                <span class="os-entry-meta"><?= $e($locked ? 'Protegido' : $formatBytes((int)($row['Tamano'] ?? 0))) ?></span>
+                <span class="os-entry-list-type"><?= $e($listType) ?></span>
+                <span class="os-entry-list-size"><?= $e($listSize) ?></span>
+                <span class="os-entry-list-date"><?= $e($listDate !== '' ? $listDate : '—') ?></span>
+              </button>
+              <button type="button" class="os-entry-menu"
+                      aria-controls="fileContextMenu" aria-label="Acciones de archivo <?= $e($name) ?>"
+                      title="Ver acciones">
+                <i class="fas fa-ellipsis-vertical" aria-hidden="true"></i>
+              </button>
+            </div>
           <?php endforeach; ?>
 
           <?php if ($folders === [] && $files === []): ?>

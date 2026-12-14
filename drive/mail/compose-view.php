@@ -38,7 +38,7 @@
     </details>
     <label>Adjuntar archivos <input name="attachments" type="file" multiple></label>
     <div class="mail-compose-attachment-tools">
-      <button type="button" data-compose-drive-open>📁 Adjuntar desde Drive</button>
+      <button type="button" data-compose-drive-open>Adjuntar desde Drive</button>
       <span data-compose-drive-count aria-live="polite"></span>
     </div>
     <ul data-compose-drive-selected aria-label="Archivos de Drive seleccionados"></ul>

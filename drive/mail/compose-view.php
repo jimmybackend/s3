@@ -2,14 +2,16 @@
   data-institutional-submission-status="<?= $e($institutionalSubmissionStatus) ?>" hidden>
   <h2>Redactar correo</h2>
   <form data-compose-form>
-    <label>De <select name="account" required></select></label>
-    <label>Para <input name="to" type="text" inputmode="email" autocapitalize="none" autocomplete="off"></label>
+    <div class="mail-compose-recipients">
+      <label>De <select name="account" required></select></label>
+      <label>Para <input name="to" type="text" inputmode="email" autocapitalize="none" autocomplete="off"></label>
+    </div>
     <div class="mail-compose-recipients">
       <label>CC <input name="cc" type="text" inputmode="email" autocapitalize="none" autocomplete="off"></label>
       <label>CCO <input name="bcc" type="text" inputmode="email" autocapitalize="none" autocomplete="off"></label>
     </div>
     <label>Asunto <input name="subject" type="text" maxlength="180"></label>
-    <label>Mensaje <textarea name="text" rows="12" maxlength="120000"></textarea></label>
+    <label>Mensaje <textarea name="text" rows="7" maxlength="120000"></textarea></label>
     <details>
       <summary>Versión HTML opcional</summary>
       <textarea name="html" aria-label="Versión HTML opcional" rows="6" maxlength="120000"></textarea>
@@ -26,15 +28,33 @@
       <button type="button" data-compose-save-signature>Guardar firma</button>
     </details>
     <label>Adjuntar archivos <input name="attachments" type="file" multiple></label>
-    <details data-compose-drive>
-      <summary>Adjuntar desde Drive</summary>
+    <div class="mail-compose-attachment-tools">
+      <button type="button" data-compose-drive-open>📁 Adjuntar desde Drive</button>
+      <span data-compose-drive-count aria-live="polite"></span>
+    </div>
+    <ul data-compose-drive-selected aria-label="Archivos de Drive seleccionados"></ul>
+    <dialog class="mail-drive-explorer" data-compose-drive aria-labelledby="mail-drive-explorer-title">
+      <header class="mail-drive-explorer-header">
+        <strong id="mail-drive-explorer-title">Explorador de Drive</strong>
+        <button type="button" data-compose-drive-close aria-label="Cerrar explorador" title="Cerrar">×</button>
+      </header>
+      <div class="mail-drive-toolbar">
+        <button type="button" data-compose-drive-home title="Ir a la raíz">⌂ Inicio</button>
+        <button type="button" data-compose-drive-parent hidden>↑ Subir</button>
+        <span data-compose-drive-location>Mis datos</span>
+      </div>
+      <label>Filtrar esta carpeta <input type="search" data-compose-drive-filter placeholder="Nombre del archivo o carpeta"></label>
       <p role="status" data-compose-drive-status></p>
-      <button type="button" data-compose-drive-parent hidden>Subir una carpeta</button>
-      <ul data-compose-drive-folders></ul>
-      <ul data-compose-drive-files></ul>
-      <button type="button" data-compose-drive-more hidden>Ver más</button>
-      <ul data-compose-drive-selected aria-label="Archivos de Drive seleccionados"></ul>
-    </details>
+      <div class="mail-drive-contents">
+        <ul data-compose-drive-folders aria-label="Carpetas"></ul>
+        <ul data-compose-drive-files aria-label="Archivos"></ul>
+        <button type="button" data-compose-drive-more hidden>Ver más</button>
+      </div>
+      <footer class="mail-drive-footer">
+        <span data-compose-drive-dialog-count aria-live="polite">0 seleccionados</span>
+        <button type="button" data-compose-drive-done>Listo</button>
+      </footer>
+    </dialog>
     <div class="mail-compose-controls">
       <button type="submit" data-compose-send disabled>Enviar</button>
       <button type="button" data-compose-save disabled>Guardar borrador</button>

@@ -23,6 +23,13 @@ function button(windowId, route) {
 
 (async () => {
   await center.open(center.contextForButton(button('explorer-b', 'Data/Documentos')));
+  assert(center.methods.join(',') === 'multiple,clipboard,large,url,file', 'orden solicitado de métodos');
+  assert(center.methodIndex === 0, 'Dropzone es la opción inicial');
+  center.moveMethod(1);
+  assert(center.methods[center.methodIndex] === 'clipboard', 'siguiente muestra Portapapeles');
+  center.moveMethod(-1);
+  center.moveMethod(-1);
+  assert(center.methods[center.methodIndex] === 'file', 'navegación circular hacia atrás');
   const taskB = center.createTask('prueba.txt', center.openRoute, 'Archivo', 4, 'local_put');
   assert(center.openContext.sourceWindowId === 'explorer-b', 'Subir conserva la identidad de Explorer B');
   assert(taskB.metadata.destination === 'Data/Documentos/', 'archivo local fija Data/Documentos al crear su tarea');

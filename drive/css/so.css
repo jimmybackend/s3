@@ -245,7 +245,7 @@ a{text-decoration:none;color:inherit}
 .os-explorer-view-switch .os-tool-button.is-active{background:rgba(38,198,255,.16);color:var(--os-accent-2);box-shadow:inset 0 0 0 1px rgba(38,198,255,.24)}
 .os-entry-list-type,.os-entry-list-size,.os-entry-list-date,.os-entry-list-head{display:none}
 .os-entry-grid.is-list-view{
-  --os-list-columns:26px minmax(0,1.8fr) minmax(0,.7fr) minmax(0,.6fr) minmax(0,.9fr) 36px;
+  --os-list-columns:26px minmax(0,1.8fr) minmax(0,.7fr) minmax(0,.6fr) minmax(0,.9fr) 24px;
   display:block;border:1px solid var(--os-divider);border-radius:9px;overflow:hidden
 }
 .os-entry-grid.is-list-view .os-entry-list-head{
@@ -296,7 +296,7 @@ a{text-decoration:none;color:inherit}
 .os-entry{
   min-height:118px;border:1px solid transparent;background:transparent;color:var(--os-text);
   border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  gap:5px;padding:40px 8px 8px;position:relative;cursor:default;text-align:center;min-width:0
+  gap:5px;padding:25px 8px 8px;position:relative;cursor:default;text-align:center;min-width:0
 }
 .os-entry:hover,.os-entry:focus{background:rgba(38,198,255,.08);border-color:rgba(38,198,255,.22);outline:none}
 .os-file-entry{touch-action:manipulation}
@@ -341,11 +341,12 @@ a{text-decoration:none;color:inherit}
 .os-entry-name{font-size:.78rem;line-height:1.2;width:100%;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .os-entry-meta{font-size:.68rem;color:var(--os-soft)}
 .os-entry-menu{
-  position:absolute;right:4px;top:4px;z-index:3;width:36px;height:36px;padding:0;
-  display:grid;place-items:center;border:1px solid var(--os-border);border-radius:8px;
+  position:absolute;right:4px;top:4px;z-index:3;width:18px;height:18px;padding:0;
+  display:grid;place-items:center;border:1px solid var(--os-border);border-radius:4px;
   background:var(--os-button-bg);color:var(--os-button-text);
-  font-size:2.25rem;line-height:1;cursor:pointer;touch-action:manipulation
+  font-size:1.125rem;line-height:1;cursor:pointer;touch-action:manipulation
 }
+.os-entry-menu::after{content:"";position:absolute;inset:-4px}
 .os-entry-menu:hover,.os-entry-menu:focus-visible{outline:2px solid var(--os-accent);outline-offset:-2px}
 .os-empty{grid-column:1/-1;min-height:230px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--os-soft);text-align:center}
 .os-empty i{font-size:3rem;color:var(--os-accent)}
@@ -545,7 +546,11 @@ a{text-decoration:none;color:inherit}
 .os-tool-body [data-totp-result].is-expiring .otp{color:var(--os-warning);border-color:rgba(242,193,78,.45)}
 
 .os-launcher{
-  position:fixed;left:7px;bottom:53px;width:300px;max-height:70vh;overflow:auto;z-index:9600;
+  --os-launcher-bottom:53px;
+  position:fixed;left:7px;bottom:var(--os-launcher-bottom);width:300px;z-index:9600;
+  max-height:calc(100vh - var(--os-launcher-bottom) - 8px);
+  max-height:calc(100dvh - var(--os-launcher-bottom) - max(8px,env(safe-area-inset-top)));
+  overflow-y:auto;overscroll-behavior-y:contain;
   background:rgba(8,22,37,var(--os-menu-opacity));border:1px solid var(--os-border);border-radius:13px;box-shadow:0 20px 60px rgba(0,0,0,.5);padding:8px
 }
 .os-launcher-header{padding:10px 10px 12px;border-bottom:1px solid var(--os-border);margin-bottom:5px}
@@ -691,7 +696,8 @@ body.os-theme-light .os-appearance-preview{background-image:linear-gradient(145d
   .os-replica-health-button{flex-basis:42px;width:42px}
   .os-node-health-popover{right:8px;bottom:52px}
   .os-page-monitor-grid{grid-template-columns:1fr}
-  .os-launcher{left:4px;bottom:50px;width:calc(100vw - 8px)}
+  .os-launcher{--os-launcher-bottom:50px;left:4px;width:calc(100vw - 8px)}
+  .os-launcher > :is(button,a){min-height:36px;padding:6px 10px}
 }
 
 
@@ -1439,7 +1445,7 @@ body.arcade-os.os-theme-light #modalUserProfile select{
 }
 
 @media(max-width:760px){
-  .os-entry-grid.is-list-view{--os-list-columns:26px minmax(0,1fr) 76px 36px}
+  .os-entry-grid.is-list-view{--os-list-columns:26px minmax(0,1fr) 76px 24px}
   .os-entry-grid.is-list-view .os-entry-list-head strong:nth-of-type(3),.os-entry-grid.is-list-view .os-entry-list-head strong:nth-of-type(4){display:none}
   .os-entry-grid.is-list-view .os-entry-list-type{grid-column:3}
   .os-entry-grid.is-list-view .os-entry-list-size,.os-entry-grid.is-list-view .os-entry-list-date{display:none}

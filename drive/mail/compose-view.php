@@ -21,6 +21,15 @@
       <label>Agregar contacto a Para
         <select data-compose-contacts><option value="">Elige un contacto</option></select>
       </label>
+      <label>Administrar contactos
+        <select data-compose-manage-contact><option value="">Selecciona un contacto</option></select>
+      </label>
+      <div class="mail-compose-controls">
+        <button type="button" data-compose-edit-contact disabled>Editar</button>
+        <button type="button" data-compose-delete-contact disabled>Eliminar</button>
+        <button type="button" data-compose-cancel-contact hidden>Cancelar edición</button>
+      </div>
+      <p role="status" data-compose-contact-status></p>
       <label>Correo del contacto <input name="contact_email" type="text"></label>
       <label>Nombre del contacto <input name="contact_name" type="text" maxlength="120"></label>
       <button type="button" data-compose-save-contact>Guardar contacto</button>

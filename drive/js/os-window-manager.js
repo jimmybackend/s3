@@ -710,7 +710,7 @@ class ArcadeCloudExplorerWindow {
         event.preventDefault(); this.runtime.window.ArcadeCloudOsClipboard?.captureFiles?.(selected[0], event.key.toLowerCase() === 'c' ? 'copy' : 'move', { sourceWindowId: this.id, sourceRoute: this.route, entries: selected });
       } else if (event.ctrlKey && event.key.toLowerCase() === 'v') { event.preventDefault(); this.runtime.window.ArcadeCloudOsClipboard?.paste?.(this.route, { destinationWindowId: this.id }); }
       else if (event.key === 'Delete' && selected.length) { event.preventDefault(); this.runtime.window.ArcadeCloudOsShell?.deleteSelectedFiles?.(); }
-      else if (event.key === 'Enter' && selected.length === 1) { event.preventDefault(); this.runtime.window.ArcadeCloudOsShell?.openFileEntry?.(selected[0], false, { sourceWindowId: this.id }); }
+      else if (event.key === 'Enter' && selected.length === 1 && !event.target.closest('.os-entry-menu')) { event.preventDefault(); this.runtime.window.ArcadeCloudOsShell?.openFileEntry?.(selected[0], false, { sourceWindowId: this.id }); }
     };
     this.win.addEventListener('click', click);
     this.win.addEventListener('keydown', keydown);
@@ -719,7 +719,7 @@ class ArcadeCloudExplorerWindow {
     // Capture native folder anchors before legacy target listeners can follow so.php?ruta=...
     const guard = event => {
       const folder = event.target instanceof Element ? event.target.closest('a.os-folder-entry') : null;
-      if (!folder || !this.win.contains(folder) || event.target.closest('.os-folder-entry-menu')) return;
+      if (!folder || !this.win.contains(folder)) return;
       if (event.ctrlKey || event.metaKey) {
         event.preventDefault(); event.stopPropagation();
         const selected = !folder.classList.contains('is-selected');

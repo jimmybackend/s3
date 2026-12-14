@@ -21,6 +21,15 @@
       <label>Agregar contacto a Para
         <select data-compose-contacts><option value="">Elige un contacto</option></select>
       </label>
+      <label>Administrar contactos
+        <select data-compose-manage-contact><option value="">Selecciona un contacto</option></select>
+      </label>
+      <div class="mail-compose-controls">
+        <button type="button" data-compose-edit-contact disabled>Editar</button>
+        <button type="button" data-compose-delete-contact disabled>Eliminar</button>
+        <button type="button" data-compose-cancel-contact hidden>Cancelar edición</button>
+      </div>
+      <p role="status" data-compose-contact-status></p>
       <label>Correo del contacto <input name="contact_email" type="text"></label>
       <label>Nombre del contacto <input name="contact_name" type="text" maxlength="120"></label>
       <button type="button" data-compose-save-contact>Guardar contacto</button>
@@ -29,7 +38,7 @@
     </details>
     <label>Adjuntar archivos <input name="attachments" type="file" multiple></label>
     <div class="mail-compose-attachment-tools">
-      <button type="button" data-compose-drive-open>📁 Adjuntar desde Drive</button>
+      <button type="button" data-compose-drive-open>Adjuntar desde Drive</button>
       <span data-compose-drive-count aria-live="polite"></span>
     </div>
     <ul data-compose-drive-selected aria-label="Archivos de Drive seleccionados"></ul>

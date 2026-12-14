@@ -71,7 +71,7 @@ const Inbox = vm.runInContext('MailInbox', context);
   assert.equal(root.dataset.mailReading, undefined);
   assert.equal(inbox.activeMessage.focused, true);
   const frame = inbox.reader.children[1];
-  assert.equal(frame.attributes.sandbox, '');
+  assert.equal(frame.attributes.sandbox, 'allow-popups allow-popups-to-escape-sandbox');
   assert.ok(frame.srcdoc.includes("default-src 'none'"));
   assert.equal(requests[2][0], 'inbox.php');
   assert.equal(requests[2][1].headers['X-Mail-CSRF'], 'csrf-fixture');

@@ -171,6 +171,7 @@ class ArcadeCloudOsShell {
     this.startButton.addEventListener('click', () => {
       const shouldOpen = this.launcher.hidden;
       this.launcher.hidden = !shouldOpen;
+      if (shouldOpen) this.launcher.scrollTop = 0;
       this.startButton.classList.toggle('is-open', shouldOpen);
       this.startButton.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
     });

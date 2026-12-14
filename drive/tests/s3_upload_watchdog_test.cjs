@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync(require('node:path').join(__dirname, '../js/upload-center.js'), 'utf8');
-const from = source.indexOf('  putToS3(url, blob, onProgress, multipart = false, taskId = '') {');
+const from = source.indexOf("  putToS3(url, blob, onProgress, multipart = false, taskId = '') {");
 const to = source.indexOf('  chooseChunkSize(file)', from);
 assert.ok(from !== -1 && to > from, 'S3 upload methods must exist');
 
@@ -81,5 +81,5 @@ function harness() {
     await assert.rejects(result, /interrumpió/);
     assert.equal(h.obj.activeTransfers.size, 0);
   }
-  process.stdout.write('S3 watchdog: 5 tests passed\\n');
+  process.stdout.write('S3 watchdog: 5 tests passed\n');
 })().catch(e => { console.error(e); process.exitCode = 1; });

@@ -438,13 +438,32 @@ class MailCompose {
       const count = this.root.querySelector(selector);
       if (count) count.textContent = this.selectedDrive.size + ' seleccionados';
     }
-    this.driveSelected.replaceChildren(...[...this.selectedDrive.values()].map(file =>
-      this.driveButton('Quitar ' + file.name, () => {
-        if (this.waiting || this.fields.account.disabled) return;
-        this.selectedDrive.delete(file.key);
-        this.renderDriveSelection();
-      })
-    ));
+    const count = this.root.querySelector('[data-compose-drive-summary-count]');
+    if (count) count.textContent = '(' + this.selectedDrive.size + ')';
+    for (const selector of ['[data-compose-drive-summary]', '[data-compose-drive-dialog-summary]']) {
+      const summary = this.root.querySelector(selector);
+      if (summary) summary.hidden = this.selectedDrive.size === 0;
+    }
+    for (const list of [this.driveSelected, this.root.querySelector('[data-compose-drive-dialog-selected]')]) {
+      if (!list) continue;
+      list.replaceChildren(...[...this.selectedDrive.values()].map(file => {
+        const row = this.document.createElement('li');
+        const name = this.document.createElement('span');
+        name.textContent = file.name;
+        const remove = this.document.createElement('button');
+        remove.type = 'button';
+        remove.textContent = '×';
+        remove.setAttribute('aria-label', 'Quitar ' + file.name);
+        remove.title = 'Quitar adjunto';
+        remove.addEventListener('click', () => {
+          if (this.waiting || this.fields.account.disabled) return;
+          this.selectedDrive.delete(file.key);
+          this.renderDriveSelection();
+        });
+        row.append(name, remove);
+        return row;
+      }));
+    }
   }
 
   async loadReply(reply) {

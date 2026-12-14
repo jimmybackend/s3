@@ -41,7 +41,10 @@
       <button type="button" data-compose-drive-open>Adjuntar desde Drive</button>
       <span data-compose-drive-count aria-live="polite"></span>
     </div>
-    <ul data-compose-drive-selected aria-label="Archivos de Drive seleccionados"></ul>
+    <details class="mail-selected-attachments" data-compose-drive-summary hidden open>
+      <summary>Adjuntos de Drive <span data-compose-drive-summary-count></span></summary>
+      <ul data-compose-drive-selected aria-label="Archivos de Drive seleccionados"></ul>
+    </details>
     <dialog class="mail-drive-explorer" data-compose-drive aria-labelledby="mail-drive-explorer-title">
       <header class="mail-drive-explorer-header">
         <strong id="mail-drive-explorer-title">Explorador de Drive</strong>
@@ -59,6 +62,10 @@
         <ul data-compose-drive-files aria-label="Archivos"></ul>
         <button type="button" data-compose-drive-more hidden>Ver más</button>
       </div>
+      <details class="mail-selected-attachments" data-compose-drive-dialog-summary hidden open>
+        <summary>Archivos seleccionados</summary>
+        <ul data-compose-drive-dialog-selected aria-label="Archivos seleccionados en el explorador"></ul>
+      </details>
       <footer class="mail-drive-footer">
         <span data-compose-drive-dialog-count aria-live="polite">0 seleccionados</span>
         <button type="button" data-compose-drive-done>Listo</button>

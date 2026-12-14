@@ -288,3 +288,19 @@ button:focus-visible{outline:3px solid #0866ad;outline-offset:2px}
   .mail-header { padding-inline: 8px; }
   .mail-header > strong { font-size: 13px; }
 }
+
+.mail-selected-attachments { min-width:0; border:1px solid #cbd9e7; border-radius:6px; padding:6px; }
+.mail-selected-attachments summary { cursor:pointer; font-weight:600; }
+.mail-compose .mail-selected-attachments ul { display:grid; gap:4px; margin:5px 0 0; padding:0; list-style:none; max-height:140px; overflow-y:auto; }
+.mail-selected-attachments li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; align-items:center; }
+.mail-selected-attachments li span { min-width:0; overflow-wrap:anywhere; font-size:13px; }
+.mail-compose .mail-selected-attachments li button { padding:4px 10px; min-height:36px; font-size:20px; }
+.mail-drive-explorer[open] .mail-drive-contents { flex:1 1 auto; min-height:0; }
+.mail-drive-explorer[open] .mail-drive-footer { flex-shrink:0; }
+@media(max-width:720px){
+  .mail-compose { padding-bottom:24px; }
+  .mail-compose form > .mail-compose-controls { position:static; }
+  .mail-compose [data-compose-preferences] .mail-compose-controls { position:static; }
+  .mail-drive-explorer { max-height:calc(100dvh - 16px); overflow-y:auto; }
+  .mail-drive-explorer[open] .mail-drive-contents { min-height:80px; }
+}

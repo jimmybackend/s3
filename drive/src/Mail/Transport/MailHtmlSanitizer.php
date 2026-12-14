@@ -8,7 +8,7 @@ use Dom\Node;
 use Dom\Text;
 use RuntimeException;
 
-/** Rebuilds a bounded HTML fragment from allowed tags without transferring any attributes. */
+/** Rebuilds bounded mail HTML; rich previews are isolated by the reader CSP. */
 final class MailHtmlSanitizer
 {
     private const INPUT_LIMIT = 524288;
@@ -29,6 +29,15 @@ final class MailHtmlSanitizer
         $body = $document->getElementsByTagName('body')->item(0);
         $remaining = 12000;
         $markup = $body === null ? '' : self::childrenMarkup($body, 0, $remaining, $preservePresentation);
+        if ($preservePresentation && $body !== null) {
+            $styles = '';
+            foreach ($document->getElementsByTagName('style') as $style) {
+                $css = $style->textContent;
+                // CSS stays inside the sandbox; prevent raw-text termination on serialization.
+                if (stripos($css, '</style') === false) $styles .= '<style>'.$css.'</style>';
+            }
+            $markup = $styles.'<div'.self::presentationAttributes($body, 'body').'>'.$markup.'</div>';
+        }
         if (strlen($markup) > self::INPUT_LIMIT * 3) throw new RuntimeException('HTML preview exceeds bounds.');
         return $markup;
     }
@@ -45,15 +54,22 @@ final class MailHtmlSanitizer
             }
             if (!$child instanceof Element || $child->namespaceURI !== 'http://www.w3.org/1999/xhtml') continue;
             $tag = $child->localName;
+            if ($preservePresentation && $tag === 'img') {
+                $src = self::webUrl($child->getAttribute('src') ?? '');
+                if ($src !== '') {
+                    $markup .= '<img src="'.htmlspecialchars($src, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8').'" referrerpolicy="no-referrer"'.self::presentationAttributes($child, 'img').'>';
+                }
+                continue;
+            }
             if (in_array($tag, self::OMIT_SUBTREE, true)) continue;
             if ($tag === 'br' || $tag === 'hr') {
                 $markup .= '<'.$tag.'>';
                 continue;
             }
             $children = self::childrenMarkup($child, $depth + 1, $remaining, $preservePresentation);
-            $visible = in_array($tag, self::VISIBLE_TAGS, true) || ($preservePresentation && in_array($tag, ['a','center','font','caption','colgroup','col'], true));
+            $visible = in_array($tag, self::VISIBLE_TAGS, true) || ($preservePresentation && in_array($tag, ['a','center','font','caption','colgroup','col','section','article','header','footer','main','small','sup','sub','figure','figcaption','wbr'], true));
             $attributes = $preservePresentation && $visible ? self::presentationAttributes($child, $tag) : '';
-            $markup .= $visible ? '<'.$tag.$attributes.'>'.$children.($tag === 'col' ? '' : '</'.$tag.'>') : $children;
+            $markup .= $visible ? '<'.$tag.$attributes.'>'.$children.(in_array($tag, ['col','wbr'], true) ? '' : '</'.$tag.'>') : $children;
         }
         return $markup;
     }
@@ -66,30 +82,14 @@ final class MailHtmlSanitizer
             $value = trim($element->getAttribute($name) ?? '');
             if ($value !== '' && strlen($value) <= 120 && preg_match('/\A[a-zA-Z0-9 #%,.\-]+\z/D', $value)) $attributes[$name] = $value;
         }
-        $allowed = ['color','background-color','font-family','font-size','font-weight','font-style','line-height',
-            'text-align','text-decoration','vertical-align','white-space','letter-spacing','word-break',
-            'width','max-width','min-width','height','max-height','min-height','margin','margin-top','margin-right',
-            'margin-bottom','margin-left','padding','padding-top','padding-right','padding-bottom','padding-left',
-            'border','border-color','border-width','border-style','border-radius','border-top','border-right',
-            'border-bottom','border-left','border-collapse','border-spacing','table-layout'];
-        $styles = [];
-        $rawStyle = $element->getAttribute('style') ?? '';
-        if (strlen($rawStyle) <= 4096) {
-            foreach (explode(';', $rawStyle) as $declaration) {
-                $pair = explode(':', $declaration, 2);
-                if (count($pair) !== 2) continue;
-                $name = strtolower(trim($pair[0]));
-                $value = trim($pair[1]);
-                if (!in_array($name, $allowed, true) || strlen($value) > 200) continue;
-                // No functions, escapes, URLs, comments, or custom properties.
-                if (preg_match('/\A[a-zA-Z0-9 #%,.\-\'"]+\z/D', $value)) $styles[] = $name.':'.$value;
-            }
+        // Inline CSS is confined to the opaque-origin iframe by CSP.
+        foreach (['class','id','style','title','alt','dir','lang'] as $name) {
+            $value = $element->getAttribute($name) ?? '';
+            if ($value !== '' && strlen($value) <= 16384) $attributes[$name] = $value;
         }
-        if ($styles !== []) $attributes['style'] = implode(';', $styles);
         if ($tag === 'a') {
-            $href = trim($element->getAttribute('href') ?? '');
-            if (strlen($href) <= 4096 && preg_match('~\Ahttps?://~iD', $href)
-                && !preg_match('/[\x00-\x20\x7f\\\\]/', $href) && filter_var($href, FILTER_VALIDATE_URL)) {
+            $href = self::webUrl($element->getAttribute('href') ?? '');
+            if ($href !== '') {
                 $attributes['href'] = $href;
                 $attributes['target'] = '_blank';
                 $attributes['rel'] = 'noopener noreferrer';
@@ -100,6 +100,14 @@ final class MailHtmlSanitizer
             $markup .= ' '.$name.'="'.htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8').'"';
         }
         return $markup;
+    }
+
+    private static function webUrl(string $url): string
+    {
+        $url = trim($url);
+        return strlen($url) <= 4096 && preg_match('~\Ahttps?://~iD', $url)
+            && !preg_match('/[\x00-\x20\x7f\\\\]/', $url) && filter_var($url, FILTER_VALIDATE_URL)
+            ? $url : '';
     }
 
 }

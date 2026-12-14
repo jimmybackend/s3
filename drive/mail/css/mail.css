@@ -217,3 +217,19 @@ button:focus-visible{outline:3px solid #0866ad;outline-offset:2px}
 [data-mail-custom-edit] fieldset { min-width: 0; }
 [data-mail-custom-edit] label { min-width: 0; }
 .mail-inbox .mail-folders [data-mail-view="drafts"] { min-height: 44px; }
+
+/* Let the message body occupy the unused vertical space in the mail reader.
+   The HTML iframe remains sandboxed; long messages scroll inside the reader. */
+.mail-inbox .mail-reader { display: flex; flex-direction: column; min-width: 0; }
+.mail-inbox .mail-reader [data-inbox-reader] { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; min-width: 0; }
+.mail-inbox .mail-reader [data-inbox-reader] > iframe {
+  display: block;
+  flex: 1 0 auto;
+  height: max(440px, calc(100dvh - 160px));
+  min-height: 440px;
+}
+@media (max-width: 720px) {
+  .mail-inbox .mail-reader [data-inbox-reader] > iframe {
+    height: max(440px, calc(100dvh - 185px));
+  }
+}

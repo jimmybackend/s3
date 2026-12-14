@@ -12,7 +12,7 @@
           <button class="mail-icon-button" type="button" data-inbox-folder-refresh title="Actualizar carpetas" aria-label="Actualizar carpetas" hidden><span aria-hidden="true">↻</span></button>
         </div>
         <ul data-inbox-folders></ul>
-        <?php if ($submissionCsrf !== ''): ?><button type="button" data-mail-view="drafts" aria-pressed="false">Borradores</button><?php endif; ?>
+        
         <?php if (!empty($mailArchiveEnabled)): ?>
           <button type="button" data-inbox-history aria-current="false">Historial en S3</button>
         <?php endif; ?>
@@ -69,7 +69,13 @@
     </div>
     <p role="status" data-inbox-status></p>
     <ul data-inbox-messages></ul>
-    <button type="button" data-inbox-more hidden>Cargar más</button>
+    <nav class="mail-pagination" aria-label="Paginación de mensajes">
+      <button type="button" data-inbox-first title="Primero" aria-label="Primero" disabled>«</button>
+      <button type="button" data-inbox-previous title="Anterior" aria-label="Anterior" disabled>‹</button>
+      <span data-inbox-page-label aria-live="polite">Sin mensajes</span>
+      <button type="button" data-inbox-more title="Siguiente" aria-label="Siguiente" disabled>›</button>
+      <button type="button" data-inbox-last title="Último" aria-label="Último" disabled>»</button>
+    </nav>
   </section>
   <section class="mail-reader" aria-label="Mensaje seleccionado">
     <button type="button" class="mail-reader-back" data-inbox-reader-back>‹ Volver a mensajes</button>

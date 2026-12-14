@@ -481,4 +481,14 @@ class MailCompose {
 }
 
 const composeRoot = document.querySelector('[data-mail-submission]');
-if (composeRoot) new MailCompose(composeRoot, document).bind();
+if (composeRoot) {
+  const composer = new MailCompose(composeRoot, document);
+  composer.bind();
+  if (document.defaultView) document.defaultView.mailDrafts = {
+    list: async () => {
+      if (!await composer.flushDraft()) throw new Error('No se pudo guardar la redacción actual.');
+      return composer.post({action: 'drafts'});
+    },
+    open: id => composer.openDraft(id),
+  };
+}

@@ -165,7 +165,9 @@ class ArcadeCloudOsAppearance {
   }
 
   wallpaperCss(url) {
-    return 'linear-gradient(rgba(2,8,15,.2),rgba(2,8,15,.2)),url("' + url.replace(/["\\\n\r]/g, encodeURIComponent) + '")';
+    // Resolve against so.php before passing the URL into a CSS custom property.
+    const imageUrl = new URL(url, this.window.location.href).href;
+    return 'linear-gradient(rgba(2,8,15,.2),rgba(2,8,15,.2)),url("' + imageUrl + '")';
   }
 
   syncControls() {

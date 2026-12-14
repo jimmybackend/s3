@@ -65,9 +65,16 @@ class MailCompose {
     this.root.querySelector('[data-compose-save-contact]').addEventListener('click', () => this.saveContact());
     this.root.querySelector('[data-compose-save-signature]').addEventListener('click', () => this.saveSignature());
     this.saveButton.addEventListener('click', () => this.flushDraft());
-    this.drive.addEventListener('toggle', () => {
-      if (this.drive.open && !this.drivePage) this.browseDrive('', 1);
+    this.root.querySelector('[data-compose-drive-open]')?.addEventListener('click', () => {
+      if (this.waiting || this.fields.account.disabled) return;
+      this.drive.showModal();
+      if (!this.drivePage) this.browseDrive('', 1);
     });
+    for (const action of ['close','done']) {
+      this.root.querySelector('[data-compose-drive-' + action + ']')?.addEventListener('click', () => this.drive.close());
+    }
+    this.root.querySelector('[data-compose-drive-home]')?.addEventListener('click', () => this.browseDrive('', 1));
+    this.root.querySelector('[data-compose-drive-filter]')?.addEventListener('input', () => this.filterDrive());
     this.driveParent.addEventListener('click', () => this.browseDrive(this.drivePage.parent, 1));
     this.driveMore.addEventListener('click', () => this.browseDrive(this.drivePage.folder, this.drivePage.page + 1));
     this.statusButton.addEventListener('click', () => this.checkStatus());
@@ -297,6 +304,10 @@ class MailCompose {
     try {
       const listing = await this.post({action: 'drive_files', folder, page});
       this.drivePage = listing;
+      const location = this.root.querySelector('[data-compose-drive-location]');
+      if (location) location.textContent = listing.folder ? 'Mis datos / ' + listing.folder.split('/').filter(Boolean).join(' / ') : 'Mis datos';
+      const filter = this.root.querySelector('[data-compose-drive-filter]');
+      if (page === 1 && filter) filter.value = '';
       this.driveParent.hidden = listing.parent === null;
       this.driveMore.hidden = !listing.more;
       if (page === 1) {
@@ -304,7 +315,7 @@ class MailCompose {
         this.driveFiles.replaceChildren();
       }
       for (const folder of listing.folders) {
-        const label = this.driveButton(folder.name, () => this.browseDrive(folder.prefix, 1));
+        const label = this.driveButton(folder.name, () => this.browseDrive(folder.prefix, 1), 'folder');
         this.driveFolders.append(label);
       }
       for (const file of listing.files) {
@@ -316,8 +327,9 @@ class MailCompose {
           }
           this.selectedDrive.set(file.key, file);
           this.renderDriveSelection();
-        }));
+        }, 'file'));
       }
+      this.filterDrive();
       this.driveFeedback.textContent = !listing.files.length && !listing.folders.length ? 'No hay archivos en esta página.' : '';
     } catch (error) {
       this.driveFeedback.textContent = error.message;
@@ -326,17 +338,30 @@ class MailCompose {
     }
   }
 
-  driveButton(label, action) {
+  filterDrive() {
+    const filter = this.root.querySelector('[data-compose-drive-filter]');
+    const query = (filter?.value || '').trim().toLocaleLowerCase();
+    for (const list of [this.driveFolders, this.driveFiles]) {
+      for (const row of list.children) row.hidden = !String(row.dataset.driveName || '').toLocaleLowerCase().includes(query);
+    }
+  }
+
+  driveButton(label, action, kind = '') {
     const row = this.document.createElement('li');
     const button = this.document.createElement('button');
     button.type = 'button';
     button.textContent = label;
+    if (kind) { row.dataset.driveName = label; button.dataset.driveKind = kind; }
     button.addEventListener('click', action);
     row.append(button);
     return row;
   }
 
   renderDriveSelection() {
+    for (const selector of ['[data-compose-drive-count]', '[data-compose-drive-dialog-count]']) {
+      const count = this.root.querySelector(selector);
+      if (count) count.textContent = this.selectedDrive.size + ' seleccionados';
+    }
     this.driveSelected.replaceChildren(...[...this.selectedDrive.values()].map(file =>
       this.driveButton('Quitar ' + file.name, () => {
         if (this.waiting || this.fields.account.disabled) return;

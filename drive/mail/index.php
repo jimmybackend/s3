@@ -119,7 +119,7 @@ $e=static fn(string $value):string=>htmlspecialchars($value,ENT_QUOTES|ENT_SUBST
     <button class="mail-new-message" type="button" data-mail-view="compose" aria-pressed="false" title="Redactar" aria-label="Redactar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21 15 9M6 18C1 8 13 2 22 2c0 9-6 20-16 16ZM10 14l-1-6m5 2h6M3 21h6"/></svg></button>
   <?php endif; ?>
   <details class="mail-navigation" data-mail-disclosure>
-    <summary><span aria-hidden="true">☰</span> Herramientas</summary>
+    <summary title="Herramientas" aria-label="Herramientas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m10 2-.6 2.6-1.8.8-2.3-1.4-2.3 2.3 1.4 2.3-.8 1.8L1 11v3.2l2.6.6.8 1.8L3 18.9l2.3 2.3 2.3-1.4 1.8.8L10 23h3.2l.6-2.4 1.8-.8 2.3 1.4 2.3-2.3-1.4-2.3.8-1.8 2.4-.6V11l-2.4-.6-.8-1.8 1.4-2.3L18 4l-2.3 1.4-1.8-.8-.6-2.6Z" transform="translate(.2 -.5)"/></svg></summary>
     <nav aria-label="Navegación de Correo">
       <button type="button" data-mail-view="inbox" aria-pressed="true">Bandeja de entrada</button>
       <button type="button" data-mail-view="accounts" aria-pressed="false">Mis cuentas</button>

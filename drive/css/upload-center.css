@@ -117,3 +117,6 @@
   .drive-upload-center{inset:auto 6px max(52px,env(safe-area-inset-bottom)) 6px;width:auto;max-height:72dvh;padding:0}
   .drive-upload-dialog{max-height:72dvh}
 }
+
+.drive-upload-head{cursor:move;touch-action:none;user-select:none}
+.drive-upload-head button{cursor:pointer;touch-action:manipulation}

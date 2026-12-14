@@ -31,7 +31,7 @@ final class MailMessageReader
             };
             if ($format === null || $result[$format] !== null || $part['encoded_bytes'] > self::BODY_LIMIT * 2) continue;
             $body = $this->readPart($source, $id, $part['charset']);
-            $result[$format] = $format === 'html' ? MailHtmlSanitizer::sanitize($body) : $body;
+            $result[$format] = $format === 'html' ? MailHtmlSanitizer::sanitize($body, true) : $body;
         }
 
         $result['headers'] = [];

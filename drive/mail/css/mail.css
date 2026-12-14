@@ -230,3 +230,10 @@ button:focus-visible{outline:3px solid #0866ad;outline-offset:2px}
 .mail-message-attachments ul { margin-top: 5px; }
 .mail-message-attachments button { width: 100%; text-align: left; }
 .mail-new-message svg { width: 23px; height: 23px; display: block; }
+
+.mail-pagination { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px; padding:8px 0; position:sticky; bottom:0; background:white; z-index:1; }
+.mail-inbox .mail-pagination button { padding:4px 8px; min-width:28px; margin:0; }
+.mail-pagination button:disabled { opacity:.4; }
+.mail-pagination [data-inbox-page-label] { font-size:12px; white-space:nowrap; }
+.mail-inbox [data-inbox-messages] button { padding:6px 8px; gap:2px; }
+.mail-inbox [data-inbox-messages] li + li { margin-top:4px; }

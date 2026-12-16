@@ -56,6 +56,7 @@ class ArcadeCloudImageEditor {
     el('export-restore').disabled=!eligible||blocked;
     el('export-reconcile').disabled=this.exportBusy||!!this.exportPending||this.exportControls.dataset.originalPilot!=='1';
     el('export-reload').disabled=this.exportBusy||(!this.originalReloadRequired&&!this.originalPending);
+    el('export-operation').readOnly=!!this.originalPending;
   }
   async originalAction(mode) {
     if(this.exportBusy||this.exportPending||!this.engine.width||this.drawPointer!==null||this.history.pending)return;
@@ -65,6 +66,7 @@ class ArcadeCloudImageEditor {
     const prior=el('export-operation').value.trim();
     if(!key)return;
     if(mode==='reconcile'){
+      if(this.originalPending&&prior!==this.originalPending){this.exportStatus.textContent='Consulta primero la operación pendiente: '+this.originalPending;return;}
       if(!/^[a-f0-9]{32}$/.test(prior)){this.exportStatus.textContent='Introduce el identificador de operación.';return;}
     }else{
       if(this.originalPending||this.originalReloadRequired||!v||v.kind!=='raster_candidate'||!['image/png','image/jpeg','image/webp'].includes(v.mime)||!v.etag||!v.versionId||v.versionId==='null')return;

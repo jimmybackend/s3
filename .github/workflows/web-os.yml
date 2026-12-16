@@ -249,6 +249,8 @@ jobs:
           php -l drive/src/Notebook/NotebookService.php
           php -l drive/tests/notebook_contract_smoke.php
           php -l drive/src/System/NodeCapabilityService.php
+          php -l drive/src/System/NodeImageCapabilityService.php
+          php drive/tests/node_image_capabilities_smoke.php
           php -l drive/federationcloud/os-admin.php
           php -l drive/src/Http/Controller/FederationOsAdminController.php
           php -l drive/src/View/FederationOsAdminRenderer.php

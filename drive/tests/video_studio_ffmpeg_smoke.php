@@ -21,7 +21,7 @@ try {
         run(['ffmpeg','-v','error','-y','-f','lavfi','-i','testsrc2=size=320x240:rate=25','-f','lavfi','-i','sine=frequency='.(440+$i*100).':sample_rate=48000','-t','8','-c:v','libx264','-threads','2','-pix_fmt','yuv420p','-c:a','aac',$path]);
         $files[]=$path;
     }
-    $hashes=array_map('sha256_file',$files);
+    $hashes=array_map(static fn(string $p): string => hash_file('sha256',$p),$files);
     $base=Plan::parse(['clips'=>json_encode(['a','b','c'])]);
     check(Plan::canCopy(array_map('probe',$files),$base),'Identical clips must be eligible for copy');
     file_put_contents("$dir/concat.txt","file 'clip-0.mp4'\nfile 'clip-1.mp4'\nfile 'clip-2.mp4'\n");
@@ -41,7 +41,7 @@ try {
         check(count($info['streams'])===2,"Streams $effect");
         echo "OK $effect\n";
     }
-    check($hashes===array_map('sha256_file',$files),'Originals unchanged');
+    check($hashes===array_map(static fn(string $p): string => hash_file('sha256',$p),$files),'Originals unchanged');
     check(Plan::encoderOptions('balanced')['crf']==='23','Balanced profile');
     try { Plan::normalizeEdits([['volume'=>101]],1); throw new LogicException('Accepted invalid volume'); } catch(RuntimeException $e) {}
     echo "Video Studio smoke OK\n";

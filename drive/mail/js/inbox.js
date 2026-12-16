@@ -791,6 +791,7 @@ class MailInbox {
     this.root.dataset.mailReading = 'true';
     if (this.readerStatus) this.readerStatus.textContent = '';
     this.reader.replaceChildren(...content);
+    this.reader.parentElement?.scrollTo(0, 0);
     if (this.document.defaultView?.matchMedia('(max-width: 720px)').matches) {
       this.reader.focus({preventScroll: true});
       this.document.defaultView.scrollTo(0, 0);

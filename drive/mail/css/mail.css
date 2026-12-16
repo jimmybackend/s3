@@ -21,7 +21,26 @@ button:focus-visible{outline:3px solid #0866ad;outline-offset:2px}
 
 .mail-oauth-setup{display:grid;gap:12px}.mail-oauth-setup label{display:grid;gap:5px}.mail-oauth-setup input{font:inherit;border:1px solid #b8c9db;border-radius:5px;padding:9px;width:100%}.mail-oauth-setup a{color:#07558f;font-weight:600}
 
-.mail-inbox { grid-template-columns: minmax(150px, .8fr) minmax(220px, 1.25fr) minmax(260px, 1.85fr); min-height: calc(100dvh - 105px); }
+body:has(> .mail-inbox:not([hidden])) { display: flex; flex-direction: column; min-height: 100dvh; }
+body:has(> .mail-inbox:not([hidden])) > .mail-header { flex: none; }
+.mail-inbox {
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: minmax(150px, .8fr) minmax(220px, 1.25fr) minmax(260px, 1.85fr);
+}
+.mail-inbox .mail-reader { display: flex; flex-direction: column; overflow: auto; }
+.mail-reader [data-inbox-reader] { flex: 1 0 auto; display: flex; flex-direction: column; }
+.mail-reader [data-inbox-reader] > h2 { margin-bottom: 8px; }
+.mail-reader [data-inbox-reader] > p { margin: 0 0 6px; }
+.mail-reader [data-inbox-reader] > button { align-self: flex-start; }
+@media (min-width: 721px) {
+  body:has(> .mail-inbox:not([hidden])) { height: 100dvh; }
+  .mail-inbox { grid-template-rows: minmax(0, 1fr); }
+  .mail-inbox > * { overflow: auto; }
+  .mail-inbox .mail-list { container-type: inline-size; }
+  .mail-inbox .mail-list-controls { margin-inline-start: auto; }
+  .mail-inbox .mail-message-options { max-width: 100cqw; }
+}
 .mail-inbox > * { padding: 14px; }
 .mail-inbox .mail-folders { gap: 8px; }
 .mail-inbox .mail-folders button { width: 100%; text-align: left; }
@@ -52,7 +71,7 @@ button:focus-visible{outline:3px solid #0866ad;outline-offset:2px}
 .mail-inbox [data-inbox-messages] button.mail-unread { border-color: #0866ad; background: #eaf5ff; }
 .mail-inbox [data-inbox-messages] span { color: #40576c; font-size: 12px; }
 .mail-inbox [data-inbox-more] { margin-top: 12px; }
-.mail-inbox .mail-reader iframe { width: 100%; min-height: 440px; border: 0; }
+.mail-inbox .mail-reader iframe { flex: 1 0 auto; width: 100%; min-height: min(240px, 45dvh); border: 0; }
 .mail-inbox .mail-reader pre { font: inherit; white-space: pre-wrap; }
 .mail-inbox [data-inbox-search] { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; margin: 12px 0; }
 .mail-inbox [data-inbox-search] label, .mail-inbox [data-inbox-sort-label] { display: grid; gap: 4px; }
@@ -124,7 +143,6 @@ button:focus-visible{outline:3px solid #0866ad;outline-offset:2px}
 .mail-remove-dialog [data-mail-remove-address] { font-weight: 700; overflow-wrap: anywhere; }
 .mail-remove-actions { justify-content: flex-end; }
 
-.mail-inbox { min-height: calc(100dvh - 48px); }
 .mail-sidebar-heading, .mail-list-controls { display: flex; align-items: center; gap: 7px; }
 .mail-sidebar-heading { justify-content: space-between; margin-top: 6px; }
 .mail-sidebar-heading h2 { margin: 0; }
@@ -139,6 +157,8 @@ button:focus-visible{outline:3px solid #0866ad;outline-offset:2px}
 .mail-inbox .mail-message-options [data-inbox-search] { margin-top: 0; }
 .mail-inbox .mail-message-options [data-inbox-actions] { margin: 10px 0 0; }
 @media (max-width: 720px) {
+  body:has(> .mail-inbox[data-mail-reading="true"]:not([hidden])) { height: 100dvh; }
+  .mail-inbox[data-mail-reading="true"] { grid-template-rows: minmax(0, 1fr); }
   .mail-inbox .mail-folders > [data-inbox-account-status], .mail-inbox .mail-sidebar-heading { grid-column: 1 / -1; }
 }
 
@@ -179,7 +199,7 @@ button:focus-visible{outline:3px solid #0866ad;outline-offset:2px}
   .mail-inbox[data-mail-reading="true"] .mail-list,
   .mail-inbox[data-mail-reading="true"] .mail-folders { display: none; }
   .mail-inbox[data-mail-reading="true"] .mail-reader { display: flex; flex-direction: column; gap: 8px; }
-  .mail-reader [data-inbox-reader] { display: flex; flex-direction: column; gap: 8px; }
+  .mail-reader [data-inbox-reader] { gap: 8px; }
   .mail-reader [data-inbox-reader] > p { margin: 0; }
   .mail-reader .mail-reader-back { display: block; align-self: flex-start; min-height: 40px; }
   .mail-compose input, .mail-compose textarea, .mail-compose select { font-size: 16px; min-height: 42px; }

@@ -17,6 +17,7 @@ final class ZipJobReconciler
     {
         if (getenv('ARCADECLOUD_ZIP_RECOVERY_ENABLED')!=='1' || getenv('ARCADECLOUD_ZIP_SAME_BUCKET_VERIFIED')!=='1')
             throw new RuntimeException('Recuperación ZIP deshabilitada.');
+        $this->store->prepareRecovery($user,$id);
         return $this->store->reconcileStopped($user,$id,function(array $job,array $events) use ($user,$id): array {
             $plan=json_decode((string)$job['PlanJson'],true,64,JSON_THROW_ON_ERROR);
             $receipt=json_decode((string)$job['ReceiptJson'],true,64,JSON_THROW_ON_ERROR);
@@ -36,15 +37,23 @@ final class ZipJobReconciler
             } else throw new RuntimeException('Operación inválida.');
             if (!is_array($objects)||count($objects)!==(int)$job['TotalItems']||count($objects)<1||count($objects)>1000)
                 throw new RuntimeException('Plan incompleto.');
-            $intent=[];$verified=[];
+            $intent=[];$verified=[];$prepared=false;
+            $planHash=hash('sha256',(string)$job['PlanJson']);
+            $receiptHash=hash('sha256',(string)$job['ReceiptJson']);
             foreach ($events as $event) {
                 $data=json_decode($event['PayloadJson'],true,64,JSON_THROW_ON_ERROR);
+                if ($event['EventName']==='recovery_prepared') {
+                    if (($data['plan_hash']??null)!==$planHash || ($data['receipt_hash']??null)!==$receiptHash) throw new RuntimeException('Plan de recuperación modificado.');
+                    $prepared=true;
+                    continue;
+                }
                 $key=$data['key']??null;
                 if (!is_string($key)) throw new RuntimeException('Diario inválido.');
                 if ($event['EventName']==='write_intent') $intent[$key]=true;
                 elseif (isset($intent[$key]) && is_string($data['etag']??null)) $verified[$key]=$data['etag'];
                 else throw new RuntimeException('Diario inconsistente.');
             }
+            if (!$prepared) throw new RuntimeException('Falta intención persistente de recuperación.');
             $parents=[$dest=>true];$seen=[];$restore=[];
             foreach ($objects as $o) {
                 $key=$o['key'];$parent=$o['parent'];$name=$o['name'];$base=$o['basename'];$dir=$o['directory'];
@@ -56,19 +65,19 @@ final class ZipJobReconciler
                 if ($dir) $parents[$key]=true;
                 $catalog=$this->catalog($user,$o);
                 if ($catalog==='conflict') throw new RuntimeException('Conflicto de catálogo.');
+                $marker=hash('sha256',$id."\0".$planHash."\0".$receiptHash."\0".$key);
                 $head=$this->head($key);
                 if ($head===null) {
                     if ($catalog!=='missing'||isset($intent[$key])||isset($verified[$key])) throw new RuntimeException('Ausencia ambigua; requiere revisión manual.');
-                    $this->resumeCopy($id,$o);
+                    $this->resumeCopy($id,$o,$marker);
                     $head=$this->head($key);
                     if ($head===null) throw new RuntimeException('Copia no confirmada.');
-                    $intent[$key]=true;
-                    $verified[$key]=(string)$head['ETag'];
+                    if (($head['Metadata']['zip-recovery-proof']??null)!==$marker) throw new RuntimeException('Marca de recuperación incorrecta.');
                 }
                 if (!isset($intent[$key],$verified[$key])) {
-                    // A prior recovery transaction may have rolled back after its S3 write.
-                    // No adoption without durable evidence; leave for manual review.
-                    throw new RuntimeException('Objeto sin evidencia de publicación verificada.');
+                    if (($head['Metadata']['zip-recovery-proof']??null)!==$marker) throw new RuntimeException('Objeto sin evidencia de publicación verificada.');
+                    $intent[$key]=true;
+                    $verified[$key]=(string)$head['ETag'];
                 }
                 if ((int)$head['ContentLength']!==($dir?0:$o['bytes'])||!hash_equals($verified[$key],(string)$head['ETag']))
                     throw new RuntimeException('Objeto definitivo modificado.');
@@ -104,12 +113,12 @@ final class ZipJobReconciler
         }
     }
 
-    private function resumeCopy(string $id,array $o): void
+    private function resumeCopy(string $id,array $o,string $marker): void
     {
         if (getenv('ARCADECLOUD_ZIP_RESUME_ENABLED')!=='1') throw new RuntimeException('Reanudación deshabilitada.');
         $s3=$this->app->s3();$bucket=$this->app->bucket();
         if ($o['directory']) {
-            $s3->putObject(['Bucket'=>$bucket,'Key'=>$o['key'],'Body'=>'','ContentType'=>'application/x-directory','IfNoneMatch'=>'*']);
+            $s3->putObject(['Bucket'=>$bucket,'Key'=>$o['key'],'Body'=>'','ContentType'=>'application/x-directory','IfNoneMatch'=>'*','Metadata'=>['zip-recovery-proof'=>$marker]]);
             return;
         }
         $prefix='arcadecloud-lambda-results/zip-jobs/'.$id.'/';
@@ -121,7 +130,7 @@ final class ZipJobReconciler
             throw new RuntimeException('Temporal modificado.');
         // CopyObject must support destination IfNoneMatch in the installed SDK.
         $command=$s3->getCommand('CopyObject',['Bucket'=>$bucket,'Key'=>$o['key'],'CopySource'=>rawurlencode($bucket.'/'.$source),
-            'CopySourceIfMatch'=>$o['etag'],'IfNoneMatch'=>'*','ChecksumAlgorithm'=>'SHA256']);
+            'CopySourceIfMatch'=>$o['etag'],'IfNoneMatch'=>'*','ChecksumAlgorithm'=>'SHA256','MetadataDirective'=>'REPLACE','Metadata'=>['zip-recovery-proof'=>$marker],'ContentType'=>(string)($head['ContentType']??'application/octet-stream')]);
         if (!$s3->getApi()->getOperation('CopyObject')->getInput()->hasMember('IfNoneMatch'))
             throw new RuntimeException('SDK no admite copia condicional.');
         $s3->execute($command);

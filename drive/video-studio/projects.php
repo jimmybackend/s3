@@ -42,7 +42,17 @@ try {
 } catch(\Aws\Exception\AwsException $error){
     error_log('[Video Studio projects] '.$error->getAwsErrorCode());
     $conflict=in_array($error->getStatusCode(),[409,412],true);
-    JsonResponse::send(['ok'=>false,'error'=>$conflict?'El proyecto cambió en otra ventana. Ábrelo nuevamente o guarda una copia.':'No se pudo acceder al almacenamiento de proyectos.'],$conflict?409:400);
+    $operation=(string)($error->getCommand()?->getName() ?? 'S3');
+    $code=(string)($error->getAwsErrorCode() ?? 'UnknownError');
+    $permission=match($operation){
+        'ListObjectsV2'=>'s3:ListBucket',
+        'GetObject','HeadObject'=>'s3:GetObject',
+        'PutObject'=>'s3:PutObject',
+        default=>null,
+    };
+    $diagnostic='AWS S3: '.$operation.' / '.$code;
+    if(in_array($code,['AccessDenied','Forbidden','AllAccessDisabled'],true)&&$permission!==null) $diagnostic.=' — revisa '.$permission.' y las políticas del bucket.';
+    JsonResponse::send(['ok'=>false,'error'=>$conflict?'El proyecto cambió en otra ventana. Ábrelo nuevamente o guarda una copia.':$diagnostic,'aws_operation'=>$operation,'aws_code'=>$code],$conflict?409:400);
 } catch(Throwable $error){
     error_log('[Video Studio projects] '.$error->getMessage());
     JsonResponse::send(['ok'=>false,'error'=>'No se pudo guardar o recuperar el proyecto. Comprueba las escenas y sus permisos.'],400);

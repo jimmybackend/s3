@@ -56,6 +56,30 @@ final class VideoStudioPlan
         return $out;
     }
 
+    /** Conservative stream-copy eligibility: identical stream descriptions and codec initialization. */
+    public static function canCopy(array $probes, array $plan): bool
+    {
+        if (($plan['transition'] ?? '') !== 'none' || !empty($plan['music'])) return false;
+        foreach (self::normalizeEdits($plan['edits'] ?? null, count($probes)) as $edit) {
+            if ($edit['start'] != 0 || $edit['end'] !== null || $edit['volume'] != 100 || $edit['muted']) return false;
+        }
+        $reference = null;
+        foreach ($probes as $probe) {
+            $streams = $probe['streams'] ?? [];
+            if (count($streams) !== 2 || ($streams[0]['codec_type'] ?? '') !== 'video' || ($streams[1]['codec_type'] ?? '') !== 'audio') return false;
+            $signature = [];
+            foreach ($streams as $stream) {
+                if (!in_array($stream['codec_name'] ?? '', ['h264','aac'], true) || empty($stream['extradata_hash']) || !empty($stream['side_data_list']) || abs((float)($stream['start_time'] ?? 1)) > 0.001) return false;
+                $fields = ['codec_type','codec_name','codec_tag_string','profile','level','width','height','pix_fmt','sample_aspect_ratio','color_range','color_space','color_transfer','color_primaries','field_order','r_frame_rate','avg_frame_rate','time_base','sample_rate','channels','channel_layout','sample_fmt','extradata_hash'];
+                $signature[] = array_intersect_key($stream,array_flip($fields));
+            }
+            if (abs((float)($streams[0]['duration'] ?? -1)-(float)($streams[1]['duration'] ?? -2)) > 0.05) return false;
+            if ($reference !== null && $reference != $signature) return false;
+            $reference = $signature;
+        }
+        return count($probes) >= 2;
+    }
+
     public static function filters(array $durations, string $effect, float $seconds, int $width, int $height, string $fps, array $hasAudio, ?array $edits = null): array
     {
         $count = count($durations);

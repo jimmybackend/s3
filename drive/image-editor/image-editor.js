@@ -9,6 +9,8 @@ class ArcadeCloudImageEditor {
     this.zoomValue = doc.getElementById('zoom-value');
     this.engine = new win.ArcadeCloudImageCanvas(doc.getElementById('base-layer'), doc.getElementById('annotation-layer'));
     this.controls = ['zoom-out','zoom-fit','zoom-in','zoom-original'].map(id => doc.getElementById(id));
+    this.geometry = doc.getElementById('geometry-controls');
+    this.doc = doc;
     this.zoom = 1;
     this.fitting = true;
     this.drag = null;
@@ -29,14 +31,38 @@ class ArcadeCloudImageEditor {
     if (!this.engine.width) return;
     this.setZoom(Math.min(1, this.workspace.clientWidth / this.engine.width, this.workspace.clientHeight / this.engine.height), true);
   }
+  syncGeometry() {
+    for (const [id,value] of Object.entries({'crop-x':0,'crop-y':0,'crop-width':this.engine.width,'crop-height':this.engine.height,'resize-width':this.engine.width,'resize-height':this.engine.height})) {
+      this.doc.getElementById(id).value=String(value);
+    }
+    this.status.textContent=this.engine.width+' × '+this.engine.height+' px · Vista local, sin guardado';
+  }
+  applyGeometry(action) {
+    if (!this.engine.width) return;
+    const number=id=>this.doc.getElementById(id).valueAsNumber;
+    try {
+      if(action==='left') this.engine.rotate(-90);
+      else if(action==='right') this.engine.rotate(90);
+      else if(action==='mirror-x') this.engine.mirror(true);
+      else if(action==='mirror-y') this.engine.mirror(false);
+      else if(action==='rotate') this.engine.rotate(number('rotate-angle'));
+      else if(action==='crop') this.engine.crop(number('crop-x'),number('crop-y'),number('crop-width'),number('crop-height'));
+      else if(action==='resize') this.engine.resize(number('resize-width'),number('resize-height'));
+      else return;
+      this.syncGeometry();
+      this.fit();
+    } catch(error) { this.status.textContent=error.message; }
+  }
   fail(message) {
     this.engine.release();
     this.layers.hidden = true;
+    this.geometry.disabled = true;
     this.controls.forEach(button => { button.disabled = true; });
     this.status.textContent = message;
     this.report('error');
   }
   start() {
+    this.geometry.addEventListener('click', e => { const button=e.target.closest('button[data-transform]'); if(button) this.applyGeometry(button.dataset.transform); });
     this.controls[0].addEventListener('click', () => this.setZoom(this.zoom / 1.25));
     this.controls[1].addEventListener('click', () => this.fit());
     this.controls[2].addEventListener('click', () => this.setZoom(this.zoom * 1.25));
@@ -60,7 +86,8 @@ class ArcadeCloudImageEditor {
         this.layers.hidden = false;
         this.controls.forEach(button => { button.disabled = false; });
         this.fit();
-        this.status.textContent = this.engine.width + ' × ' + this.engine.height + ' px · Vista local, sin guardado';
+        this.geometry.disabled = false;
+        this.syncGeometry();
         this.report('ready');
       } catch (error) { this.fail(error.message); }
       finally { this.image.removeAttribute('src'); }

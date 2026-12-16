@@ -30,7 +30,7 @@ final class VideoStudioPlan
             throw new RuntimeException('La transición debe durar entre 0.1 y 2 segundos.');
         }
         $edits = self::normalizeEdits(isset($input['edits']) ? json_decode((string)$input['edits'], true, 32, JSON_THROW_ON_ERROR) : null, count($keys));
-        return ['quality'=>self::quality($input['quality']??'balanced'), 'music' => self::normalizeMusic(isset($input['music']) ? json_decode((string)$input['music'],true,32,JSON_THROW_ON_ERROR) : null), 'edits' => $edits, 'keys' => $keys, 'transition' => $effect, 'seconds' => $effect === 'none' ? 0.0 : round((float)$raw, 3)];
+        return ['texts'=>VideoStudioTextPlan::normalize(isset($input['texts']) ? json_decode((string)$input['texts'],true,32,JSON_THROW_ON_ERROR) : null),'quality'=>self::quality($input['quality']??'balanced'), 'music' => self::normalizeMusic(isset($input['music']) ? json_decode((string)$input['music'],true,32,JSON_THROW_ON_ERROR) : null), 'edits' => $edits, 'keys' => $keys, 'transition' => $effect, 'seconds' => $effect === 'none' ? 0.0 : round((float)$raw, 3)];
     }
 
     public static function quality(mixed $value): string
@@ -93,7 +93,7 @@ final class VideoStudioPlan
     /** Conservative stream-copy eligibility: identical stream descriptions and codec initialization. */
     public static function canCopy(array $probes, array $plan): bool
     {
-        if (($plan['transition'] ?? '') !== 'none' || !empty($plan['music'])) return false;
+        if (($plan['transition'] ?? '') !== 'none' || !empty($plan['music']) || !empty($plan['texts'])) return false;
         foreach (self::normalizeEdits($plan['edits'] ?? null, count($probes)) as $edit) {
             if ($edit['start'] != 0 || $edit['end'] !== null || $edit['volume'] != 100 || $edit['muted']) return false;
         }

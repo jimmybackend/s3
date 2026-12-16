@@ -81,7 +81,7 @@ final class VideoStudioProjectService
             $music['key']=(string)$record['_key'];
             $musicInfo=$music+['name'=>(string)$record['Nombre'],'bytes'=>$size];
         }
-        return ['quality'=>VideoStudioPlan::quality($data['quality']??'balanced'),'music'=>$music,'music_info'=>$musicInfo,'name'=>trim($name),'keys'=>array_column($clips,'key'),'edits'=>$edits,'transition'=>$transition,'seconds'=>(float)$seconds,'clips'=>$clips];
+        return ['texts'=>VideoStudioTextPlan::normalize($data['texts']??null),'quality'=>VideoStudioPlan::quality($data['quality']??'balanced'),'music'=>$music,'music_info'=>$musicInfo,'name'=>trim($name),'keys'=>array_column($clips,'key'),'edits'=>$edits,'transition'=>$transition,'seconds'=>(float)$seconds,'clips'=>$clips];
     }
 
     public function save(int $owner,array $data): array

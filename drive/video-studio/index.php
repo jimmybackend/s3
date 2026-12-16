@@ -1,0 +1,36 @@
+<?php
+declare(strict_types=1);
+ini_set('display_errors','0');
+header('Content-Type: text/html; charset=UTF-8');
+header('Cache-Control: private, no-store');
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: SAMEORIGIN');
+header('Referrer-Policy: no-referrer');
+header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; media-src 'self' https:; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
+require_once dirname(__DIR__).'/app_bootstrap.php';
+$app=\ArcadeCloud\Drive\Core\ApplicationKernel::app();
+$session=$app->session();
+$session->start();
+if (!$session->isAuthenticated() || $session->userId()<1) {
+    $session->closeWrite();
+    http_response_code(401);
+    echo 'Sesión no disponible.';
+    exit;
+}
+$csrf=(string)$session->get('upload_csrf','');
+if (!preg_match('/\A[a-f0-9]{64}\z/D',$csrf)) {
+    $csrf=bin2hex(random_bytes(32));
+    $session->set('upload_csrf',$csrf);
+}
+$session->closeWrite();
+$e=static fn(string $v):string=>htmlspecialchars($v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
+?><!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArcadeCloud Video Studio</title><link rel="stylesheet" href="css/studio.css?v=<?= (int)filemtime(__DIR__.'/css/studio.css') ?>"></head>
+<body data-csrf="<?= $e($csrf) ?>">
+<header><strong>ArcadeCloud Video Studio</strong><span>Editor MP4</span></header>
+<main>
+<section class="panel"><h2>Mis videos</h2><div class="tools"><input id="search" type="search" placeholder="Buscar videos" aria-label="Buscar videos"><button id="find">Buscar</button></div><div id="catalog" class="catalog"></div><div class="tools"><button id="previous">Anterior</button><span id="page"></span><button id="next">Siguiente</button></div></section>
+<section class="panel viewer"><h2>Previsualización</h2><video id="preview" controls playsinline preload="metadata"></video><div class="tools"><button id="play">Reproducir secuencia</button><span id="preview-label">Selecciona una escena</span></div><small>La previsualización reproduce las escenas en orden; los efectos se aplican durante el renderizado.</small></section>
+<section class="panel timeline-panel"><h2>Línea de tiempo</h2><div id="timeline" class="timeline"></div><p id="summary"></p><div class="tools"><label>Transición <select id="transition"><option value="none">Corte directo</option><option value="fade">Fundido cruzado</option><option value="fadeblack">Fundido a negro</option><option value="wipeleft">Barrido lateral</option><option value="slideleft">Deslizamiento</option></select></label><label>Segundos <input id="seconds" type="number" min="0.1" max="2" step="0.1" value="0.5"></label></div><p>El MP4 final se guardará en la carpeta de la primera escena. Los originales no se modifican.</p><div class="tools"><button id="check">Consultar FastDrive</button><button id="render" disabled>Exportar MP4</button></div><p id="node" role="status"></p><label id="consent-wrap" hidden><input id="consent" type="checkbox"> Autorizo el encendido de FastDrive y su costo de uso.</label><p id="status" role="status" aria-live="polite"></p></section>
+</main><script src="js/studio.js?v=<?= (int)filemtime(__DIR__.'/js/studio.js') ?>"></script></body></html>

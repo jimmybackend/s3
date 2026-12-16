@@ -156,6 +156,7 @@ final class MediaProcessingWorkerCommand
             'clips' => json_encode($parameters['keys'] ?? [], JSON_THROW_ON_ERROR),
             'edits' => json_encode($parameters['edits'] ?? null, JSON_THROW_ON_ERROR),
             'music' => json_encode($parameters['music'] ?? null, JSON_THROW_ON_ERROR),
+            'quality' => $parameters['quality'] ?? 'balanced',
             'transition' => $parameters['transition'] ?? 'none',
             'transition_seconds' => ($parameters['transition'] ?? 'none') === 'none' ? 0.5 : ($parameters['seconds'] ?? null),
         ]);
@@ -262,10 +263,12 @@ final class MediaProcessingWorkerCommand
                     $render['graph'] .= \ArcadeCloud\Drive\Media\VideoStudioPlan::musicFilter(count($sources),$render['duration'],$plan['music']['volume']);
                     $audioMap = '[mixed]';
                 }
-                $encoder = $this->ffmpegHasEncoder('libx264') ? ['-c:v','libx264','-preset','fast','-crf','18'] : ['-c:v','mpeg4','-q:v','2'];
+                $profile = \ArcadeCloud\Drive\Media\VideoStudioPlan::encoderOptions($plan['quality']);
+                if (!$this->ffmpegHasEncoder('libx264')) throw new RuntimeException('[DEPENDENCY_MISSING] Video Studio requiere libx264.');
+                $encoder = ['-c:v','libx264','-preset','fast','-crf',$profile['crf']];
                 if (!$this->ffmpegHasEncoder($encoder[1]) || !$this->ffmpegHasEncoder('aac')) throw new RuntimeException('[DEPENDENCY_MISSING] Faltan codificadores de video o AAC.');
                 array_push($command, '-filter_complex',$render['graph'],'-map','[vout]','-map',$audioMap, ...$encoder);
-                array_push($command, '-threads','2','-pix_fmt','yuv420p','-c:a','aac','-b:a','256k','-movflags','+faststart',
+                array_push($command, '-threads','2','-pix_fmt','yuv420p','-c:a','aac','-b:a',$profile['audio'],'-movflags','+faststart',
                     '-fs',(string)($total * 2),'-nostats','-progress','pipe:1',$out);
                 $this->runProcess($command, false, $jobId, $render['duration']);
             }

@@ -191,7 +191,25 @@ final class ZipJobStore
     public function cleanupCandidates(int $limit=50): array
     {
         $limit=max(1,min(100,$limit));
-        return $this->rows("SELECT JobId,Operation,CompletedAt FROM ZipManagerJobs j WHERE Status IN ('completed','cancelled','failed') AND WorkerToken IS NULL AND LeaseUntil IS NULL AND CompletedAt<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 24 HOUR) AND NOT EXISTS (SELECT 1 FROM ZipManagerReservations r WHERE r.JobId=j.JobId) AND (Status='completed' OR NOT EXISTS (SELECT 1 FROM ZipManagerJournal e WHERE e.JobId=j.JobId AND e.EventName='stage_intent')) ORDER BY CompletedAt LIMIT ".$limit,[]);
+        return $this->rows("SELECT JobId,Operation,CompletedAt FROM ZipManagerJobs j WHERE Status='completed' AND WorkerToken IS NULL AND LeaseUntil IS NULL AND CompletedAt<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 24 HOUR) AND NOT EXISTS (SELECT 1 FROM ZipManagerReservations r WHERE r.JobId=j.JobId) AND NOT EXISTS (SELECT 1 FROM ZipManagerJournal e WHERE e.JobId=j.JobId AND e.EventName='cleanup_completed') ORDER BY CompletedAt LIMIT ".$limit,[]);
+    }
+
+
+    /** Serialize cleanup against retry and recovery. Only completed jobs can have staged data removed. */
+    public function cleanupCompleted(string $id,callable $cleanup): array
+    {
+        $this->id($id);
+        $result=[];
+        $this->transaction(function () use ($id,$cleanup,&$result): void {
+            $rows=$this->rows("SELECT JobId,Operation,ReceiptJson FROM ZipManagerJobs j WHERE JobId=? AND Status='completed' AND WorkerToken IS NULL AND LeaseUntil IS NULL AND CompletedAt<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 24 HOUR) AND NOT EXISTS (SELECT 1 FROM ZipManagerReservations r WHERE r.JobId=j.JobId) FOR UPDATE",[$id]);
+            if (count($rows)!==1) throw new RuntimeException('Trabajo no elegible para limpieza.');
+            if ($this->rows("SELECT id FROM ZipManagerJournal WHERE JobId=? AND EventName='cleanup_completed' LIMIT 1",[$id])) {
+                $result=['already_clean'=>true,'deleted'=>0];return;
+            }
+            $result=$cleanup($rows[0]);
+            $this->append($id,'cleanup_completed',$result);
+        });
+        return $result;
     }
 
     private function transition(string $id,string $token,string $sets,string $condition,array $args): void

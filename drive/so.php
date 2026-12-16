@@ -280,6 +280,7 @@ if ($isDrive3dNativeActions) ob_start();
   <link rel="stylesheet" href="css/compute-node-idle.css?v=<?= (int)filemtime(__DIR__ . '/css/compute-node-idle.css') ?>">
   <link rel="stylesheet" href="css/os-media-cloud.css?v=<?= (int)filemtime(__DIR__ . '/css/os-media-cloud.css') ?>">
   <link rel="stylesheet" href="mail/css/desktop.css?v=<?= (int)filemtime(__DIR__ . '/mail/css/desktop.css') ?>">
+  <link rel="stylesheet" href="video-studio/css/desktop.css?v=<?= (int)filemtime(__DIR__ . '/video-studio/css/desktop.css') ?>">
   <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
   <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.bundle.min.js"></script>
 </head>
@@ -306,6 +307,7 @@ if ($isDrive3dNativeActions) ob_start();
     </button>
 
     <?php require __DIR__ . '/mail/desktop-window.php'; ?>
+    <?php require __DIR__ . '/video-studio/desktop-window.php'; ?>
 
     <a class="os-desktop-icon" href="notebook.php" target="_blank" rel="noopener">
       <span class="os-icon-tile"><i class="fas fa-book-open"></i></span>
@@ -2238,6 +2240,7 @@ Escribe help o usa uno de los botones disponibles.</pre>
     <button type="button" data-window-open="appsWindow"><i class="fas fa-shapes"></i> Aplicaciones</button>
     <button type="button" data-window-open="linksWindow"><i class="fas fa-link"></i> Enlaces</button>
     <button type="button" data-window-open="mailWindow"><i class="fas fa-envelope"></i> Correo</button>
+    <button type="button" data-window-open="videoStudioWindow"><i class="fas fa-film"></i> Video Studio</button>
     <?php if ($isSuperAdmin): ?>
     <a href="s3.php"><i class="fas fa-hard-drive"></i> Drive Clásico</a>
     <?php endif; ?>
@@ -2399,6 +2402,7 @@ Escribe help o usa uno de los botones disponibles.</pre>
   <script src="js/so-device-location.js?v=<?= (int)filemtime(__DIR__ . '/js/so-device-location.js') ?>"></script>
   <script src="js/so-appearance.js?v=<?= (int)filemtime(__DIR__ . '/js/so-appearance.js') ?>"></script>
   <script src="mail/js/desktop.js?v=<?= (int)filemtime(__DIR__ . '/mail/js/desktop.js') ?>"></script>
+  <script src="video-studio/js/desktop.js?v=<?= (int)filemtime(__DIR__ . '/video-studio/js/desktop.js') ?>"></script>
   <script src="js/os-window-manager.js?v=<?= (int)filemtime(__DIR__ . '/js/os-window-manager.js') ?>"></script>
   <script src="js/os-media-cloud.js?v=<?= (int)filemtime(__DIR__ . '/js/os-media-cloud.js') ?>"></script>
   <script src="js/file-applications.js?v=<?= (int)filemtime(__DIR__ . '/js/file-applications.js') ?>"></script>

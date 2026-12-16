@@ -205,7 +205,7 @@ class ArcadeCloudVideoStudio {
     busy = true; draw(); status('Enviando proyecto…');
     try {
       const data = await request('../media_processing.php', {method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','X-Drive-CSRF':document.body.dataset.csrf},body:new URLSearchParams({
-        operation:'join_video', clips:JSON.stringify(clips.map(c=>c.key)),edits:JSON.stringify(edits()),music:JSON.stringify(musicSpec()),quality:$('quality').value,transition:$('transition').value,transition_seconds:$('seconds').value,authorize_node_start:$('consent').checked?'1':'0'
+        operation:'join_video', texts:JSON.stringify(window.videoStudioTextEditor.getLayers()), clips:JSON.stringify(clips.map(c=>c.key)),edits:JSON.stringify(edits()),music:JSON.stringify(musicSpec()),quality:$('quality').value,transition:$('transition').value,transition_seconds:$('seconds').value,authorize_node_start:$('consent').checked?'1':'0'
       })});
       if (data.ok !== true || !data.job?.job_id) throw new Error('No se confirmó la creación de la tarea.');
       status('Tarea creada: ' + data.job.job_id + '. Consulta el Centro de Tareas de ArcadeCloud.');
@@ -216,7 +216,7 @@ class ArcadeCloudVideoStudio {
 
   let projectId = '', projectEtag = '', savedSnapshot = '', projectTimer = null, projectSaving = null, projectSwitching = false, autoBlocked = false;
   const projectStatus = message => { $('project-status').textContent = message; };
-  const snapshot = () => JSON.stringify({name:$('project-name').value.trim(),keys:clips.map(c=>c.key),edits:edits(),music:musicSpec(),quality:$('quality').value,transition:$('transition').value,seconds:Number($('seconds').value)});
+  const snapshot = () => JSON.stringify({name:$('project-name').value.trim(),texts:window.videoStudioTextEditor.getLayers(),keys:clips.map(c=>c.key),edits:edits(),music:musicSpec(),quality:$('quality').value,transition:$('transition').value,seconds:Number($('seconds').value)});
   const dirty = () => snapshot() !== savedSnapshot;
   function projectControls() {
     const locked = projectSwitching || busy || !!projectSaving;
@@ -254,7 +254,7 @@ class ArcadeCloudVideoStudio {
         if (result.ok !== true || !result.project?.id || !result.etag) throw new Error('El servidor no confirmó el guardado.');
         projectId = result.project.id; projectEtag = result.etag;
         if (copy && snapshot() === before) $('project-name').value = result.project.name;
-        savedSnapshot = JSON.stringify({name:result.project.name,keys:result.project.keys,edits:(result.project.edits||result.project.keys.map(()=>({}))).map(sceneEdit),music:result.project.music??null,quality:result.project.quality??'balanced',transition:result.project.transition,seconds:Number(result.project.seconds)});
+        savedSnapshot = JSON.stringify({name:result.project.name,texts:result.project.texts??[],keys:result.project.keys,edits:(result.project.edits||result.project.keys.map(()=>({}))).map(sceneEdit),music:result.project.music??null,quality:result.project.quality??'balanced',transition:result.project.transition,seconds:Number(result.project.seconds)});
         autoBlocked = false; success = true;
         projectStatus(dirty() ? 'Guardado; hay modificaciones más recientes pendientes.' : 'Guardado en S3.');
         return true;
@@ -281,6 +281,7 @@ class ArcadeCloudVideoStudio {
     $('project-name').value = p?.name || 'Sin título'; $('transition').value = p?.transition || 'none';
     $('seconds').value = String(p?.seconds ?? 0.5);
     $('quality').value = p?.quality ?? 'balanced';
+    window.videoStudioTextEditor.setLayers(p?.texts??[]);
     savedSnapshot = snapshot(); autoBlocked = false; $('project-picker').hidden = true;
     invalidateNode(); draw(); projectStatus(p ? 'Proyecto recuperado de S3.' : 'Proyecto nuevo, aún no guardado.');
   }
@@ -335,6 +336,7 @@ class ArcadeCloudVideoStudio {
   $('music-clear').addEventListener('click',()=>{if(!busy){music=null;invalidateNode();draw();changed();}});
   $('music-volume').addEventListener('input',()=>{if(music&&!busy){music.volume=Number($('music-volume').value);$('music-percent').textContent=music.volume+'%';changed();}});
   $('quality').addEventListener('change',changed);
+  document.addEventListener('video-studio:texts-changed',()=>{invalidateNode();changed();});
   $('find').addEventListener('click', () => { query = $('search').value.trim(); page = 1; loadCatalog(); });
   $('search').addEventListener('keydown', e => { if(e.key === 'Enter') $('find').click(); });
   $('previous').addEventListener('click', () => { if(page>1){page--;loadCatalog();} });

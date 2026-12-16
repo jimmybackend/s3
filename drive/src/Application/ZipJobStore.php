@@ -163,6 +163,21 @@ final class ZipJobStore
         return $result;
     }
 
+
+    /** Expired leases remain fenced; this does not certify that a process is dead. */
+    public function expiredForReview(int $limit=50): array
+    {
+        $limit=max(1,min(100,$limit));
+        return $this->rows("SELECT JobId,user_id_,Status,LeaseUntil,WriteStarted FROM ZipManagerJobs WHERE Status='recovery_required' AND WorkerToken IS NOT NULL AND LeaseUntil<UTC_TIMESTAMP() ORDER BY LeaseUntil LIMIT ".$limit,[]);
+    }
+
+    /** Only terminal jobs with no worker and no reservation are cleanup candidates. */
+    public function cleanupCandidates(int $limit=50): array
+    {
+        $limit=max(1,min(100,$limit));
+        return $this->rows("SELECT JobId,Operation,CompletedAt FROM ZipManagerJobs j WHERE Status IN ('completed','cancelled','failed') AND WorkerToken IS NULL AND LeaseUntil IS NULL AND CompletedAt<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 24 HOUR) AND NOT EXISTS (SELECT 1 FROM ZipManagerReservations r WHERE r.JobId=j.JobId) AND (Status='completed' OR NOT EXISTS (SELECT 1 FROM ZipManagerJournal e WHERE e.JobId=j.JobId AND e.EventName='stage_intent')) ORDER BY CompletedAt LIMIT ".$limit,[]);
+    }
+
     private function transition(string $id,string $token,string $sets,string $condition,array $args): void
     {
         $this->id($id);$this->id($token);

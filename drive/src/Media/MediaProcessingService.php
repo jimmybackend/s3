@@ -120,7 +120,7 @@ final class MediaProcessingService
             $source ??= $record;
             $keys[] = (string)$record['_key'];
         }
-        $parameters = ['keys' => $keys, 'transition' => $plan['transition'], 'seconds' => $plan['seconds']];
+        $parameters = ['keys' => $keys, 'edits' => $plan['edits'], 'transition' => $plan['transition'], 'seconds' => $plan['seconds']];
         $admitted = $this->node->admitWork(
             $userId,
             $this->boolValue($input['authorize_node_start'] ?? false),

@@ -162,7 +162,7 @@ class ArcadeCloudFileApplicationService {
         if (event.origin !== this.window.location.origin || event.source !== viewer.contentWindow) return;
         const message = event.data;
         if (!message || message.type !== 'arcadecloud:image-editor:state' || message.version !== 1 || !['ready','error'].includes(message.state)) return;
-        const status = record.element.querySelector('.os-statusbar span:last-child');
+        const status = record.element.querySelector('.os-statusbar > span:nth-child(2)');
         if (status) status.textContent = message.state === 'ready' ? 'Imagen original cargada' : 'Imagen no disponible';
       };
       this.window.addEventListener('message', onEditorState);
@@ -295,7 +295,7 @@ class ArcadeCloudFileApplicationService {
       const nextName = String(detail.name || detail.newName || detail.result?.name || '');
       if (nextName) { record.state.file.name = nextName; this.manager.setTitle(record.id, nextName); }
     }
-    if (/modify|update|save/.test(String(detail.operation || ''))) record.element.querySelector('.os-statusbar span:last-child').textContent = 'El archivo cambió; vuelve a abrirlo para actualizar.';
+    if (/modify|update|save/.test(String(detail.operation || ''))) record.element.querySelector('.os-statusbar > span:nth-child(2)').textContent = 'El archivo cambió; vuelve a abrirlo para actualizar.';
   }
 
   showError(record, message) {

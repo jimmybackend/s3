@@ -154,6 +154,7 @@ final class MediaProcessingWorkerCommand
         $parameters = $job['parameters'];
         $plan = \ArcadeCloud\Drive\Media\VideoStudioPlan::parse([
             'clips' => json_encode($parameters['keys'] ?? [], JSON_THROW_ON_ERROR),
+            'edits' => json_encode($parameters['edits'] ?? null, JSON_THROW_ON_ERROR),
             'transition' => $parameters['transition'] ?? 'none',
             'transition_seconds' => ($parameters['transition'] ?? 'none') === 'none' ? 0.5 : ($parameters['seconds'] ?? null),
         ]);
@@ -221,7 +222,7 @@ final class MediaProcessingWorkerCommand
                 $audio[] = $hasAudio;
                 array_push($command, '-threads','2','-i',$path);
             }
-            $render = \ArcadeCloud\Drive\Media\VideoStudioPlan::filters($durations, $plan['transition'], $plan['seconds'], $width, $height, $fps, $audio);
+            $render = \ArcadeCloud\Drive\Media\VideoStudioPlan::filters($durations, $plan['transition'], $plan['seconds'], $width, $height, $fps, $audio, $plan['edits']);
             $out = $workDir . '/joined.mp4';
             $encoder = $this->ffmpegHasEncoder('libx264') ? ['-c:v','libx264','-preset','fast','-crf','18'] : ['-c:v','mpeg4','-q:v','2'];
             if (!$this->ffmpegHasEncoder($encoder[1]) || !$this->ffmpegHasEncoder('aac')) throw new RuntimeException('[DEPENDENCY_MISSING] Faltan codificadores de video o AAC.');

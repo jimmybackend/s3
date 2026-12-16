@@ -16,11 +16,13 @@ final class ZipJobWorker
             || getenv('ARCADECLOUD_ZIP_SAME_BUCKET_VERIFIED')!=='1') throw new RuntimeException('Worker ZIP deshabilitado.');
         $token=bin2hex(random_bytes(16));
         if (!$this->store->claim($id,$token)) return;
+        $phase='load_job';
         try {
             $job=$this->store->ownedWorker($id,$token);
             $user=(int)$job['user_id_'];
             $payload=json_decode($job['PayloadJson'],true,64,JSON_THROW_ON_ERROR);
             if (!is_array($payload)) throw new RuntimeException('Solicitud inválida.');
+            $phase='lambda_capabilities';
             $lambda=new ZipWorkerLambda();
             $cap=$lambda->call('capabilities');
             $operation=$job['Operation'];
@@ -28,43 +30,65 @@ final class ZipJobWorker
                 || ($cap[$operation==='compress'?'compression_staging_enabled':'staging_enabled']??null)!==true
                 || !in_array($operation==='compress'?'stage_compress':'stage_extract',$cap['actions']??[],true))
                 throw new RuntimeException('Contrato Lambda incompatible.');
+            $phase='authorize_destination';
             $destination=$payload['destination']??'';
             if (!is_string($destination) || $destination==='') throw new RuntimeException('Destino requerido.');
             $destination=$this->app->uploadDestinationService()->resolve($user,NativeDrivePolicy::route($this->app->userStoragePath(),$user,$destination));
             $this->folderAccess($user,$destination);
             if ($operation==='compress') {
+                $phase='plan_compress';
                 $plan=(new ZipCompressionPlan($this->app))->build($user,$payload['selection'],$destination,$payload['name']);
                 $this->store->stageIntent($id,$token,$plan);
+                $phase='stage_compress';
                 $receipt=$lambda->call('stage_compress',['job_id'=>$id,'entries'=>$plan['entries']]);
+                $phase='validate_compression_receipt';
                 ZipCompressionReceipt::validate($id,$plan,$receipt);
                 $objects=[['parent'=>$plan['destination'],'name'=>$plan['name']]];
             } elseif ($operation==='extract') {
+                $phase='authorize_source';
                 $row=$this->app->fileRecordLocator()->requireReadableByKey($user,$payload['source_key']);
                 if (strtolower(pathinfo((string)$row['Nombre'],PATHINFO_EXTENSION))!=='zip') throw new RuntimeException('Origen no ZIP.');
                 $this->folderAccess($user,(string)$row['Ruta']);
                 $key=(string)$row['_key'];
                 $selection=$payload['entries']??null;
                 if ($selection!==null && (!is_array($selection)||!array_is_list($selection)||count($selection)>200)) throw new RuntimeException('Selección inválida.');
+                $phase='plan_extract';
                 $pre=$lambda->call('plan_extract',['key'=>$key,'selection'=>$selection]);
                 $etag=$pre['source_etag']??null;
                 if (!is_string($etag)||$etag==='') throw new RuntimeException('Falta ETag.');
                 $this->store->stageIntent($id,$token,['source_key'=>$key,'destination'=>$destination,'source_etag'=>$etag,'selection'=>$selection]);
+                $phase='stage_extract';
                 $receipt=$lambda->call('stage_extract',['job_id'=>$id,'key'=>$key,'source_etag'=>$etag,'selection'=>$selection]);
+                $phase='validate_extraction_receipt';
                 $plan=(new ZipExtractionPublisher($this->app))->prepare($user,$key,$destination,$id,$etag,$receipt);
                 $objects=$plan['objects'];
             } else throw new RuntimeException('Operación inválida.');
             $this->folderAccess($user,$destination);
             $scopes=[hash('sha256',$user."\0".$destination)];
+            $phase='reserve_destination';
             $this->store->beginPublication($id,$token,$plan,$receipt,$scopes,count($objects));
-            $journal=fn(string $event,array $data)=>$this->store->journal($id,$token,$event,$data);
+            $phase='publish';
+            $journal=function(string $event,array $data) use ($id,$token,&$phase): void {
+                $phase='publish_'.$event;
+                $this->store->journal($id,$token,$event,$data);
+            };
             if ($operation==='compress') {
                 (new ZipCompressionPublisher($this->app))->publish($user,$id,$plan,$receipt,$journal);
             } else {
                 $this->folderAccess($user,(string)$row['Ruta']);
                 (new ZipExtractionPublisher($this->app))->publish($user,$plan,$journal);
             }
+            $phase='finalize';
             $this->store->finish($id,$token);
         } catch (\Throwable $e) {
+            $diagnostic=['phase'=>$phase,'type'=>get_class($e),'file'=>basename($e->getFile()),'line'=>$e->getLine()];
+            if ($e instanceof \Aws\Exception\AwsException) {
+                $diagnostic['aws_code']=preg_replace('/[^a-zA-Z0-9_.-]/','',(string)$e->getAwsErrorCode());
+                $diagnostic['http_status']=$e->getStatusCode();
+                $diagnostic['aws_request_id']=preg_replace('/[^a-zA-Z0-9_+=\\/-]/','',(string)$e->getAwsRequestId());
+            }
+            error_log('[ZIP '.$id.'] '.json_encode($diagnostic,JSON_INVALID_UTF8_SUBSTITUTE));
+            try {$this->store->recordFailure($id,$token,$diagnostic);} catch (\Throwable) {}
             try {$this->store->stop($id,$token);} catch (\Throwable) {}
             // Never emit keys, payloads or remote exception text.
             throw new RuntimeException('Trabajo ZIP interrumpido; consultar estado persistente.');

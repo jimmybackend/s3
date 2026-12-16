@@ -39,6 +39,18 @@ final class ImageRecoveryRepository
         }finally{$stmt->close();}
     }
 
+    /** Read a pending or confirmed operation only within its owner/file scope. */
+    public function find(string $operation,int $user,int $file): ?array
+    {
+        $stmt=$this->db->prepare('SELECT * FROM ImageEditorRecovery WHERE OperationId=? AND UserId=? AND FileId=? LIMIT 1');
+        if (!$stmt) throw new RuntimeException('No se pudo consultar la recuperación.');
+        try {
+            $stmt->bind_param('sii',$operation,$user,$file);
+            if (!$stmt->execute()) throw new RuntimeException('No se pudo consultar la recuperación.');
+            return $stmt->get_result()->fetch_assoc() ?: null;
+        }finally{$stmt->close();}
+    }
+
     public function markComplete(string $operation,int $user,int $file): void
     {
         $stmt=$this->db->prepare("UPDATE ImageEditorRecovery SET State='complete' WHERE OperationId=? AND UserId=? AND FileId=? AND State='written'");

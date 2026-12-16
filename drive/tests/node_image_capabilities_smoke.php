@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once dirname(__DIR__) . '/src/Media/ImageEditor/ImageFormatRegistry.php';
 require_once dirname(__DIR__) . '/src/System/NodeImageCapabilityService.php';
 use ArcadeCloud\Drive\System\NodeImageCapabilityService;
 function check(bool $ok): void { if (!$ok) throw new RuntimeException('Image capability contract failed'); }

@@ -38,7 +38,7 @@ final class ZipCompressionPlan
                 $this->walk($userId,$route,$this->segment((string)$folder['Nombre']).'/',$entries,$seen,$total,1);
             } else throw new RuntimeException('Tipo de selección inválido.');
         }
-        return ['user_id'=>$userId,'destination'=>$destination,'name'=>$name,'basename'=>$basename,'key'=>$destination.$basename,'entries'=>$entries,'total_bytes'=>$total];
+        return ['user_id'=>$userId,'destination'=>$destination,'name'=>$name,'basename'=>$basename,'key'=>$destination.$basename,'entries'=>$entries,'total_bytes'=>$total,'selection'=>$selection];
     }
 
     private function route(int $userId,string $route): string

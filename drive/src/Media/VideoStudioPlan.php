@@ -64,7 +64,7 @@ final class VideoStudioPlan
     {
         $length = number_format($duration,6,'.','');
         $gain = number_format($volume/100,6,'.','');
-        return ";[$index:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS,atrim=duration=$length,volume=$gain[music];[aout][music]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95:level=false[mixed]";
+        return ";[$index:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS,atrim=duration=$length,volume={$gain}[music];[aout][music]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95:level=false[mixed]";
     }
 
     public static function normalizeEdits(mixed $edits, int $count): array

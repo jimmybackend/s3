@@ -30,6 +30,11 @@ final class ZipCompressionPublisher
         $key=$route.$basename;
         StorageObjectNameCodec::assertS3KeyLength($key);
         $this->assertFolderAccess($userId,$route);
+        // Rebuild the authorized snapshot, including empty and protected folders.
+        // Ignore the freshly generated destination basename; reuse the persisted key.
+        $fresh=(new ZipCompressionPlan($this->app))->build($userId,$plan['selection']??[],$route,$name);
+        if ($fresh['entries']!==$plan['entries'] || $fresh['total_bytes']!==$plan['total_bytes'])
+            throw new RuntimeException('La selección de origen cambió.');
         $s3=$this->app->s3(); $bucket=$this->app->bucket(); $db=$this->app->db();
         // Revalidate file authorization and current revision before copying.
         foreach ($plan['entries'] as $entry) {

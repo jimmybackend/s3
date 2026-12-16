@@ -35,7 +35,16 @@ final class VideoStudioProjectService
         foreach ($result['Contents'] ?? [] as $entry) {
             $id = basename((string)$entry['Key'], '.json');
             if (!preg_match('/\A[a-f0-9]{32}\z/D', $id) || $entry['Key'] !== $this->key($owner,$id)) continue;
-            $items[] = ['id'=>$id, 'updated_at'=>(string)$entry['LastModified']];
+            $name = 'Proyecto ' . substr($id,0,8);
+            try {
+                $head = $this->app->s3()->headObject(['Bucket'=>$this->app->bucket(),'Key'=>$this->key($owner,$id)]);
+                $encoded = $head['Metadata']['project-name'] ?? '';
+                $decoded = base64_decode((string)$encoded,true);
+                if (is_string($decoded) && $decoded !== '' && strlen($decoded)<=200 && preg_match('//u',$decoded)) $name=$decoded;
+            } catch (\Throwable $error) {
+                error_log('[Video Studio list] No se pudo leer metadata de proyecto.');
+            }
+            $items[] = ['id'=>$id, 'name'=>$name, 'updated_at'=>(string)$entry['LastModified']];
         }
         usort($items, static fn(array $a,array $b):int=>strcmp($b['updated_at'],$a['updated_at']));
         return $items;
@@ -95,7 +104,7 @@ final class VideoStudioProjectService
         $json=json_encode($manifest,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
         if(strlen($json)>self::MAX_JSON) throw new RuntimeException('Proyecto demasiado grande.');
         $result=$this->app->s3()->putObject([
-            'Bucket'=>$this->app->bucket(),'Key'=>$this->key($owner,$id),'Body'=>$json,'ContentType'=>'application/json',
+            'Bucket'=>$this->app->bucket(),'Key'=>$this->key($owner,$id),'Body'=>$json,'ContentType'=>'application/json','Metadata'=>['project-name'=>base64_encode($project['name'])],
         ]+$conditions);
         return ['project'=>$manifest+['clips'=>$project['clips'],'music_info'=>$project['music_info']],'etag'=>(string)$result['ETag']];
     }

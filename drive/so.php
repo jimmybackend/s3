@@ -309,10 +309,7 @@ if ($isDrive3dNativeActions) ob_start();
     <?php require __DIR__ . '/mail/desktop-window.php'; ?>
     <?php require __DIR__ . '/video-studio/desktop-window.php'; ?>
 
-    <a class="os-desktop-icon" href="notebook.php" target="_blank" rel="noopener">
-      <span class="os-icon-tile"><i class="fas fa-book-open"></i></span>
-      <span>Notebook</span>
-    </a>
+
 
     <button class="os-desktop-icon" type="button" data-window-open="federationWindow" data-open-federation>
       <span class="os-icon-tile"><i class="fas fa-globe"></i></span>
@@ -736,6 +733,9 @@ if ($isDrive3dNativeActions) ob_start();
       </div>
       <div class="os-window-body">
         <div class="os-app-grid">
+          <button type="button" class="os-app-card is-ready" data-zip-manager-open><i class="fas fa-file-archive"></i><strong>ZIP Manager</strong><span>Comprimir y descomprimir en S3</span></button>
+          <button type="button" class="os-app-card is-ready" data-window-open="videoStudioWindow"><i class="fas fa-film"></i><strong>Video Studio</strong><span>Edición de video</span></button>
+          <button type="button" class="os-app-card is-ready" data-window-open="notebookWindow"><i class="fas fa-book-open"></i><strong>Libreta</strong><span>Notas y documentos</span></button>
           <a class="os-app-card is-ready" href="activity_costs.php" data-os-tool="activity-costs" data-tool-title="Actividad y costos"><i class="fas fa-receipt"></i><strong>Actividad y costos</strong><span>Consumo de tu cuenta</span></a>
           <?php if ($isSuperAdmin): ?>
           <a class="os-app-card is-ready" href="ec2.php?surface=os" data-os-tool="ec2" data-tool-title="Gestión EC2"><i class="fas fa-server"></i><strong>Gestión EC2</strong><span>Instancias y bases AWS</span></a>
@@ -1046,6 +1046,7 @@ Escribe help o usa uno de los botones disponibles.</pre>
     <div class="os-context-name" id="folderContextName">Carpeta</div>
     <button type="button" data-folder-action="open"><i class="fas fa-folder-open"></i>Abrir</button>
     <button type="button" data-folder-action="open-new"><i class="fas fa-window-restore"></i>Abrir en nueva ventana</button>
+    <button type="button" data-folder-action="zip-compress"><i class="fas fa-file-archive"></i>Comprimir en ZIP</button>
     <button type="button" data-folder-action="sync"><i class="fas fa-rotate"></i>Sincronizar desde S3</button>
     <button type="button" data-folder-action="create-empty-file"><i class="fas fa-file-circle-plus"></i>Nuevo archivo de texto</button>
     <button type="button" data-folder-action="create-document"><i class="fas fa-paste"></i>Crear desde texto pegado</button>
@@ -1065,6 +1066,8 @@ Escribe help o usa uno de los botones disponibles.</pre>
     <button type="button" data-file-action="open"><i class="fas fa-eye"></i><span>Abrir en ventana</span></button>
     <button type="button" data-file-action="open-tab"><i class="fas fa-arrow-up-right-from-square"></i><span>Abrir en pestaña nueva</span></button>
     <button type="button" data-file-action="open-with"><i class="fas fa-table-list"></i><span>Abrir con…</span></button>
+    <button type="button" data-file-action="zip-compress"><i class="fas fa-file-archive"></i><span>Comprimir en ZIP</span></button>
+    <button type="button" data-file-action="zip-extract"><i class="fas fa-folder-open"></i><span>Descomprimir en S3</span></button>
     <button type="button" data-file-action="explore-zip"><i class="fas fa-folder-open"></i><span>Explorar contenido ZIP</span></button>
     <button type="button" data-file-action="office"><i class="fas fa-file-word"></i><span>Abrir con Office</span></button>
     <button type="button" data-file-action="edit"><i class="fas fa-pen"></i>Editar texto</button>

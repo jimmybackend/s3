@@ -5,6 +5,8 @@ namespace ArcadeCloud\Drive\Http\Controller;
 
 use ArcadeCloud\Drive\Activity\ActivityCostRecorder;
 use ArcadeCloud\Drive\Application\BackgroundWorkerLauncher;
+use ArcadeCloud\Drive\Application\ZipJobStore;
+use ArcadeCloud\Drive\Application\ZipTaskPresenter;
 use ArcadeCloud\Drive\Aws\FolderTextractJobStore;
 use ArcadeCloud\Drive\Admin\ServerMaintenanceJobStore;
 use ArcadeCloud\Drive\Http\JsonResponse;
@@ -84,6 +86,18 @@ final class BackgroundTaskController extends AbstractJsonController
                 $sourceErrors['maintenance'] = $e->getMessage();
             }
 
+            if (getenv('ARCADECLOUD_ZIP_TASKS_ENABLED') === '1') {
+                try {
+                    $store = new ZipJobStore($this->app->db());
+                    $tasks = array_merge($tasks, array_map(
+                        static fn(array $job): array => ZipTaskPresenter::present($job, ZipTaskPresenter::workerEnabled()),
+                        $store->recentForUser($userId)
+                    ));
+                } catch (\Throwable $e) {
+                    $sourceErrors['zip'] = 'No se pudo consultar el historial ZIP.';
+                }
+            }
+
             $tasks = array_values(array_filter($tasks, fn(array $task): bool => $this->shouldExpose($task)));
             usort($tasks, function (array $a, array $b): int {
                 $rankA = $this->statusRank((string)($a['status'] ?? 'pending'));
@@ -110,7 +124,7 @@ final class BackgroundTaskController extends AbstractJsonController
                 if ($status === 'queued' || $status === 'pending') $summary['queued']++;
                 if ($status === 'running') $summary['running']++;
                 if ($status === 'stopping') $summary['stopping']++;
-                if ($status === 'failed') $summary['failed']++;
+                if (in_array($status, ['failed','recovery_required'], true)) $summary['failed']++;
                 if ($status === 'completed') $summary['completed_recent']++;
                 if ($status === 'cancelled') $summary['cancelled_recent']++;
             }
@@ -154,6 +168,8 @@ final class BackgroundTaskController extends AbstractJsonController
                 $message = $this->handleActivityAction($userId, (int)substr($controlId, 9), $action);
             } elseif (str_starts_with($controlId, 'folder-textract:')) {
                 $message = $this->handleFolderTextractAction($userId, substr($controlId, 16), $action);
+            } elseif (str_starts_with($controlId, 'zip:')) {
+                $message = $this->handleZipAction($userId, substr($controlId, 4), $action);
             } elseif (str_starts_with($controlId, 'maintenance:')) {
                 $message = $this->handleMaintenanceAction($userId, substr($controlId, 12), $action);
             } else {
@@ -167,6 +183,33 @@ final class BackgroundTaskController extends AbstractJsonController
         } catch (\Throwable $e) {
             JsonResponse::send(['ok' => false, 'error' => $e->getMessage()], 400);
         }
+    }
+
+    private function handleZipAction(int $userId, string $id, string $action): string
+    {
+        if (getenv('ARCADECLOUD_ZIP_TASKS_ENABLED') !== '1') throw new RuntimeException('Tareas ZIP deshabilitadas.');
+        $store = new ZipJobStore($this->app->db());
+        $job = $store->getForUser($userId, $id);
+        if ($action === 'cancel') {
+            $store->cancel($userId, $id);
+            return 'Cancelación ZIP registrada; no se interrumpe una publicación activa.';
+        }
+        if ($action === 'dismiss' || $action === 'delete') {
+            $store->dismiss($userId, $id);
+            return 'Tarea ocultada; se conserva el historial persistente y los archivos.';
+        }
+        if (!ZipTaskPresenter::workerEnabled()) throw new RuntimeException('Worker ZIP deshabilitado.');
+        if ($action === 'retry') {
+            $store->retry($userId, $id);
+        } elseif ($action !== 'start' || $job['Status'] !== 'queued') {
+            throw new RuntimeException('Acción ZIP no permitida.');
+        }
+        try {
+            $this->workerLauncher()->launchZip($id);
+        } catch (\Throwable $e) {
+            return 'Solicitud en cola; no se confirmó el arranque del worker.';
+        }
+        return 'Arranque solicitado. Consulta el estado de la tarea.';
     }
 
     private function uploadTasks(int $userId): array
@@ -1095,7 +1138,7 @@ final class BackgroundTaskController extends AbstractJsonController
         return match ($status) {
             'running', 'stopping' => 0,
             'queued', 'pending' => 1,
-            'failed' => 2,
+            'recovery_required', 'failed' => 2,
             'completed' => 3,
             'cancelled' => 4,
             default => 5,

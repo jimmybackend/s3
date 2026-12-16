@@ -17,7 +17,8 @@ final class ZipJobRequest
         }
         if ($operation!=='compress') throw new RuntimeException('Operación inválida.');
         $name=self::identifier($input['name']??null,180);
-        if (!str_ends_with(strtolower($name),'.zip') || trim($name," .")!==$name || strpbrk($name,'\\/:*?"<>|')!==false)
+        $format=ArchiveFormat::output($name);
+        if ( trim($name," .")!==$name || strpbrk($name,'\\/:*?"<>|')!==false)
             throw new RuntimeException('Nombre ZIP inválido.');
         $selection=$input['selection']??null;
         if (!is_array($selection)||!array_is_list($selection)||count($selection)<1||count($selection)>200)
@@ -31,7 +32,7 @@ final class ZipJobRequest
             $items[$kind."\0".$value]=['kind'=>$kind,$field=>$value];
         }
         ksort($items,SORT_STRING);
-        return ['destination'=>$dest,'name'=>$name,'selection'=>array_values($items)];
+        return ['destination'=>$dest,'name'=>$name,'format'=>$format,'selection'=>array_values($items)];
     }
 
     private static function identifier(mixed $value,int $max): string

@@ -22,8 +22,10 @@ try {
     if(strlen($q)>200) throw new RuntimeException('Búsqueda demasiado larga.');
     $page=max(1,min(1000,(int)($_GET['page']??1)));
     $offset=($page-1)*30;
-    $pattern='%'.str_replace(['!','%','_'],['!!','!%','!_'],$q).'%.mp4';
-    $stmt=$app->db()->prepare("SELECT Nombre,Ruta,Encriptado,Tamano,AccessType,PasswordHash,SecureHint FROM FileS3 WHERE user_id_=? AND Found=1 AND LOWER(Nombre) LIKE LOWER(?) ESCAPE '!' ORDER BY id_ DESC LIMIT 31 OFFSET ?");
+    $pattern='%'.str_replace(['!','%','_'],['!!','!%','!_'],$q).'%';
+    $audio=($_GET['type']??'')==='audio';
+    $extensionFilter=$audio ? "LOWER(SUBSTRING_INDEX(Nombre,'.',-1)) IN ('mp3','wav','m4a','aac','flac','ogg')" : "LOWER(SUBSTRING_INDEX(Nombre,'.',-1))='mp4'";
+    $stmt=$app->db()->prepare("SELECT Nombre,Ruta,Encriptado,Tamano,AccessType,PasswordHash,SecureHint FROM FileS3 WHERE user_id_=? AND Found=1 AND ($extensionFilter) AND LOWER(Nombre) LIKE LOWER(?) ESCAPE '!' ORDER BY id_ DESC LIMIT 31 OFFSET ?");
     if(!$stmt) throw new RuntimeException('No se pudo consultar el catálogo.');
     $stmt->bind_param('isi',$owner,$pattern,$offset);
     $stmt->execute();

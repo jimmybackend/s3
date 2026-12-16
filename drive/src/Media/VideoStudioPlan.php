@@ -29,10 +29,34 @@ final class VideoStudioPlan
         if (!is_numeric($raw) || !is_finite((float)$raw) || (float)$raw < 0.1 || (float)$raw > 2) {
             throw new RuntimeException('La transición debe durar entre 0.1 y 2 segundos.');
         }
-        return ['keys' => $keys, 'transition' => $effect, 'seconds' => $effect === 'none' ? 0.0 : round((float)$raw, 3)];
+        $edits = self::normalizeEdits(isset($input['edits']) ? json_decode((string)$input['edits'], true, 32, JSON_THROW_ON_ERROR) : null, count($keys));
+        return ['edits' => $edits, 'keys' => $keys, 'transition' => $effect, 'seconds' => $effect === 'none' ? 0.0 : round((float)$raw, 3)];
     }
 
-    public static function filters(array $durations, string $effect, float $seconds, int $width, int $height, string $fps, array $hasAudio): array
+    public static function normalizeEdits(mixed $edits, int $count): array
+    {
+        if ($edits === null) $edits = array_fill(0, $count, []);
+        if (!is_array($edits) || !array_is_list($edits) || count($edits) !== $count) throw new RuntimeException('Ediciones inválidas.');
+        $out = [];
+        foreach ($edits as $edit) {
+            if (!is_array($edit)) throw new RuntimeException('Edición inválida.');
+            $start = $edit['start'] ?? 0;
+            $end = $edit['end'] ?? null;
+            $volume = $edit['volume'] ?? 100;
+            $muted = $edit['muted'] ?? false;
+            foreach ([$start, $volume, ...($end === null ? [] : [$end])] as $value) {
+                if (!is_numeric($value) || !is_finite((float)$value)) throw new RuntimeException('Valor de edición inválido.');
+            }
+            $start = round((float)$start,3);
+            $end = $end === null ? null : round((float)$end,3);
+            $volume = round((float)$volume,2);
+            if ($start < 0 || $start > 86400 || ($end !== null && ($end <= $start || $end > 86400)) || $volume < 0 || $volume > 100 || !is_bool($muted)) throw new RuntimeException('Límites de edición inválidos.');
+            $out[] = ['start'=>$start,'end'=>$end,'volume'=>$volume,'muted'=>$muted];
+        }
+        return $out;
+    }
+
+    public static function filters(array $durations, string $effect, float $seconds, int $width, int $height, string $fps, array $hasAudio, ?array $edits = null): array
     {
         $count = count($durations);
         if ($count < 2 || $count > self::MAX_CLIPS || $width < 2 || $height < 2 || $width > 3840 || $height > 3840
@@ -44,16 +68,27 @@ final class VideoStudioPlan
         if ($num / $den > 60 || $num / $den < 1 || !is_finite($seconds) || $seconds < 0 || $seconds > 2
             || ($effect !== 'none' && $seconds < 0.1)) throw new RuntimeException('Configuración de video inválida.');
         $fmt = static fn(float $v): string => number_format($v, 6, '.', '');
+        $edits = self::normalizeEdits($edits, $count);
         $filters = [];
         $total = 0.0;
         foreach ($durations as $i => $d) {
             if (!is_numeric($d) || !is_finite((float)$d) || $d <= 0 || ($effect !== 'none' && $d <= 2 * $seconds)) {
                 throw new RuntimeException('Una escena es demasiado corta para la transición.');
             }
+            $edit = $edits[$i];
+            $end = $edit['end'] ?? (float)$d;
+            if ($end > $d + 0.001 || $edit['start'] >= $end) throw new RuntimeException('Recorte fuera de la duración real.');
+            $end = min($end, (float)$d);
+            $d = $end - $edit['start'];
+            if ($d <= 0 || ($effect !== 'none' && $d <= 2 * $seconds)) throw new RuntimeException('Recorte demasiado corto.');
+            $durations[$i] = $d;
+            $startText = $fmt($edit['start']);
+            $endText = $fmt($end);
+            $gain = $fmt($edit['muted'] ? 0.0 : $edit['volume']/100);
             $total += $d;
             $length = $fmt((float)$d);
-            $filters[] = "[$i:v:0]scale=$width:$height:force_original_aspect_ratio=decrease,pad=$width:$height:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=$fps,format=yuv420p,settb=AVTB,setpts=PTS-STARTPTS[v$i]";
-            $audio = !empty($hasAudio[$i]) ? "[$i:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,apad" : 'anullsrc=r=48000:cl=stereo';
+            $filters[] = "[$i:v:0]setpts=PTS-STARTPTS,trim=start=$startText:end=$endText,setpts=PTS-STARTPTS,scale=$width:$height:force_original_aspect_ratio=decrease,pad=$width:$height:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=$fps,format=yuv420p,settb=AVTB,setpts=PTS-STARTPTS[v$i]";
+            $audio = !empty($hasAudio[$i]) ? "[$i:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS,apad,atrim=start=$startText:end=$endText,asetpts=PTS-STARTPTS,volume=$gain" : 'anullsrc=r=48000:cl=stereo';
             $filters[] = "$audio,atrim=duration=$length,asetpts=PTS-STARTPTS[a$i]";
         }
         if ($total > self::MAX_SECONDS) throw new RuntimeException('El proyecto supera 10 minutos.');

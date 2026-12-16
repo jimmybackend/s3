@@ -1,0 +1,6 @@
+.os-video-studio-window{width:min(1180px,94vw);height:min(820px,86vh)}
+.os-video-studio-body{padding:0!important;overflow:hidden!important;display:flex;min-height:0}
+.os-video-studio-body iframe{display:block;width:100%;height:100%;min-height:0;border:0;flex:1}
+@media(max-width:720px){
+#videoStudioWindow.os-video-studio-window{top:4px!important;left:4px!important;width:calc(100vw - 8px)!important;height:calc(100dvh - 58px)!important;max-height:calc(100dvh - 58px)!important}
+}

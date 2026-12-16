@@ -4,6 +4,11 @@ on:
   pull_request:
     paths:
       - 'drive/src/Media/**'
+      - 'drive/video-studio/**'
+      - 'drive/tests/video_studio_ffmpeg_smoke.php'
+      - 'drive/so.php'
+      - 'drive/js/os-window-manager.js'
+      - 'drive/js/desktop-shell.js'
       - 'drive/src/System/ComputeNodeAdmissionLock.php'
       - 'drive/src/Activity/AwsUnitPriceCatalog.php'
       - 'drive/src/Console/MediaProcessingWorkerCommand.php'
@@ -35,6 +40,11 @@ jobs:
         run: |
           php -l drive/src/Media/MediaProcessingJobRepository.php
           php -l drive/src/Media/MediaProcessingService.php
+          php -l drive/src/Media/VideoStudioPlan.php
+          php -l drive/src/Media/VideoStudioProjectService.php
+          php -l drive/tests/video_studio_ffmpeg_smoke.php
+          for file in drive/video-studio/*.php; do php -l "$file" || exit 1; done
+          php -l drive/so.php
           php -l drive/src/Media/MediaWorkerNodeService.php
           php -l drive/src/System/ComputeNodeAdmissionLock.php
           php -l drive/src/Media/MediaWorkerNodeSessionRepository.php
@@ -51,6 +61,10 @@ jobs:
       - name: JavaScript syntax
         run: |
           node --check drive/js/media-processing.js
+          node --check drive/video-studio/js/studio.js
+          node --check drive/video-studio/js/desktop.js
+          node --check drive/js/os-window-manager.js
+          node --check drive/js/desktop-shell.js
           node --check drive/js/aws-comprehend.js
           node --check drive/js/background-tasks.js
       - name: Shell syntax
@@ -69,6 +83,7 @@ jobs:
             sudo apt-get install -y ffmpeg
           fi
           bash drive/tests/media_processing_small_file_smoke.sh
+          php drive/tests/video_studio_ffmpeg_smoke.php
 
   worker-behavior:
     runs-on: ubuntu-latest

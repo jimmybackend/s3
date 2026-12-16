@@ -1,7 +1,10 @@
 <?php
 declare(strict_types=1);
 require_once dirname(__DIR__).'/src/Media/VideoStudioPlan.php';
+require_once dirname(__DIR__).'/src/Media/VideoStudioTextPlan.php';
+require_once dirname(__DIR__).'/src/Media/VideoStudioTextRenderer.php';
 use ArcadeCloud\Drive\Media\VideoStudioPlan as Plan;
+use ArcadeCloud\Drive\Media\VideoStudioTextRenderer as TextRenderer;
 function check(bool $ok,string $message): void { if(!$ok) throw new RuntimeException($message); }
 function run(array $args): string {
     $cmd=implode(' ',array_map('escapeshellarg',$args));
@@ -40,6 +43,20 @@ try {
         check(abs((float)$info['format']['duration']-$plan['duration'])<0.25,"Duration $effect");
         check(count($info['streams'])===2,"Streams $effect");
         echo "OK $effect\n";
+    }
+    $baseRender=Plan::filters([8,8,8],'none',0,320,240,'25/1',[true,true,true]);
+    foreach (['overlay','curtain'] as $kind) {
+        $layer=['text'=>"Título 100%: {prueba}\nSegunda línea",'mode'=>$kind,'start'=>8,'end'=>12,'entry'=>'fade','exit'=>'left','background'=>'#203040'];
+        $result=TextRenderer::apply($baseRender,[$layer],320,240,'25/1',$dir);
+        $args=['ffmpeg','-v','error','-y','-filter_complex_threads','1'];
+        foreach($files as $file) array_push($args,'-i',$file);
+        array_push($args,'-filter_complex',$result['graph'],'-map',$result['videoMap'],'-map',$result['audioMap'],'-c:v','libx264','-threads','2','-pix_fmt','yuv420p','-c:a','aac',"$dir/text-$kind.mp4");
+        run($args);
+        $info=probe("$dir/text-$kind.mp4");
+        $expected=$kind==='curtain'?28:24;
+        check(abs((float)$info['format']['duration']-$expected)<0.25,"Text duration $kind");
+        check(count($info['streams'])===2,"Text audio/video $kind");
+        echo "OK text $kind\n";
     }
     check($hashes===array_map(static fn(string $p): string => hash_file('sha256',$p),$files),'Originals unchanged');
     check(Plan::encoderOptions('balanced')['crf']==='23','Balanced profile');

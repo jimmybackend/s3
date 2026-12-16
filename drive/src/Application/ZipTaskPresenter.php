@@ -33,6 +33,17 @@ final class ZipTaskPresenter
             'failed'=>'Trabajo interrumpido antes de iniciar procesamiento externo.',
             default=>'Requiere reconciliación S3/MariaDB. No reintentar automáticamente.'
         };
+        if (in_array($raw,['failed','recovery_required'],true)) {
+            $failure=json_decode((string)($job['FailureJson']??''),true);
+            if (is_array($failure)) {
+                $parts=[];
+                foreach (['phase','type','file','line','aws_code','http_status','aws_request_id'] as $field) {
+                    $value=$failure[$field]??null;
+                    if (is_scalar($value)) $parts[]=$field.': '.substr((string)$value,0,180);
+                }
+                if ($parts) $detail.=' | '.implode(' · ',$parts);
+            }
+        }
         $total=max(0,(int)($job['TotalItems']??0));
         $verified=max(0,min($total,(int)($job['VerifiedItems']??0)));
         $progress=$status==='completed'?100:($total>0?min(99,(int)floor($verified*100/$total)):null);

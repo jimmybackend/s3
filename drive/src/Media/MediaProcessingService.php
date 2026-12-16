@@ -103,7 +103,6 @@ final class MediaProcessingService
 
     private function enqueueVideoStudio(int $userId, array $input): array
     {
-        if (isset($input['visuals']) && json_decode((string)$input['visuals'],true,32,JSON_THROW_ON_ERROR)!==[]) throw new RuntimeException('El renderizado de capas multimedia aún no está habilitado.');
         $plan = VideoStudioPlan::parse($input);
         $total = 0;
         $source = null;

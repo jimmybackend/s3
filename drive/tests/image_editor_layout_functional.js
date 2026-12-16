@@ -15,4 +15,10 @@ for(const id of ['drawing-controls','history-controls','export-controls','geomet
 assert.equal((html.match(/name="editor-panel"/g)||[]).length,4);
 const apps=fs.readFileSync(require.resolve('../js/file-applications.js'),'utf8');
 assert.match(apps,/application === 'image' \|\| application === 'image-editor' \|\| application === 'text' \|\| application === 'pdf'/);
+for(const mode of ['pan','pencil','eraser','marker'])assert.match(html,new RegExp('data-drawing-mode="'+mode+'"'));
+assert.match(html,/class="editor-tool"/);
+assert.match(html,/<svg viewBox="0 0 24 24"/);
+const css=fs.readFileSync(require.resolve('../image-editor/image-editor.css'),'utf8');
+assert.match(css,/background:#333e48/);
+assert.match(apps,/\.os-statusbar > span:nth-child\(2\)/);
 console.log('Image editor layout contracts passed.');

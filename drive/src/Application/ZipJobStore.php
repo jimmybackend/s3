@@ -117,7 +117,7 @@ final class ZipJobStore
     public function finish(string $id,string $token): void
     {
         $this->transaction(function () use ($id,$token): void {
-            $this->transition($id,$token,"Status='completed',CompletedAt=UTC_TIMESTAMP(),WorkerToken=NULL,LeaseUntil=NULL","Status='verifying' AND VerifiedItems=TotalItems",[]);
+            $this->transition($id,$token,"Status='completed',CompletedAt=UTC_TIMESTAMP(),WorkerToken=NULL","Status='verifying' AND VerifiedItems=TotalItems",[]);
             $this->append($id,'completed',[]);
             $this->execute('DELETE FROM ZipManagerReservations WHERE JobId=?',[$id]);
         });
@@ -131,12 +131,28 @@ final class ZipJobStore
             $job=$this->ownedWorker($id,$token);
             $stage=$this->rows("SELECT id FROM ZipManagerJournal WHERE JobId=? AND EventName='stage_intent' LIMIT 1",[$id]);
             $status=$stage || (int)$job['WriteStarted']!==0 ? 'recovery_required' : ($job['Status']==='cancel_requested'?'cancelled':'failed');
-            $this->transition($id,$token,"Status=?,WorkerToken=NULL,LeaseUntil=NULL,CompletedAt=IF(?='recovery_required',NULL,UTC_TIMESTAMP())","Status IN ('planning','staging','publishing','verifying','cancel_requested')",[$status,$status]);
+            $this->transition($id,$token,"Status=?,WorkerToken=NULL,CompletedAt=IF(?='recovery_required',NULL,UTC_TIMESTAMP())","Status IN ('planning','staging','publishing','verifying','cancel_requested')",[$status,$status]);
             $this->append($id,'worker_stopped',['status'=>$status]);
             if ($status!=='recovery_required') $this->execute('DELETE FROM ZipManagerReservations WHERE JobId=?',[$id]);
         });
     }
 
+
+
+    /** Persist recovery intent before cloud I/O. The catalog transaction must not be active. */
+    public function prepareRecovery(int $userId,string $id): void
+    {
+        $this->id($id);
+        $this->transaction(function () use ($userId,$id): void {
+            $rows=$this->rows("SELECT PlanJson,ReceiptJson,TotalItems FROM ZipManagerJobs WHERE user_id_=? AND JobId=? AND Status='recovery_required' AND WorkerToken IS NULL AND LeaseUntil IS NULL FOR UPDATE",[$userId,$id]);
+            if (count($rows)!==1 || (int)$rows[0]['TotalItems']<1 || !$rows[0]['ReceiptJson']) throw new RuntimeException('Trabajo no disponible.');
+            $plan=json_decode($rows[0]['PlanJson'],true,64,JSON_THROW_ON_ERROR);
+            $scope=hash('sha256',$userId."\0".$plan['destination']);
+            if (count($this->rows('SELECT ScopeHash FROM ZipManagerReservations WHERE JobId=? AND ScopeHash=? FOR UPDATE',[$id,$scope]))!==1) throw new RuntimeException('Falta reserva.');
+            if (!$this->rows("SELECT id FROM ZipManagerJournal WHERE JobId=? AND EventName='recovery_prepared' LIMIT 1",[$id]))
+                $this->append($id,'recovery_prepared',['plan_hash'=>hash('sha256',$rows[0]['PlanJson']),'receipt_hash'=>hash('sha256',$rows[0]['ReceiptJson'])]);
+        });
+    }
 
     /** Only stopped workers with a persisted reservation may be reconciled.
      *  Caller performs the complete S3/catalog inspection inside this transaction.
@@ -152,8 +168,8 @@ final class ZipJobStore
             $plan=json_decode((string)$job['PlanJson'],true,64,JSON_THROW_ON_ERROR);
             $scope=hash('sha256',$userId."\0".$plan['destination']);
             if (count($this->rows('SELECT ScopeHash FROM ZipManagerReservations WHERE JobId=? AND ScopeHash=? FOR UPDATE',[$id,$scope]))!==1) throw new RuntimeException('Falta reserva del destino.');
-            $events=$this->rows("SELECT EventName,PayloadJson FROM ZipManagerJournal WHERE JobId=? AND EventName IN ('write_intent','object_verified') ORDER BY id LIMIT 2001",[$id]);
-            if (count($events)>2000) throw new RuntimeException('Diario excede límite.');
+            $events=$this->rows("SELECT EventName,PayloadJson FROM ZipManagerJournal WHERE JobId=? AND EventName IN ('write_intent','object_verified','recovery_prepared') ORDER BY id LIMIT 2002",[$id]);
+            if (count($events)>2001) throw new RuntimeException('Diario excede límite.');
             $result=$recover($job,$events);
             if (($result['confirmed']??null)!==(int)$job['TotalItems'] || (int)$job['TotalItems']<1) throw new RuntimeException('Recuperación incompleta.');
             $this->append($id,'recovery_confirmed',$result);
@@ -183,7 +199,8 @@ final class ZipJobStore
         $this->id($id);$this->id($token);
         $where=" WHERE JobId=? AND WorkerToken=? AND LeaseUntil>=UTC_TIMESTAMP() AND ".$condition;
         if (count($this->rows('SELECT JobId FROM ZipManagerJobs'.$where.' FOR UPDATE',[$id,$token]))!==1) throw new RuntimeException('Transición ZIP rechazada.');
-        $this->execute("UPDATE ZipManagerJobs SET UpdatedAt=UTC_TIMESTAMP(),LeaseUntil=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 30 MINUTE),".$sets.$where,[...$args,$id,$token]);
+        $lease=str_contains($sets,'WorkerToken=NULL')?'NULL':'DATE_ADD(UTC_TIMESTAMP(),INTERVAL 30 MINUTE)';
+        $this->execute("UPDATE ZipManagerJobs SET UpdatedAt=UTC_TIMESTAMP(),LeaseUntil=".$lease.",".$sets.$where,[...$args,$id,$token]);
     }
 
     private function append(string $id,string $event,array $data): void

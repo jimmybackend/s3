@@ -53,16 +53,17 @@ final class VideoStudioProjectService
         if (!in_array($transition,['none','fade','fadeblack','wipeleft','slideleft'],true)) throw new RuntimeException('Transición inválida.');
         $seconds=$data['seconds']??0.5;
         if (!is_numeric($seconds) || !is_finite((float)$seconds) || $seconds<0.1 || $seconds>2) throw new RuntimeException('Duración de transición inválida.');
+        $edits=VideoStudioPlan::normalizeEdits($data['edits']??null,count($keys));
         $clips=[]; $total=0;
-        foreach($keys as $key){
+        foreach($keys as $i=>$key){
             if (!is_string($key)||strlen($key)>1024||trim($key)==='') throw new RuntimeException('Escena inválida.');
             $record=$this->app->fileRecordLocator()->requireReadableByKey($owner,$key);
             $size=(int)($record['Tamano']??0);
             if(strtolower(pathinfo((string)$record['Nombre'],PATHINFO_EXTENSION))!=='mp4'||$size<=0||$size>VideoStudioPlan::MAX_BYTES-$total) throw new RuntimeException('El proyecto contiene un video no admitido.');
             $total+=$size;
-            $clips[]=['key'=>(string)$record['_key'],'name'=>(string)$record['Nombre'],'bytes'=>$size];
+            $clips[]=['key'=>(string)$record['_key'],'name'=>(string)$record['Nombre'],'bytes'=>$size]+$edits[$i];
         }
-        return ['name'=>trim($name),'keys'=>array_column($clips,'key'),'transition'=>$transition,'seconds'=>(float)$seconds,'clips'=>$clips];
+        return ['name'=>trim($name),'keys'=>array_column($clips,'key'),'edits'=>$edits,'transition'=>$transition,'seconds'=>(float)$seconds,'clips'=>$clips];
     }
 
     public function save(int $owner,array $data): array

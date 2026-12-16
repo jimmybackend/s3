@@ -11,14 +11,15 @@ final class ZipExtractionPublisher
 {
     public function __construct(private DriveApplication $app) {}
 
-    public function prepare(int $userId, string $sourceKey, string $destination, string $jobId, array $manifest): array
+    public function prepare(int $userId, string $sourceKey, string $destination, string $jobId, string $sourceEtag, array $manifest): array
     {
         $row=$this->app->fileRecordLocator()->requireReadableByKey($userId,$sourceKey);
         if (strtolower(pathinfo((string)$row['Nombre'],PATHINFO_EXTENSION))!=='zip') throw new RuntimeException('Origen no ZIP.');
+        $this->assertSourceEtag((string)$row['_key'],$sourceEtag);
         $destination=NativeDrivePolicy::route($this->app->userStoragePath(),$userId,$destination);
         $destination=$this->app->uploadDestinationService()->resolve($userId,$destination);
         return (new ZipExtractionPublicationPlan(new StorageObjectNameCodec()))->build($destination,$jobId,$manifest)
-            + ['user_id'=>$userId,'source_key'=>(string)$row['_key']];
+            + ['user_id'=>$userId,'source_key'=>(string)$row['_key'],'source_etag'=>$sourceEtag];
     }
 
     /** Journal callback must durably record events and throw on failure. No automatic rollback of S3. */
@@ -27,6 +28,7 @@ final class ZipExtractionPublisher
         if (getenv('ARCADECLOUD_ZIP_PUBLISH_ENABLED')!=='1') throw new RuntimeException('Publicación deshabilitada.');
         if (($plan['user_id']??null)!==$userId) throw new RuntimeException('Trabajo no autorizado.');
         $this->app->fileRecordLocator()->requireReadableByKey($userId,$plan['source_key']);
+        $this->assertSourceEtag($plan['source_key'],$plan['source_etag']);
         $destination=NativeDrivePolicy::route($this->app->userStoragePath(),$userId,$plan['destination']);
         $this->app->uploadDestinationService()->resolve($userId,$destination);
         $s3=$this->app->s3(); $bucket=$this->app->bucket(); $db=$this->app->db();
@@ -51,7 +53,7 @@ final class ZipExtractionPublisher
             if (!$o['directory'] && !hash_equals(base64_encode(hex2bin($o['sha256'])),(string)($head['ChecksumSHA256']??''))) throw new RuntimeException('Checksum final inválido.');
             $journal('object_verified',['key'=>$o['key'],'etag'=>(string)$head['ETag']]);
         }
-        $db->begin_transaction();
+        if (!$db->begin_transaction()) throw new RuntimeException('No se pudo iniciar la transacción.');
         try {
             foreach ($plan['objects'] as $o) {
                 $this->assertNoVisibleConflict($userId,$o['parent'],$o['name']);
@@ -66,13 +68,40 @@ final class ZipExtractionPublisher
                 try { if (!$stmt->execute() || $stmt->affected_rows!==1) throw new RuntimeException('Registro no confirmado.'); }
                 finally { $stmt->close(); }
             }
-            $db->commit();
+            foreach ($plan['objects'] as $o) $this->verifyCatalogRecord($userId,$o);
+            if (!$db->commit()) throw new RuntimeException('No se pudo confirmar la transacción.');
         } catch (\Throwable $error) {
             $db->rollback();
             throw $error;
         }
         $journal('catalog_committed',['job_id'=>$plan['job_id'],'objects'=>count($plan['objects'])]);
         return ['published'=>true,'job_id'=>$plan['job_id'],'objects'=>count($plan['objects']),'total_bytes'=>$plan['total_bytes']];
+    }
+
+    private function assertSourceEtag(string $key,string $etag): void
+    {
+        if ($etag==='') throw new RuntimeException('Falta ETag del ZIP.');
+        $head=$this->app->s3()->headObject(['Bucket'=>$this->app->bucket(),'Key'=>$key]);
+        if (!hash_equals($etag,(string)$head['ETag'])) throw new RuntimeException('El ZIP original cambió.');
+    }
+
+    private function verifyCatalogRecord(int $userId,array $o): void
+    {
+        $db=$this->app->db();
+        if ($o['directory']) {
+            $stmt=$db->prepare('SELECT Nombre,ParentPrefix FROM S3Folders WHERE user_id_=? AND Prefix=? AND Found=1');
+            $stmt->bind_param('is',$userId,$o['key']);
+        } else {
+            $stmt=$db->prepare('SELECT Nombre,Tamano,Ruta FROM FileS3 WHERE user_id_=? AND Ruta=? AND Encriptado=? AND Found=1');
+            $stmt->bind_param('iss',$userId,$o['parent'],$o['basename']);
+        }
+        try {
+            if (!$stmt->execute()) throw new RuntimeException('No se pudo verificar el catálogo.');
+            $result=$stmt->get_result();
+            $row=$result->fetch_assoc();
+            if (!$row || $result->num_rows!==1 || (string)$row['Nombre']!==$o['name']
+                || ($o['directory'] ? (string)$row['ParentPrefix']!==$o['parent'] : ((int)$row['Tamano']!==$o['bytes'] || (string)$row['Ruta']!==$o['parent']))) throw new RuntimeException('Registro no coincide.');
+        } finally { $stmt->close(); }
     }
 
     private function assertNoVisibleConflict(int $userId,string $parent,string $name): void

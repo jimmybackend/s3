@@ -67,6 +67,36 @@ final class ImageReplacementCoordinator
         $this->finalize($operation,$user,$id,$key);
     }
 
+    /** Restore an earlier verified version as a NEW version, never delete history.
+     * Caller supplies the currently opened version and a fresh operation ID. */
+    public function restore(int $user,string $key,string $priorOperation,string $currentEtag,string $currentVersion,string $operation): array
+    {
+        $row=$this->app->fileRecordLocator()->requireReadableByKey($user,$key);
+        $key=(string)$row['_key'];$id=(int)$row['id_'];
+        $record=$this->journal->find($priorOperation,$user,$id);
+        if(!$record||$record['ObjectKey']!==$key||$record['State']!=='complete')throw new RuntimeException('Respaldo no disponible.');
+        $request=['Bucket'=>$this->app->bucket(),'Key'=>$key,'VersionId'=>$record['PreviousVersion'],'IfMatch'=>$record['PreviousETag']];
+        $head=$this->app->s3()->headObject($request);
+        $size=(int)($head['ContentLength']??-1);
+        if($size<1||$size>ImageExportPolicy::MAX_BYTES||($head['VersionId']??null)!==$record['PreviousVersion'])throw new RuntimeException('Respaldo fuera del límite o no disponible.');
+        $tmp=tmpfile();
+        if(!is_resource($tmp))throw new RuntimeException('No se pudo preparar la restauración.');
+        try{
+            $object=$this->app->s3()->getObject($request+['@http'=>['stream'=>true]]);
+            $body=$object['Body'];$count=0;
+            try{
+                if(($object['VersionId']??null)!==$record['PreviousVersion']||($object['ETag']??null)!==$record['PreviousETag'])throw new RuntimeException('Respaldo incompatible.');
+                while(!$body->eof()){
+                    $chunk=$body->read(8192);
+                    if($chunk===''||($count+=strlen($chunk))>$size||fwrite($tmp,$chunk)!==strlen($chunk))throw new RuntimeException('Lectura incompleta.');
+                }
+            }finally{$body->close();}
+            $path=stream_get_meta_data($tmp)['uri'];
+            if($count!==$size||!fflush($tmp)||!hash_equals($record['PreviousSHA256'],(string)hash_file('sha256',$path)))throw new RuntimeException('Huella del respaldo incompatible.');
+            return $this->replace($user,$key,$currentEtag,$currentVersion,$path,$operation);
+        }finally{fclose($tmp);}
+    }
+
     /** Retry only catalog/thumbnail finalization; never replay an uncertain PUT. */
     public function finalize(string $operation,int $user,int $id,string $key): void
     {

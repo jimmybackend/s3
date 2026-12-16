@@ -1,9 +1,10 @@
 'use strict';
-(() => {
+class ZipManagerApp {
+ init() {
  const $ = id => document.getElementById(id);
  const selected = new Map();
  let mode = 'compress', origin = null, destination = null, chosen = null, search = '';
- let sourceRequest = 0, destRequest = 0;
+ let sourceRequest = 0, destRequest = 0, seedGeneration = 0;
  const button = (label, action) => {const el=document.createElement('button');el.type='button';el.textContent=label;el.addEventListener('click',action);return el;};
  const status = text => { $('status').textContent=text; };
  async function load(route, page, folderPage, target) {
@@ -32,9 +33,37 @@
  function renderSelection(){$('selection').replaceChildren();for(const item of selected.values()){$('selection').append(button(item.name+' ×',()=>{selected.delete(item.id);renderSelection();renderOrigin();}));}
    if(mode==='browse'&&selected.size===1){const item=[...selected.values()][0];$('preview').src='../zip_explorer.php?archivo='+encodeURIComponent(item.key);$('preview').hidden=false;}else{$('preview').removeAttribute('src');$('preview').hidden=true;}
  }
- $('modes').addEventListener('click',e=>{const next=e.target.dataset.mode;if(!next||next===mode)return;mode=next;selected.clear();for(const el of $('modes').querySelectorAll('button'))el.setAttribute('aria-pressed',String(el.dataset.mode===mode));$('dest-section').hidden=mode==='browse';$('name-section').hidden=mode!=='compress';renderSelection();navigate(origin?.route||'');});
+ function changeMode(next){if(!['compress','extract','browse'].includes(next)||next===mode)return;seedGeneration++;mode=next;selected.clear();for(const el of $('modes').querySelectorAll('button'))el.setAttribute('aria-pressed',String(el.dataset.mode===mode));$('dest-section').hidden=mode==='browse';$('name-section').hidden=mode!=='compress';renderSelection();navigate(origin?.route||'');}
+ $('modes').addEventListener('click',e=>changeMode(e.target.dataset.mode));
  $('search-form').addEventListener('submit',e=>{e.preventDefault();search=$('search').value;load(origin?.route||'',1,1,false);});
- $('clear').addEventListener('click',()=>{selected.clear();renderSelection();renderOrigin();});
+ $('clear').addEventListener('click',()=>{seedGeneration++;selected.clear();renderSelection();renderOrigin();});
  $('choose').addEventListener('click',()=>{if(!destination)return;chosen=destination.route;$('dest-label').textContent=destination.breadcrumbs.map(c=>c.label).join(' / ');});
+ window.addEventListener('message',async e=>{
+   if(e.origin!==window.location.origin||e.source!==window.parent||e.data?.type!=='arcadecloud:zip-selection')return;
+   const input=e.data.selection;
+   if(!input||!['compress','extract'].includes(input.mode))return;
+   changeMode(input.mode);
+   const generation=++seedGeneration;
+   const keys=Array.isArray(input.keys)?input.keys.filter(k=>typeof k==='string').slice(0,input.mode==='extract'?1:1000):[];
+   const requests=typeof input.folder==='string'?[{folder:input.folder}]:keys.map(key=>({key}));
+   selected.clear();renderSelection();renderOrigin();
+   let rejected=0, first=null;
+   for(const request of requests){
+     if(generation!==seedGeneration)return;
+     try{
+       const response=await fetch('api.php?'+new URLSearchParams({action:'selection',mode:input.mode,...request}),{credentials:'same-origin',cache:'no-store'});
+       const data=await response.json();
+       if(!response.ok||!data.ok||!data.item)throw new Error('Selección rechazada');
+       if(generation!==seedGeneration)return;
+       selected.set(data.item.id,data.item);first??=data.item;
+     }catch(e){rejected++;}
+   }
+   if(generation!==seedGeneration)return;
+   renderSelection();renderOrigin();
+   if(first){await navigate(first.route);await navigate(first.route,true);}
+   status(rejected?rejected+' elementos no disponibles.':'Selección recibida y verificada.');
+ });
  navigate('');navigate('',true);
-})();
+ }
+}
+new ZipManagerApp().init();

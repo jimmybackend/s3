@@ -66,6 +66,8 @@ final class FileAccessService
             'mime'=>trim((string)($head['ContentType'] ?? '')) ?: 'application/octet-stream',
             'length'=>isset($head['ContentLength']) ? (int)$head['ContentLength'] : null,
             'body'=>$object['Body'],
+            'etag'=>trim((string)($object['ETag'] ?? '')),
+            'version_id'=>isset($object['VersionId']) ? (string)$object['VersionId'] : null,
         ];
     }
 

@@ -44,6 +44,10 @@ final class ImageEditorSourceController extends AbstractJsonController
             }
             $policy = ImageContainerPolicy::classify($prefix, $mime);
             header('X-ArcadeCloud-Image-Kind: ' . $policy['kind']);
+            foreach (['etag'=>'X-ArcadeCloud-Image-ETag','version_id'=>'X-ArcadeCloud-Image-Version'] as $field=>$header) {
+                $value=$file[$field]??null;
+                if (is_string($value) && $value!=='' && strlen($value)<=1024 && preg_match('/\A[\x21-\x7e]+\z/D',$value)) header($header.': '.$value);
+            }
             header('Content-Type: ' . $mime);
             header('Content-Disposition: inline');
             header('Content-Length: ' . (int)$file['length']);

@@ -57,10 +57,10 @@ const Inbox = vm.runInContext('MailInbox', context);
   inbox.folder = 'INBOX';
   await inbox.loadPage(true);
   assert.equal(inbox.messageList.childElementCount, 0);
-  assert.equal(inbox.more.hidden, false);
+  assert.equal(inbox.more.disabled, false);
   await inbox.loadPage(false);
   assert.equal(inbox.messageList.childElementCount, 1);
-  assert.equal(inbox.more.hidden, true);
+  assert.equal(inbox.more.disabled, true);
   assert.deepEqual(JSON.parse(requests[1][1].body), {
     action: 'page', account: '9007199254740993', revision: '2', mailbox: 'INBOX', before_uid: 5000, uid_validity: 7,
   });
@@ -71,8 +71,10 @@ const Inbox = vm.runInContext('MailInbox', context);
   assert.equal(root.dataset.mailReading, undefined);
   assert.equal(inbox.activeMessage.focused, true);
   const frame = inbox.reader.children[1];
-  assert.equal(frame.attributes.sandbox, '');
+  assert.equal(frame.attributes.sandbox, 'allow-popups allow-popups-to-escape-sandbox');
   assert.ok(frame.srcdoc.includes("default-src 'none'"));
+  assert.ok(frame.srcdoc.includes("img-src https: http:"));
+  assert.equal(frame.attributes.referrerpolicy, 'no-referrer');
   assert.equal(requests[2][0], 'inbox.php');
   assert.equal(requests[2][1].headers['X-Mail-CSRF'], 'csrf-fixture');
   assert.deepEqual(JSON.parse(requests[2][1].body), {
@@ -97,14 +99,14 @@ const Inbox = vm.runInContext('MailInbox', context);
     {uid_validity: 7, next_before_uid: null, messages: []},
   );
   await inbox.loadPage(true);
-  assert.equal(inbox.more.hidden, false);
+  assert.equal(inbox.more.disabled, false);
   assert.equal(inbox.messageList.childElementCount, 1);
   await inbox.loadPage(false);
   assert.deepEqual(JSON.parse(requests.at(-1)[1].body), {
     action: 'page', account: '9007199254740993', revision: '2', mailbox: 'INBOX',
     before_uid: 60, uid_validity: 7, search: 'teología', filter: 'unread',
   });
-  assert.equal(inbox.more.hidden, true);
+  assert.equal(inbox.more.disabled, true);
   const entry = (id, keys, account = '1', mailbox = 'INBOX') => ({
     message: {uid: id, uid_validity: 7, thread_keys: keys}, account: {id: account}, mailbox,
   });
@@ -115,28 +117,18 @@ const Inbox = vm.runInContext('MailInbox', context);
   assert.deepEqual(Array.from(conversation, group => Array.from(group, row => row.message.uid)),
     [[3, 2, 1], [5], [6], [7]]);
   inbox.archiveEnabled = true;
-  inbox.renderPreview({headers: {}, text: 'Cuerpo', html: null, attachments: []},
-    {uid: 42, uid_validity: 7}, inbox.account, 'INBOX');
-  responses.push({name: 'Correo.eml'});
-  inbox.reader.children[1].click();
-  await new Promise(resolve => setImmediate(resolve));
-  assert.deepEqual(JSON.parse(requests.at(-1)[1].body), {
-    action: 'archive', account: '9007199254740993', revision: '2', mailbox: 'INBOX',
-    uid: 42, uid_validity: 7, part_id: null,
-  });
-  inbox.renderPreview({headers: {}, text: 'Archivado', html: null, attachments: [], hide_manual_archive: true},
+  inbox.renderPreview({headers: {from: 'ci@example.org', date: 'Today'}, text: 'Cuerpo', html: null, attachments: []},
     {uid: 42, uid_validity: 7}, inbox.account, 'INBOX');
   assert.ok(inbox.reader.children.every(node => node.textContent !== 'Guardar correo en Email'));
+  const details = inbox.reader.children.find(node => node.children[0]?.textContent === 'Detalles del mensaje');
+  assert.equal(details.children.length, 3);
   responses.push({headers: {}, text: 'Cuerpo de la copia', html: null, attachments: [{part_id: '1.2', filename: 'documento.pdf'}]});
   await inbox.openArchivedMessage({catalog_id: '95'});
   assert.deepEqual(JSON.parse(requests.at(-1)[1].body), {action: 'history_preview', catalog_id: '95'});
-  const attachment = inbox.reader.children.at(-1).children[0];
-  responses.push({name: 'documento.pdf'});
-  attachment.children[1].click();
-  await new Promise(resolve => setImmediate(resolve));
-  assert.deepEqual(JSON.parse(requests.at(-1)[1].body), {
-    action: 'history_archive_attachment', catalog_id: '95', part_id: '1.2',
-  });
+  const attachments = inbox.reader.children.find(node => node.children[0]?.textContent === 'Adjuntos (1)');
+  assert.equal(attachments.open, true);
+  assert.equal(attachments.children[1].children[0].children.length, 1);
+  assert.equal(attachments.children[1].children[0].children[0].textContent, 'documento.pdf');
   inbox.unified = false;
   responses.push([
     {name: 'Spam', selectable: true}, {name: 'INBOX', selectable: true, role: 'inbox'},
@@ -184,6 +176,19 @@ const Inbox = vm.runInContext('MailInbox', context);
   assert.equal(root.dataset.mailReading, undefined);
   assert.equal(inbox.renderFolderViews().find(view => view.id === 'trash').mailbox, 'Trash');
 
+  inbox.messages = Array.from({length: 12}, (_, i) => entry(i + 1, []));
+  inbox.remoteMore = false;
+  inbox.historyMode = false;
+  inbox.currentView = null;
+  inbox.pageIndex = 0;
+  inbox.renderMessages();
+  assert.equal(inbox.messageList.childElementCount, 5);
+  await inbox.navigatePage('last');
+  assert.equal(inbox.messageList.childElementCount, 2);
+  await inbox.navigatePage('previous');
+  assert.equal(inbox.messageList.childElementCount, 5);
+  await inbox.navigatePage('first');
+  assert.equal(inbox.pageIndex, 0);
   console.log('Mail inbox cursors, unified accounts and sandbox rendering contracts passed');
 })().catch(error => {
   console.error(error);

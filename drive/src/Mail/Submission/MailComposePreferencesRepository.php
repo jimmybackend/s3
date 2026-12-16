@@ -82,4 +82,44 @@ final class MailComposePreferencesRepository
             $stmt->close();
         }
     }
+
+    public function editContact(string $original, string $email, string $name): void
+    {
+        $original = MailMimeComposer::address($original);
+        $email = MailMimeComposer::address($email);
+        $name = trim($name);
+        if (strlen($name) > 120 || !preg_match('//u', $name) || preg_match('/[\x00-\x1f\x7f]/', $name)) {
+            throw new RuntimeException('Invalid contact name.', 400);
+        }
+        $stmt = $this->db->prepare("UPDATE MailCloudContacts c JOIN Users u ON u.id=c.owner_id AND u.userstatus='Activo'
+            SET c.email=?, c.display_name=? WHERE c.owner_id=? AND c.email=?");
+        if (!$stmt) throw new RuntimeException('Contact update unavailable.');
+        try {
+            $owner = $this->owner;
+            $stmt->bind_param('ssis', $email, $name, $owner, $original);
+            if (!$stmt->execute()) throw new RuntimeException('Contact update failed.');
+        } catch (\mysqli_sql_exception $error) {
+            if ($error->getCode() === 1062) throw new RuntimeException('Ya existe un contacto con ese correo.', 409);
+            throw $error;
+        } finally {
+            $stmt->close();
+        }
+    }
+
+    public function deleteContact(string $email): bool
+    {
+        $email = MailMimeComposer::address($email);
+        $stmt = $this->db->prepare("DELETE c FROM MailCloudContacts c JOIN Users u ON u.id=c.owner_id AND u.userstatus='Activo'
+            WHERE c.owner_id=? AND c.email=?");
+        if (!$stmt) throw new RuntimeException('Contact deletion unavailable.');
+        try {
+            $owner = $this->owner;
+            $stmt->bind_param('is', $owner, $email);
+            if (!$stmt->execute()) throw new RuntimeException('Contact deletion failed.');
+            return $stmt->affected_rows === 1;
+        } finally {
+            $stmt->close();
+        }
+    }
+
 }

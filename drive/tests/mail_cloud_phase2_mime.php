@@ -91,7 +91,15 @@ $source = source($message);
 try {
     $preview = (new MailMessageReader($d))->preview($source);
     check($preview['text'] === null);
-    check(trim($preview['html']) === '<p>Hola <strong>mundo</strong> Enlace</p><p>&lt;ejemplo&gt;</p>');
+    check(str_contains($preview['html'], '<p class="preview">Hola <strong>mundo</strong> <a href="https://example.org" target="_blank" rel="noopener noreferrer">Enlace</a>'));
+    check(str_contains($preview['html'], '<img src="https://example.org/pixel.png" referrerpolicy="no-referrer" alt="Logo">'));
+    check(!str_contains($preview['html'], '<form') && !str_contains($preview['html'], '<svg'));
+    $styled = \ArcadeCloud\Drive\Mail\Transport\MailHtmlSanitizer::sanitize('<table bgcolor="#eeeeee"><tr><td style="color:#123456;padding:12px;background-image:url(https://example.org/pixel)" onclick="alert(1)"><a href="javascript:alert(1)">Unsafe</a></td></tr></table>', true);
+    check(str_contains($styled, 'bgcolor="#eeeeee"') && str_contains($styled, 'style="color:#123456;padding:12px;background-image:url(https://example.org/pixel)"'));
+    check(!str_contains($styled, 'onclick') && !str_contains($styled, 'javascript:'));
+    $rich = \ArcadeCloud\Drive\Mail\Transport\MailHtmlSanitizer::sanitize('<style>.hero{color:red}</style><body class="mail"><div class="hero"><img src="javascript:alert(1)" onerror="alert(1)"><script>alert(1)</script></div></body>', true);
+    check(str_contains($rich, '<style>.hero{color:red}</style>') && str_contains($rich, 'class="hero"'));
+    check(!str_contains($rich, 'javascript:') && !str_contains($rich, 'onerror') && !str_contains($rich, '<script'));
 } finally {
     fclose($source);
 }

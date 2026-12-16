@@ -210,7 +210,7 @@ class ArcadeCloudOsShell {
       : ext === 'pdf' ? 'pdf'
       : ['doc','docx'].includes(ext) ? 'doc'
       : ['txt','md','markdown','text','log','csv','json','xml','html','css','js'].includes(ext) ? 'text' : 'other';
-    const common = ['download','copy','cut','share','rename','delete'];
+    const common = ['download','zip-compress','copy','cut','share','rename','delete'];
     const matrix = {
       text:['open','open-with','edit',...common,'details','polly','comprehend','security-lock'],
       image:['open',...common,'wallpaper','details','textract','translate','rekognition','security-lock'],
@@ -218,7 +218,7 @@ class ArcadeCloudOsShell {
       video:['open','video-segment',...common,'details','transcribe','split-video','extract-mp3','security-lock'],
       pdf:['open','open-tab',...common,'details','textract','translate','security-lock'],
       doc:['open','office',...common,'details','security-lock'],
-      other:['open','open-with','office','edit',...common,'details','security-lock']
+      other:['open','explore-zip','zip-extract','open-with','office','edit',...common,'details','security-lock']
     };
     const help = {
       polly:'Convierte el texto del documento en voz con Amazon Polly.',
@@ -328,6 +328,8 @@ class ArcadeCloudOsShell {
 
     this.setContextAction('open', !multi && !locked && Boolean(entry.dataset.openUrl));
     this.setContextAction('open-tab', !multi && !locked && ext === 'pdf' && Boolean(entry.dataset.openUrl));
+    this.setContextAction('zip-compress', selected.length > 0 && selected.every(item => item.dataset.locked !== '1' && Boolean(item.dataset.key)));
+    this.setContextAction('zip-extract', !multi && !locked && /\.(zip|rar|7z|tar|tar\.gz|tar\.bz2|tar\.xz|tgz|tbz2|txz)$/i.test(String(entry.dataset.name || '')) && Boolean(entry.dataset.key));
     this.setContextAction('explore-zip', !multi && !locked && ext === 'zip' && Boolean(entry.dataset.key));
     const fileApps = this.window.ArcadeCloudFileApplications;
     this.setContextAction('open-with', !multi && !locked && Boolean(fileApps) && fileApps.applicationsFor(fileApps.fileFromEntry(entry)).length > 1);
@@ -1319,6 +1321,14 @@ class ArcadeCloudOsShell {
         }
       };
       this.window.jQuery?.(modal).modal('show');
+      return;
+    }
+
+    if (action === 'zip-compress' || action === 'zip-extract') {
+      const items = action === 'zip-extract' ? [entry] : this.selectedFileEntries();
+      if (!items.length || items.some(item => item.dataset.locked === '1' || !item.dataset.key)) return;
+      this.window.ArcadeCloudDesktop?.openZipManager({mode:action === 'zip-extract' ? 'extract' : 'compress', keys:items.map(item=>item.dataset.key)});
+      this.hideContext();
       return;
     }
 

@@ -8,9 +8,7 @@ if (!defined('APP_BOOTSTRAP_LOADED')) { http_response_code(404); exit; }
     <legend>Copias de correo en Drive</legend>
 <?php if ($mailAutomaticArchive): ?>
     <p>Las copias incluyen el historial de la carpeta y los mensajes nuevos.</p>
-    <label><input type="checkbox" name="received"> Guardar recibidos</label>
-    <label><input type="checkbox" name="sent"> Guardar enviados</label>
-    <label><input type="checkbox" name="attachments"> Guardar adjuntos por separado</label>
+    <p>Los correos recibidos, enviados y sus adjuntos se archivan automáticamente. El respaldo cifrado periódico es independiente.</p>
 <?php endif; ?>
 <?php if ($mailPeriodicBackup): ?>
     <label><input type="checkbox" name="periodic_backup"> Respaldar recibidos y enviados con cifrado</label>

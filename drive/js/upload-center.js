@@ -16,6 +16,9 @@ class ArcadeCloudUploadCenter {
     this.openContext = null;
     this.clipboard = { image: null, text: '' };
     this.eventsBound = false;
+    this.methods = ['multiple', 'clipboard', 'large', 'url', 'file'];
+    this.methodIndex = 0;
+    this.clipboardGeneration = 0;
     this.terminalKeepMs = 15 * 60 * 1000;
   }
 
@@ -39,7 +42,7 @@ class ArcadeCloudUploadCenter {
     });
 
     this.document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && this.modal && !this.modal.hidden) {
+      if (event.key === 'Escape' && this.modal && !this.modal.hidden && this.modal.contains(event.target)) {
         this.close();
       }
     });
@@ -56,11 +59,10 @@ class ArcadeCloudUploadCenter {
     modal.className = 'drive-upload-center';
     modal.hidden = true;
     modal.setAttribute('role', 'dialog');
-    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-modal', 'false');
     modal.setAttribute('aria-labelledby', 'driveUploadCenterTitle');
 
     modal.innerHTML = `
-      <div class="drive-upload-backdrop" data-upload-close></div>
       <div class="drive-upload-dialog">
         <header class="drive-upload-head">
           <div>
@@ -71,8 +73,24 @@ class ArcadeCloudUploadCenter {
         </header>
 
         <div class="drive-upload-body">
-          <div class="drive-upload-grid">
-            <article class="drive-upload-card">
+          <div data-upload-picker>
+            <p class="drive-upload-question">¿De qué forma quieres subir el archivo?</p>
+            <div class="drive-upload-carousel" role="group" aria-label="Métodos de subida">
+              <button type="button" data-upload-prev aria-label="Anterior">‹</button>
+              <button type="button" data-upload-select class="drive-upload-method">
+                <i data-upload-method-icon aria-hidden="true"></i>
+                <strong data-upload-method-name></strong>
+                <span data-upload-method-description></span>
+                <small>Seleccionar método</small>
+              </button>
+              <button type="button" data-upload-next aria-label="Siguiente">›</button>
+            </div>
+            <div class="drive-upload-dots" data-upload-dots></div>
+            <p class="drive-upload-page" data-upload-page aria-live="polite"></p>
+          </div>
+          <button type="button" data-upload-back hidden>‹ Cambiar método</button>
+          <div class="drive-upload-grid" data-upload-methods hidden>
+            <article class="drive-upload-card" data-upload-method="file" hidden>
               <h3><i class="fas fa-file-arrow-up"></i> Archivo</h3>
               <p>Subida directa del navegador a S3.</p>
               <label class="drive-upload-file-button">
@@ -81,7 +99,7 @@ class ArcadeCloudUploadCenter {
               </label>
             </article>
 
-            <article class="drive-upload-card">
+            <article class="drive-upload-card" data-upload-method="large" hidden>
               <h3><i class="fas fa-layer-group"></i> Archivo grande</h3>
               <p>Multipart directo a S3, con progreso, reintentos y reanudación.</p>
               <label class="drive-upload-file-button">
@@ -90,7 +108,7 @@ class ArcadeCloudUploadCenter {
               </label>
             </article>
 
-            <article class="drive-upload-card drive-upload-card-wide">
+            <article class="drive-upload-card drive-upload-card-wide" data-upload-method="multiple" hidden>
               <h3><i class="fas fa-cloud-arrow-up"></i> Dropzone / varios archivos</h3>
               <p>Arrastra varios archivos aquí o toca para seleccionarlos. Se procesan en cola.</p>
               <div class="drive-upload-dropzone" data-upload-dropzone tabindex="0">
@@ -100,7 +118,7 @@ class ArcadeCloudUploadCenter {
               </div>
             </article>
 
-            <article class="drive-upload-card drive-upload-card-wide">
+            <article class="drive-upload-card drive-upload-card-wide" data-upload-method="url" hidden>
               <h3><i class="fas fa-link"></i> Desde enlace</h3>
               <p>El servidor obtiene la URL y guarda el resultado en la carpeta fijada.</p>
               <div class="drive-upload-inline">
@@ -109,9 +127,9 @@ class ArcadeCloudUploadCenter {
               </div>
             </article>
 
-            <article class="drive-upload-card drive-upload-card-wide">
+            <article class="drive-upload-card drive-upload-card-wide" data-upload-method="clipboard" hidden>
               <h3><i class="fas fa-clipboard"></i> Portapapeles</h3>
-              <p data-upload-clipboard-status>Se revisará únicamente al abrir este panel.</p>
+              <p data-upload-clipboard-status>Se revisará al elegir Portapapeles.</p>
               <div class="drive-upload-clipboard-actions">
                 <button type="button" data-upload-paste-image hidden><i class="fas fa-image"></i> Pegar imagen</button>
                 <button type="button" data-upload-paste-text hidden><i class="fas fa-file-lines"></i> Pegar texto</button>
@@ -135,9 +153,44 @@ class ArcadeCloudUploadCenter {
 
     this.document.body.appendChild(modal);
     this.modal = modal;
+    this.bindWindowDrag(modal);
 
     modal.querySelectorAll('[data-upload-close]').forEach((button) => {
       button.addEventListener('click', () => this.close());
+    });
+
+    modal.querySelector('[data-upload-prev]')?.addEventListener('click', () => this.moveMethod(-1));
+    modal.querySelector('[data-upload-next]')?.addEventListener('click', () => this.moveMethod(1));
+    modal.querySelector('[data-upload-select]')?.addEventListener('click', () => this.selectMethod());
+    modal.querySelector('[data-upload-back]')?.addEventListener('click', () => this.showPicker());
+    const dots = modal.querySelector('[data-upload-dots]');
+    this.methods.forEach((method, index) => {
+      const dot = this.document.createElement('button');
+      dot.type = 'button';
+      dot.setAttribute('aria-label', 'Método ' + (index + 1));
+      dot.addEventListener('click', () => { this.methodIndex = index; this.renderMethod(); });
+      dots.append(dot);
+    });
+    const carousel = modal.querySelector('.drive-upload-carousel');
+    let touchStart = null;
+    carousel?.addEventListener('touchstart', event => {
+      touchStart = { x: event.changedTouches[0].clientX, y: event.changedTouches[0].clientY };
+    }, { passive: true });
+    carousel?.addEventListener('touchend', event => {
+      if (!touchStart) return;
+      const dx = event.changedTouches[0].clientX - touchStart.x;
+      const dy = event.changedTouches[0].clientY - touchStart.y;
+      touchStart = null;
+      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+        if (event.cancelable) event.preventDefault();
+        this.moveMethod(dx < 0 ? 1 : -1);
+      }
+    }, { passive: false });
+    carousel?.addEventListener('keydown', event => {
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        this.moveMethod(event.key === 'ArrowRight' ? 1 : -1);
+      }
     });
 
     const fileInput = modal.querySelector('[data-upload-file]');
@@ -200,8 +253,9 @@ class ArcadeCloudUploadCenter {
     modal.querySelector('[data-upload-paste-image]')?.addEventListener('click', async () => {
       const blob = this.clipboard.image;
       if (!blob) return;
+      const route = this.openRoute;
       const png = await this.toPng(blob);
-      this.enqueueLocal(png, this.openRoute, 'Portapapeles', this.timestampName('screenshot', 'png'));
+      this.enqueueLocal(png, route, 'Portapapeles', this.timestampName('screenshot', 'png'));
     });
 
     modal.querySelector('[data-upload-paste-text]')?.addEventListener('click', () => {
@@ -257,15 +311,105 @@ class ArcadeCloudUploadCenter {
     if (route) route.textContent = 'Destino fijado: ' + this.openRoute;
 
     this.modal.hidden = false;
-    this.document.body.classList.add('drive-upload-open');
-    this.setPanelStatus('Revisando el portapapeles…', 'info');
-    await this.inspectClipboard();
+    this.methodIndex = 0;
+    this.showPicker();
   }
 
   close() {
     if (!this.modal) return;
     this.modal.hidden = true;
-    this.document.body.classList.remove('drive-upload-open');
+    this.clipboardGeneration++;
+    this.clipboard = { image: null, text: '' };
+  }
+
+  bindWindowDrag(panel) {
+    const header = panel.querySelector('.drive-upload-head');
+    let drag = null;
+    const clamp = (x, y) => {
+      const rect = panel.getBoundingClientRect();
+      return {
+        x: Math.max(0, Math.min(x, this.window.innerWidth - rect.width)),
+        y: Math.max(0, Math.min(y, this.window.innerHeight - rect.height))
+      };
+    };
+    const place = (x, y) => {
+      const position = clamp(x, y);
+      panel.style.left = position.x + 'px';
+      panel.style.top = position.y + 'px';
+      panel.style.right = 'auto';
+      panel.style.bottom = 'auto';
+    };
+    header?.addEventListener('pointerdown', event => {
+      if (event.button !== 0 || event.target.closest('button, input, a')) return;
+      const rect = panel.getBoundingClientRect();
+      drag = { id: event.pointerId, dx: event.clientX - rect.left, dy: event.clientY - rect.top };
+      header.setPointerCapture(event.pointerId);
+      event.preventDefault();
+    });
+    header?.addEventListener('pointermove', event => {
+      if (!drag || drag.id !== event.pointerId) return;
+      place(event.clientX - drag.dx, event.clientY - drag.dy);
+    });
+    for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      header?.addEventListener(name, event => {
+        if (drag?.id === event.pointerId) drag = null;
+      });
+    }
+    const keepVisible = () => {
+      if (panel.hidden || !panel.style.left) return;
+      const rect = panel.getBoundingClientRect();
+      place(rect.left, rect.top);
+    };
+    this.window.addEventListener('resize', keepVisible);
+    if (this.window.ResizeObserver) {
+      const observer = new this.window.ResizeObserver(keepVisible);
+      observer.observe(panel);
+    }
+  }
+
+  moveMethod(delta) {
+    this.methodIndex = (this.methodIndex + delta + this.methods.length) % this.methods.length;
+    this.renderMethod();
+  }
+
+  renderMethod() {
+    const descriptions = {
+      multiple: ['Dropzone / varios archivos', 'Arrastra archivos o selecciona varios a la vez.', 'fa-copy'],
+      clipboard: ['Portapapeles', 'Guarda texto o imágenes que hayas copiado.', 'fa-clipboard'],
+      large: ['Archivo grande', 'Subida multipart con progreso y reintentos.', 'fa-layer-group'],
+      url: ['Desde enlace', 'Guarda un archivo desde una URL.', 'fa-link'],
+      file: ['Archivo', 'Sube un archivo directamente a S3.', 'fa-file-arrow-up']
+    };
+    const [name, description, icon] = descriptions[this.methods[this.methodIndex]];
+    const set = (selector, value) => { const node = this.modal.querySelector(selector); if (node) node.textContent = value; };
+    set('[data-upload-method-name]', name);
+    set('[data-upload-method-description]', description);
+    set('[data-upload-page]', (this.methodIndex + 1) + ' de ' + this.methods.length);
+    const glyph = this.modal.querySelector('[data-upload-method-icon]');
+    if (glyph) glyph.className = 'fas ' + icon;
+    const dots = this.modal.querySelector('[data-upload-dots]');
+    if (dots) Array.from(dots.children).forEach((dot, index) => dot.setAttribute('aria-current', String(index === this.methodIndex)));
+  }
+
+  showPicker() {
+    this.clipboardGeneration++;
+    this.clipboard = { image: null, text: '' };
+    for (const [selector, hidden] of [['[data-upload-picker]', false], ['[data-upload-methods]', true], ['[data-upload-back]', true]]) {
+      const node = this.modal.querySelector(selector);
+      if (node) node.hidden = hidden;
+    }
+    this.renderMethod();
+    this.setPanelStatus('Selecciona una forma de subida. El escritorio sigue disponible.', 'info');
+  }
+
+  selectMethod() {
+    const method = this.methods[this.methodIndex];
+    this.modal.querySelector('[data-upload-picker]').hidden = true;
+    this.modal.querySelector('[data-upload-methods]').hidden = false;
+    this.modal.querySelector('[data-upload-back]').hidden = false;
+    this.modal.querySelectorAll('[data-upload-method]').forEach(card => { card.hidden = card.dataset.uploadMethod !== method; });
+    this.setPanelStatus('Puedes cerrar este panel después de iniciar; la tarea seguirá.', 'info');
+    if (method === 'clipboard') this.inspectClipboard();
   }
 
   contextForButton(button) {
@@ -301,7 +445,9 @@ class ArcadeCloudUploadCenter {
   }
 
   async inspectClipboard() {
-    this.clipboard = { image: null, text: '' };
+    const generation = ++this.clipboardGeneration;
+    const clipboard = { image: null, text: '' };
+    this.clipboard = clipboard;
     const status = this.modal?.querySelector('[data-upload-clipboard-status]');
 
     if (!this.window.isSecureContext || !this.window.navigator?.clipboard?.read) {
@@ -312,19 +458,21 @@ class ArcadeCloudUploadCenter {
 
     try {
       const items = await this.window.navigator.clipboard.read();
+      if (generation !== this.clipboardGeneration) return;
       for (const item of items) {
         const types = Array.from(item.types || []);
         const imageType = types.find((type) => String(type).startsWith('image/'));
-        if (imageType && !this.clipboard.image) {
-          this.clipboard.image = await item.getType(imageType);
+        if (imageType && !clipboard.image) {
+          clipboard.image = await item.getType(imageType);
         }
-        if (types.includes('text/plain') && !this.clipboard.text) {
+        if (types.includes('text/plain') && !clipboard.text) {
           const textBlob = await item.getType('text/plain');
-          this.clipboard.text = await textBlob.text();
+          clipboard.text = await textBlob.text();
         }
       }
-      this.renderClipboard();
+      if (generation === this.clipboardGeneration) this.renderClipboard();
     } catch (error) {
+      if (generation !== this.clipboardGeneration) return;
       if (status) status.textContent = 'No se pudo leer automáticamente. Toca el área de Pegar y usa Ctrl+V / Pegar.';
       this.renderClipboard();
     }

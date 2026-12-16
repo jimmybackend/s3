@@ -244,9 +244,13 @@ webOsContract(!str_contains($paths['shell'], 'class="os-topbar"'), 'Web OS ya no
 webOsContract(str_contains($paths['shell'], 'data-node-local-label'), 'escritorio incluye etiqueta clicable del nodo local');
 webOsContract(str_contains($paths['shell'], '<span>Mis datos</span>'), 'escritorio incluye Mis datos');
 webOsContract(str_contains($paths['shell'], '<span>Aplicaciones</span>'), 'escritorio incluye Aplicaciones');
-webOsContract(str_contains($paths['shell'], '<span>Notebook</span>') && str_contains($paths['shell'], 'href="notebook.php"'), 'escritorio incluye acceso directo a Notebook');
-webOsContract(str_contains($paths['shell'], 'href="notebook.php" target="_blank" rel="noopener"'), 'Notebook abre en pestaña separada y conserva ArcadeCloud OS');
-webOsContract(str_contains($paths['shell'], '<span>Notebook</span>') && str_contains($paths['shell'], 'href="notebook.php" target="_blank" rel="noopener"'), 'Notebook permanece disponible desde el escritorio en nueva pestaña');
+webOsContract(str_contains($paths['shell'], 'data-window-open="notebookWindow"') && str_contains($paths['shell'], '<strong>Libreta</strong>'), 'Aplicaciones incluye acceso a Libreta');
+webOsContract(str_contains($paths['shell'], 'id="notebookWindow"') && str_contains($paths['shell'], 'src="notebook.php"'), 'Libreta abre en su iframe del SO');
+webOsContract(!str_contains($paths['shell'], 'class="os-desktop-icon" href="notebook.php"'), 'Libreta no ocupa acceso directo del escritorio');
+$zipPos=strpos($paths['shell'],'data-zip-manager-open');
+$videoPos=strpos($paths['shell'],'class="os-app-card is-ready" data-window-open="videoStudioWindow"');
+$notebookPos=strpos($paths['shell'],'class="os-app-card is-ready" data-window-open="notebookWindow"');
+webOsContract($zipPos!==false && $videoPos!==false && $notebookPos!==false && $zipPos<$videoPos && $videoPos<$notebookPos,'Aplicaciones ordena ZIP, Video Studio y Libreta');
 webOsContract(str_contains($paths['shell'], 'nodeKey: <?= json_encode($osPreferenceNodeKey'), 'shell entrega la identidad del nodo al gestor de apariencia');
 webOsContract(str_contains($paths['preferences_repository'], "'nodes' => []") && str_contains($paths['preferences_repository'], 'FOR UPDATE'), 'preferencias compartidas en DB se aíslan por nodo sin perder actualizaciones concurrentes');
 webOsContract(!str_contains($paths['preferences_node_resolver'], 'HTTP_HOST'), 'identidad de preferencias independiente del dominio solicitado');

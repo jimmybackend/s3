@@ -63,11 +63,23 @@ class MailCompose {
       this.contacts.value = '';
     });
     this.root.querySelector('[data-compose-save-contact]').addEventListener('click', () => this.saveContact());
+    const manage = this.root.querySelector('[data-compose-manage-contact]');
+    manage?.addEventListener('change', () => this.syncContactControls());
+    this.root.querySelector('[data-compose-edit-contact]')?.addEventListener('click', () => this.editSelectedContact());
+    this.root.querySelector('[data-compose-delete-contact]')?.addEventListener('click', () => this.deleteSelectedContact());
+    this.root.querySelector('[data-compose-cancel-contact]')?.addEventListener('click', () => this.resetContactEditor());
     this.root.querySelector('[data-compose-save-signature]').addEventListener('click', () => this.saveSignature());
     this.saveButton.addEventListener('click', () => this.flushDraft());
-    this.drive.addEventListener('toggle', () => {
-      if (this.drive.open && !this.drivePage) this.browseDrive('', 1);
+    this.root.querySelector('[data-compose-drive-open]')?.addEventListener('click', () => {
+      if (this.waiting || this.fields.account.disabled) return;
+      this.drive.showModal();
+      if (!this.drivePage) this.browseDrive('', 1);
     });
+    for (const action of ['close','done']) {
+      this.root.querySelector('[data-compose-drive-' + action + ']')?.addEventListener('click', () => this.drive.close());
+    }
+    this.root.querySelector('[data-compose-drive-home]')?.addEventListener('click', () => this.browseDrive('', 1));
+    this.root.querySelector('[data-compose-drive-filter]')?.addEventListener('input', () => this.filterDrive());
     this.driveParent.addEventListener('click', () => this.browseDrive(this.drivePage.parent, 1));
     this.driveMore.addEventListener('click', () => this.browseDrive(this.drivePage.folder, this.drivePage.page + 1));
     this.statusButton.addEventListener('click', () => this.checkStatus());
@@ -240,29 +252,100 @@ class MailCompose {
 
   async loadContacts() {
     try {
-      const items = [{email: '', display_name: 'Elige un contacto'}, ...await this.post({action: 'contacts'})];
+      this.contactItems = await this.post({action: 'contacts'});
+      const items = [{email: '', display_name: 'Elige un contacto'}, ...this.contactItems];
       this.contacts.replaceChildren(...items.map(item => {
         const option = this.document.createElement('option');
         option.value = item.email;
         option.textContent = item.display_name || item.email;
         return option;
       }));
+      const manage = this.root.querySelector('[data-compose-manage-contact]');
+      if (manage) {
+        manage.replaceChildren(...[{email:'',display_name:'Selecciona un contacto'}, ...this.contactItems].map(item => {
+          const option = this.document.createElement('option');
+          option.value = item.email;
+          option.textContent = item.email ? [item.display_name, item.email].filter(Boolean).join(' · ') : item.display_name;
+          return option;
+        }));
+        this.syncContactControls();
+      }
     } catch (error) {
-      this.feedback.textContent = error.message;
+      this.contactNotice(error.message);
+    }
+  }
+
+  contactNotice(message) {
+    const status = this.root.querySelector('[data-compose-contact-status]');
+    (status || this.feedback).textContent = message;
+  }
+
+  syncContactControls() {
+    const selected = this.root.querySelector('[data-compose-manage-contact]')?.value;
+    for (const action of ['edit','delete']) {
+      const button = this.root.querySelector('[data-compose-' + action + '-contact]');
+      if (button) button.disabled = !selected || Boolean(this.contactBusy) || Boolean(this.editingContact);
+    }
+  }
+
+  editSelectedContact() {
+    const email = this.root.querySelector('[data-compose-manage-contact]')?.value;
+    const contact = this.contactItems?.find(item => item.email === email);
+    if (!contact || this.contactBusy) return;
+    this.editingContact = email;
+    this.fields.contact_email.value = contact.email;
+    this.fields.contact_name.value = contact.display_name || '';
+    this.root.querySelector('[data-compose-save-contact]').textContent = 'Guardar cambios';
+    this.root.querySelector('[data-compose-cancel-contact]').hidden = false;
+    this.syncContactControls();
+    this.fields.contact_email.focus();
+  }
+
+  resetContactEditor() {
+    this.editingContact = null;
+    this.fields.contact_email.value = '';
+    this.fields.contact_name.value = '';
+    this.root.querySelector('[data-compose-save-contact]').textContent = 'Guardar contacto';
+    const cancel = this.root.querySelector('[data-compose-cancel-contact]');
+    if (cancel) cancel.hidden = true;
+    this.syncContactControls();
+  }
+
+  async deleteSelectedContact() {
+    const email = this.root.querySelector('[data-compose-manage-contact]')?.value;
+    if (!email || this.contactBusy || this.editingContact) return;
+    if (!this.document.defaultView?.confirm('¿Eliminar el contacto ' + email + '?')) return;
+    this.contactBusy = true;
+    this.syncContactControls();
+    try {
+      const result = await this.post({action:'delete_contact', email});
+      await this.loadContacts();
+      this.contactNotice(result.deleted ? 'Contacto eliminado.' : 'El contacto ya no existe.');
+    } catch (error) {
+      this.contactNotice(error.message);
+    } finally {
+      this.contactBusy = false;
+      this.syncContactControls();
     }
   }
 
   async saveContact() {
     const email = this.fields.contact_email.value.trim();
-    if (!email) return;
+    if (!email || this.contactBusy) return;
+    this.contactBusy = true;
+    this.syncContactControls();
     try {
-      await this.post({action: 'save_contact', email, display_name: this.fields.contact_name.value});
-      this.fields.contact_email.value = '';
-      this.fields.contact_name.value = '';
-      this.feedback.textContent = 'Contacto guardado.';
+      const payload = {action: this.editingContact ? 'edit_contact' : 'save_contact', email, display_name: this.fields.contact_name.value};
+      if (this.editingContact) payload.original_email = this.editingContact;
+      await this.post(payload);
+      this.resetContactEditor();
       await this.loadContacts();
+      this.contactNotice('Contacto guardado.');
     } catch (error) {
-      this.feedback.textContent = error.message;
+      this.contactNotice(error.message);
+    } finally {
+      this.contactBusy = false;
+      this.syncContactControls();
     }
   }
 
@@ -297,6 +380,10 @@ class MailCompose {
     try {
       const listing = await this.post({action: 'drive_files', folder, page});
       this.drivePage = listing;
+      const location = this.root.querySelector('[data-compose-drive-location]');
+      if (location) location.textContent = listing.folder ? 'Mis datos / ' + listing.folder.split('/').filter(Boolean).join(' / ') : 'Mis datos';
+      const filter = this.root.querySelector('[data-compose-drive-filter]');
+      if (page === 1 && filter) filter.value = '';
       this.driveParent.hidden = listing.parent === null;
       this.driveMore.hidden = !listing.more;
       if (page === 1) {
@@ -304,7 +391,7 @@ class MailCompose {
         this.driveFiles.replaceChildren();
       }
       for (const folder of listing.folders) {
-        const label = this.driveButton(folder.name, () => this.browseDrive(folder.prefix, 1));
+        const label = this.driveButton(folder.name, () => this.browseDrive(folder.prefix, 1), 'folder');
         this.driveFolders.append(label);
       }
       for (const file of listing.files) {
@@ -316,8 +403,9 @@ class MailCompose {
           }
           this.selectedDrive.set(file.key, file);
           this.renderDriveSelection();
-        }));
+        }, 'file'));
       }
+      this.filterDrive();
       this.driveFeedback.textContent = !listing.files.length && !listing.folders.length ? 'No hay archivos en esta página.' : '';
     } catch (error) {
       this.driveFeedback.textContent = error.message;
@@ -326,24 +414,56 @@ class MailCompose {
     }
   }
 
-  driveButton(label, action) {
+  filterDrive() {
+    const filter = this.root.querySelector('[data-compose-drive-filter]');
+    const query = (filter?.value || '').trim().toLocaleLowerCase();
+    for (const list of [this.driveFolders, this.driveFiles]) {
+      for (const row of list.children) row.hidden = !String(row.dataset.driveName || '').toLocaleLowerCase().includes(query);
+    }
+  }
+
+  driveButton(label, action, kind = '') {
     const row = this.document.createElement('li');
     const button = this.document.createElement('button');
     button.type = 'button';
     button.textContent = label;
+    if (kind) { row.dataset.driveName = label; button.dataset.driveKind = kind; }
     button.addEventListener('click', action);
     row.append(button);
     return row;
   }
 
   renderDriveSelection() {
-    this.driveSelected.replaceChildren(...[...this.selectedDrive.values()].map(file =>
-      this.driveButton('Quitar ' + file.name, () => {
-        if (this.waiting || this.fields.account.disabled) return;
-        this.selectedDrive.delete(file.key);
-        this.renderDriveSelection();
-      })
-    ));
+    for (const selector of ['[data-compose-drive-count]', '[data-compose-drive-dialog-count]']) {
+      const count = this.root.querySelector(selector);
+      if (count) count.textContent = this.selectedDrive.size + ' seleccionados';
+    }
+    const count = this.root.querySelector('[data-compose-drive-summary-count]');
+    if (count) count.textContent = '(' + this.selectedDrive.size + ')';
+    for (const selector of ['[data-compose-drive-summary]', '[data-compose-drive-dialog-summary]']) {
+      const summary = this.root.querySelector(selector);
+      if (summary) summary.hidden = this.selectedDrive.size === 0;
+    }
+    for (const list of [this.driveSelected, this.root.querySelector('[data-compose-drive-dialog-selected]')]) {
+      if (!list) continue;
+      list.replaceChildren(...[...this.selectedDrive.values()].map(file => {
+        const row = this.document.createElement('li');
+        const name = this.document.createElement('span');
+        name.textContent = file.name;
+        const remove = this.document.createElement('button');
+        remove.type = 'button';
+        remove.textContent = '×';
+        remove.setAttribute('aria-label', 'Quitar ' + file.name);
+        remove.title = 'Quitar adjunto';
+        remove.addEventListener('click', () => {
+          if (this.waiting || this.fields.account.disabled) return;
+          this.selectedDrive.delete(file.key);
+          this.renderDriveSelection();
+        });
+        row.append(name, remove);
+        return row;
+      }));
+    }
   }
 
   async loadReply(reply) {
@@ -481,4 +601,14 @@ class MailCompose {
 }
 
 const composeRoot = document.querySelector('[data-mail-submission]');
-if (composeRoot) new MailCompose(composeRoot, document).bind();
+if (composeRoot) {
+  const composer = new MailCompose(composeRoot, document);
+  composer.bind();
+  if (document.defaultView) document.defaultView.mailDrafts = {
+    list: async () => {
+      if (!await composer.flushDraft()) throw new Error('No se pudo guardar la redacción actual.');
+      return composer.post({action: 'drafts'});
+    },
+    open: id => composer.openDraft(id),
+  };
+}

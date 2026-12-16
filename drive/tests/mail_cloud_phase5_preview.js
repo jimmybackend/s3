@@ -64,5 +64,5 @@ const calls = [];
 const inboxView = fs.readFileSync('drive/mail/inbox-view.php','utf8');
 const header = html.slice(html.indexOf('<header'),html.indexOf('</header>'));
 assert.ok(!header.includes('data-mail-view="drafts"'));
-assert.ok(inboxView.includes('data-mail-view="drafts"') && inboxView.indexOf('data-mail-view="drafts"') < inboxView.indexOf('</nav>'));
+assert.ok(!inboxView.includes('data-mail-view="drafts"') && inboxView.includes('data-inbox-first') && inboxView.includes('data-inbox-last'));
 assert.ok(fs.readFileSync('drive/mail/css/mail.css','utf8').includes(':is(#mail-custom-setup,[data-mail-custom-edit])'));

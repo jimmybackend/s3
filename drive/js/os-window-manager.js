@@ -1001,6 +1001,8 @@ class ArcadeCloudDesktopRuntime {
       }
       const newer = target.closest('[data-folder-open-new]');
       if (newer) { event.preventDefault(); event.stopPropagation(); this.openExplorer(this.window.ArcadeCloudOsFolders?.activeFolder?.route || newer.dataset.folderOpenNew, { forceNew: true }); this.window.ArcadeCloudOsFolders?.hideContext?.(); }
+      const zip = target.closest('[data-zip-manager-open]');
+      if (zip) { event.preventDefault(); this.openZipManager(); return; }
       const tool = target.closest('[data-os-tool]');
       if (tool) { event.preventDefault(); this.openTool(tool.href, tool.dataset.toolTitle || tool.textContent.trim(), tool.dataset.osTool); }
     }, true);
@@ -1063,7 +1065,7 @@ class ArcadeCloudDesktopRuntime {
   }
 
   registerApplications() {
-    [['explorer',true,'dynamic','Mis datos','fa-folder-open'],['image',true,'dynamic','Imagen','fa-file-image'],['pdf',true,'dynamic','PDF','fa-file-pdf'],['text',true,'dynamic','Texto','fa-file-lines'],['audio',true,'dynamic','Audio','fa-file-audio'],['video',true,'dynamic','Video','fa-file-video'],['viewer',true,'dynamic','Archivo','fa-file'],['tool',true,'dynamic','Herramienta','fa-toolbox'],['node',false,'persistent','Mi nodo','fa-server'],['settings',false,'persistent','Configuración','fa-gear'],['links',false,'persistent','Enlaces','fa-link'],['terminal',false,'persistent','Consola servidor','fa-terminal'],['notebook',false,'persistent','Notebook','fa-book-open'],['mail',false,'persistent','Correo','fa-envelope']]
+    [['explorer',true,'dynamic','Mis datos','fa-folder-open'],['image',true,'dynamic','Imagen','fa-file-image'],['pdf',true,'dynamic','PDF','fa-file-pdf'],['text',true,'dynamic','Texto','fa-file-lines'],['audio',true,'dynamic','Audio','fa-file-audio'],['video',true,'dynamic','Video','fa-file-video'],['viewer',true,'dynamic','Archivo','fa-file'],['tool',true,'dynamic','Herramienta','fa-toolbox'],['node',false,'persistent','Mi nodo','fa-server'],['settings',false,'persistent','Configuración','fa-gear'],['links',false,'persistent','Enlaces','fa-link'],['terminal',false,'persistent','Consola servidor','fa-terminal'],['notebook',false,'persistent','Notebook','fa-book-open'],['mail',false,'persistent','Correo','fa-envelope'],['videoStudio',false,'persistent','Video Studio','fa-film']]
       .forEach(([app,multiInstance,lifecycle,title,icon]) => this.manager.registerApp(app, { multiInstance, lifecycle, title, icon }));
     this.manager.registerCloseGuard('notebook', record => this.confirmNotebookClose(record));
   }
@@ -1191,6 +1193,27 @@ class ArcadeCloudDesktopRuntime {
       this.document.addEventListener('keydown', onKey);
       dialog.querySelector('[data-os-decision="move"]')?.focus();
     });
+  }
+
+  openZipManager(selection = null) {
+    const element = this.document.createElement('section');
+    element.className = 'os-window os-tool-window';
+    element.dataset.windowTitle = 'Archive Manager';
+    element.dataset.dynamicWindow = '1';
+    element.innerHTML = '<div class="os-window-titlebar" data-window-drag-handle><div class="os-window-title"><i class="fas fa-file-archive"></i><span>Archive Manager</span></div><div class="os-window-controls"><button type="button" data-window-minimize aria-label="Minimizar"><i class="fas fa-minus"></i></button><button type="button" data-window-maximize aria-label="Maximizar"><i class="far fa-square"></i></button><button type="button" data-window-close aria-label="Cerrar"><i class="fas fa-xmark"></i></button></div></div><div class="os-window-body os-viewer-body"></div>';
+    const frame = this.document.createElement('iframe');
+    frame.className = 'os-viewer-frame';
+    frame.title = 'Archive Manager';
+    frame.src = 'zipmanager/index.php';
+    if (selection) frame.addEventListener('load', () => {
+      frame.contentWindow?.postMessage({type:'arcadecloud:zip-selection', selection}, this.window.location.origin);
+    }, {once:true});
+    element.querySelector('.os-window-body').append(frame);
+    this.document.getElementById('osDesktop')?.append(element);
+    this.manager.register(element, 'viewer', {title:'Archive Manager'});
+    this.bindWindowChrome(element);
+    this.manager.open(element);
+    return element;
   }
 
   async openTool(url, title, toolId = 'tool') {

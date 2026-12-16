@@ -61,6 +61,13 @@ final class MailSubmissionController
             $preferences->saveContact($input['email'], $input['display_name']);
             return ['saved'=>true];
         }
+        if ($input['action'] === 'edit_contact') {
+            $preferences->editContact($input['original_email'], $input['email'], $input['display_name']);
+            return ['saved'=>true];
+        }
+        if ($input['action'] === 'delete_contact') {
+            return ['deleted'=>$preferences->deleteContact($input['email'])];
+        }
         if ($input['action'] === 'signature') return ['signature'=>$preferences->signature($input['account'], $input['revision'])];
         if ($input['action'] === 'save_signature') {
             return ['signature'=>$preferences->saveSignature($input['account'], $input['revision'], $input['signature'])];
@@ -101,6 +108,11 @@ final class MailSubmissionController
             && strlen($input['folder']) <= 1024 && is_int($input['page'] ?? null) && $input['page'] >= 1 && $input['page'] <= 1000) return $input;
         if (!$multipart && $action === 'save_contact' && count($input) === 3
             && is_string($input['email'] ?? null) && is_string($input['display_name'] ?? null)) return $input;
+        if (!$multipart && $action === 'edit_contact' && count($input) === 4
+            && is_string($input['original_email'] ?? null) && is_string($input['email'] ?? null)
+            && is_string($input['display_name'] ?? null)) return $input;
+        if (!$multipart && $action === 'delete_contact' && count($input) === 2
+            && is_string($input['email'] ?? null)) return $input;
         if (!$multipart && in_array($action, ['signature','save_signature'], true)) {
             $input = $this->accountContext($input);
             if ($action === 'signature' && count($input) === 3) return $input;

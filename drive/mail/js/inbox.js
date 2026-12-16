@@ -30,6 +30,9 @@ class MailInbox {
     this.search = '';
     this.filter = 'all';
     this.initialized = false;
+    this.pageIndex = 0;
+    this.historyRows = [];
+    this.draftRows = [];
   }
 
   bind() {
@@ -44,8 +47,11 @@ class MailInbox {
     this.accountSelect.addEventListener('change', () => this.run(() => this.selectAccount()));
     this.activateButton.addEventListener('click', () => this.run(() => this.activate()));
     this.folderRefresh.addEventListener('click', () => this.run(() => this.loadFolders()));
-    this.refresh.addEventListener('click', () => this.run(() => this.historyMode ? this.loadHistory(true) : this.loadPage(true)));
-    this.more.addEventListener('click', () => this.run(() => this.historyMode ? this.loadHistory(false) : this.loadPage(false)));
+    this.refresh.addEventListener('click', () => this.run(() => this.currentView?.source === 'drafts' ? this.loadLocalDrafts() : this.historyMode ? this.loadHistory(true) : this.loadPage(true)));
+    this.more.addEventListener('click', () => this.run(() => this.navigatePage('next')));
+    for (const action of ['first','previous','last']) {
+      this.root.querySelector('[data-inbox-' + action + ']')?.addEventListener('click', () => this.run(() => this.navigatePage(action)));
+    }
     this.history?.addEventListener('click', () => this.run(() => {
       this.collapseSidebar();
       return this.loadHistory(true, null);
@@ -237,8 +243,9 @@ class MailInbox {
     const used = new Set();
     const hasDrafts = Boolean(this.document.querySelector('[data-mail-submission]'));
     const views = standard
-      .filter(([id]) => (!hasDrafts || id !== 'drafts') && (!this.unified || ['inbox','unread','read','flagged','drafts'].includes(id)))
+      .filter(([id]) => (!this.unified || ['inbox','unread','read','flagged','drafts'].includes(id)))
       .map(([id, label]) => {
+        if (id === 'drafts' && hasDrafts) return {id, label, source: 'drafts'};
         const filter = ['read','unread','flagged'].includes(id) ? id : 'all';
         const mailbox = filter === 'all' ? this.availableFolders.find(folder => folder.role === id)?.name : inbox;
         if (mailbox) {
@@ -291,10 +298,6 @@ class MailInbox {
     button.setAttribute('aria-current', String(view.id === this.currentView?.id));
     button.addEventListener('click', () => {
       this.collapseSidebar();
-      if (view.source === 'drafts') {
-        this.document.querySelector('[data-mail-view="drafts"]')?.click();
-        return;
-      }
       this.run(() => this.openFolderView(view));
     });
     const item = this.element('li');
@@ -306,6 +309,7 @@ class MailInbox {
     if (view.source === 's3') return this.loadHistory(true, view);
     this.resetFolder();
     this.setFolderView(view);
+    if (view.source === 'drafts') { this.refresh.disabled = false; await this.loadLocalDrafts(); return; }
     if (view.source === 'unavailable') {
       this.status.textContent = view.id === 'scheduled'
         ? 'Este buzón no ofrece una carpeta de mensajes programados.'
@@ -353,6 +357,11 @@ class MailInbox {
     this.more.hidden = true;
     this.beforeUid = null;
     this.uidValidity = null;
+    this.pageIndex = 0;
+    this.historyRows = [];
+    this.draftRows = [];
+    this.remoteMore = false;
+    this.updatePagination(0);
   }
 
   async loadPage(reset) {
@@ -361,11 +370,11 @@ class MailInbox {
       return;
     }
     const result = await this.requestPage(this.account, reset ? null : this.beforeUid, reset ? null : this.uidValidity);
-    if (reset) this.clearMessages();
+    if (reset) { this.clearMessages(); this.pageIndex = 0; }
     this.retainMessages(result.messages, this.account);
     this.beforeUid = result.next_before_uid;
     this.uidValidity = result.uid_validity;
-    this.more.hidden = this.beforeUid === null;
+    this.remoteMore = this.beforeUid !== null;
     this.renderPageStatus(0);
   }
 
@@ -386,6 +395,7 @@ class MailInbox {
   async loadUnified(reset) {
     if (reset) {
       this.clearMessages();
+      this.pageIndex = 0;
       this.unifiedUnavailable = 0;
       this.unifiedQueue = this.accounts.filter(account => account.status === 'ready')
         .map(account => ({account, beforeUid: null, uidValidity: null}));
@@ -407,7 +417,7 @@ class MailInbox {
         this.unifiedUnavailable++;
       }
     }
-    this.more.hidden = !this.unifiedQueue.length;
+    this.remoteMore = Boolean(this.unifiedQueue.length);
     this.renderPageStatus(this.unifiedUnavailable);
   }
 
@@ -421,7 +431,7 @@ class MailInbox {
   }
 
   retainMessages(messages, account) {
-    this.messages = [...this.messages, ...messages.map(message => ({message, account, mailbox: this.folder}))].slice(-250);
+    this.messages = [...this.messages, ...messages.map(message => ({message, account, mailbox: this.folder}))];
   }
 
   renderPageStatus(unavailable) {
@@ -438,10 +448,69 @@ class MailInbox {
     const entries = [...this.messages].sort((a, b) => direction * (
       messageDate(b.message) - messageDate(a.message) || b.message.uid - a.message.uid
     ));
+    this.updatePagination(entries.length);
+    const visible = entries.slice(this.pageIndex * 5, this.pageIndex * 5 + 5);
     const rows = this.threads.checked
-      ? this.threadGroups(entries).map(group => group.length === 1 ? this.messageRow(group[0]) : this.threadRow(group))
-      : entries.map(entry => this.messageRow(entry));
+      ? this.threadGroups(visible).map(group => group.length === 1 ? this.messageRow(group[0]) : this.threadRow(group))
+      : visible.map(entry => this.messageRow(entry));
     this.messageList.replaceChildren(...rows);
+  }
+
+  updatePagination(total) {
+    this.pageIndex = Math.max(0, Math.min(this.pageIndex, Math.max(0, Math.ceil(total / 5) - 1)));
+    const next = this.remoteMore || (this.pageIndex + 1) * 5 < total;
+    this.more.hidden = false;
+    this.more.disabled = !next;
+    for (const action of ['first','previous','last']) {
+      const button = this.root.querySelector('[data-inbox-' + action + ']');
+      if (button) button.disabled = action === 'last' ? !next : this.pageIndex === 0;
+    }
+    const label = this.root.querySelector('[data-inbox-page-label]');
+    if (label) label.textContent = total ? 'Página ' + (this.pageIndex + 1) : 'Sin mensajes';
+  }
+
+  renderCachedRows() {
+    const rows = this.historyMode ? this.historyRows : this.draftRows;
+    this.updatePagination(rows.length);
+    this.messageList.replaceChildren(...rows.slice(this.pageIndex * 5, this.pageIndex * 5 + 5));
+  }
+
+  async loadLocalDrafts() {
+    const bridge = this.document.defaultView?.mailDrafts;
+    if (!bridge) return;
+    this.pageIndex = 0;
+    this.remoteMore = false;
+    const drafts = await bridge.list();
+    this.draftRows = drafts.filter(draft => !this.account || this.unified || !draft.account || String(draft.account) === String(this.account.id)).map(draft => {
+      const row = this.element('li');
+      const button = this.element('button');
+      button.type = 'button';
+      button.append(this.element('strong', draft.subject || 'Sin asunto'), this.element('span', draft.email || ''));
+      button.addEventListener('click', () => this.run(() => bridge.open(draft.id)));
+      row.append(button);
+      return row;
+    });
+    this.renderCachedRows();
+    this.status.textContent = this.draftRows.length ? 'Borradores guardados.' : 'No hay borradores.';
+  }
+
+  async navigatePage(action) {
+    const cached = () => this.historyMode ? this.historyRows.length : this.currentView?.source === 'drafts' ? this.draftRows.length : this.messages.length;
+    const render = () => this.historyMode || this.currentView?.source === 'drafts' ? this.renderCachedRows() : this.renderMessages();
+    const fetchNext = () => this.historyMode ? this.loadHistory(false) : this.loadPage(false);
+    if (action === 'first') this.pageIndex = 0;
+    else if (action === 'previous') this.pageIndex = Math.max(0, this.pageIndex - 1);
+    else {
+      const limit = action === 'last' ? 10 : 3;
+      for (let n = 0; n < limit && this.remoteMore && (action === 'last' || cached() < (this.pageIndex + 2) * 5); n++) {
+        if (n) await this.waitBetweenRequests();
+        await fetchNext();
+      }
+      if (action === 'last') this.pageIndex = Math.max(0, Math.ceil(cached() / 5) - 1);
+      else if ((this.pageIndex + 1) * 5 < cached()) this.pageIndex++;
+    }
+    render();
+    if (action === 'last' && this.remoteMore) this.status.textContent = 'Última página cargada. Pulsa Último para continuar buscando.';
   }
 
   threadGroups(entries) {
@@ -579,7 +648,7 @@ class MailInbox {
       ? await this.request('sent_history', {before: this.historyBefore, account: this.historyView.account})
       : await this.request('history', {before: this.historyBefore});
     this.historyBefore = page.before;
-    this.more.hidden = page.before === null;
+    this.remoteMore = page.before !== null;
     for (const message of page.messages) {
       const button = this.element('button');
       button.type = 'button';
@@ -594,8 +663,9 @@ class MailInbox {
       }));
       const row = this.element('li');
       row.append(button);
-      this.messageList.append(row);
+      this.historyRows.push(row);
     }
+    this.renderCachedRows();
     this.status.textContent = this.messageList.childElementCount
       ? this.messageList.childElementCount + ' copias en vista.'
       : this.historyView ? 'Todavía no hay copias enviadas en S3 para esta cuenta.'
@@ -721,6 +791,7 @@ class MailInbox {
     this.root.dataset.mailReading = 'true';
     if (this.readerStatus) this.readerStatus.textContent = '';
     this.reader.replaceChildren(...content);
+    this.reader.parentElement?.scrollTo(0, 0);
     if (this.document.defaultView?.matchMedia('(max-width: 720px)').matches) {
       this.reader.focus({preventScroll: true});
       this.document.defaultView.scrollTo(0, 0);
@@ -735,28 +806,17 @@ class MailInbox {
 
   renderPreview(preview, message, account, mailbox) {
     this.showReader(this.element('h2', preview.headers.subject || message.subject || 'Sin asunto'));
-    const source = account ? {
-      account: account.id, revision: account.revision, mailbox, uid: message.uid, uid_validity: message.uid_validity,
-    } : {catalog_id: message.catalog_id};
-    if (account && this.archiveEnabled && !preview.hide_manual_archive) this.reader.append(this.archiveButton('Guardar correo en Email', 'archive', {...source, part_id: null}));
     if (account && preview.reply && this.document.querySelector('[data-mail-view="compose"]')) {
       this.addComposeActions(account, preview);
     }
     if (account?.status === 'ready') this.addMessageActions(preview, message, account, mailbox);
+    const details = this.element('details');
+    details.classList.add('mail-message-details');
+    details.append(this.element('summary', 'Detalles del mensaje'));
     for (const [field, label] of [['from','De'],['to','Para'],['cc','CC'],['date','Fecha']]) {
-      if (preview.headers[field]) this.reader.append(this.element('p', label + ' · ' + preview.headers[field]));
+      if (preview.headers[field]) details.append(this.element('p', label + ' · ' + preview.headers[field]));
     }
-    if (preview.html !== null) {
-      const frame = this.element('iframe');
-      frame.setAttribute('sandbox', '');
-      frame.title = 'Contenido del mensaje';
-      frame.srcdoc = '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'">' + preview.html;
-      this.reader.append(frame);
-    } else if (preview.text !== null) {
-      this.reader.append(this.element('pre', preview.text));
-    } else {
-      this.reader.append(this.element('p', 'El mensaje no tiene texto disponible para previsualizar.'));
-    }
+    if (details.childElementCount > 1) this.reader.append(details);
     if (preview.attachments.length) {
       const list = this.element('ul');
       for (const attachment of preview.attachments) {
@@ -768,14 +828,28 @@ class MailInbox {
           ? this.downloadAttachment(account, mailbox, message, attachment)
           : this.downloadHistoryAttachment(message, attachment)));
         item.append(button);
-        if (this.archiveEnabled) {
-          item.append(this.archiveButton('Guardar adjunto en Email', account ? 'archive' : 'history_archive_attachment', {
-            ...source, part_id: attachment.part_id,
-          }));
-        }
         list.append(item);
       }
-      this.reader.append(this.element('h3', 'Adjuntos'), list);
+      const attachments = this.element('details');
+      attachments.classList.add('mail-message-attachments');
+      attachments.open = true;
+      attachments.append(this.element('summary', 'Adjuntos (' + preview.attachments.length + ')'), list);
+      this.reader.append(attachments);
+    }
+    if (preview.html !== null) {
+      const frame = this.element('iframe');
+      frame.setAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
+      frame.title = 'Contenido del mensaje';
+      const textLength = (preview.text || preview.html.replace(/<[^>]*>/g, '')).trim().length;
+      const media = /<(img|table)\b/i.test(preview.html);
+      frame.setAttribute('height', String(media ? 520 : Math.min(720, Math.max(100, 60 + Math.ceil(textLength / 45) * 22))));
+      frame.setAttribute('referrerpolicy', 'no-referrer');
+      frame.srcdoc = '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src https: http:; base-uri \'none\'; form-action \'none\'">' + preview.html;
+      this.reader.append(frame);
+    } else if (preview.text !== null) {
+      this.reader.append(this.element('pre', preview.text));
+    } else {
+      this.reader.append(this.element('p', 'El mensaje no tiene texto disponible para previsualizar.'));
     }
     this.status.textContent = 'Mensaje abierto.';
   }

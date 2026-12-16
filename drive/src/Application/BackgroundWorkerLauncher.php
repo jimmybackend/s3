@@ -51,6 +51,14 @@ final class BackgroundWorkerLauncher
         $this->launch('folder_textract_worker.php', [$jobId]);
     }
 
+    public function launchZip(string $jobId): void
+    {
+        if (getenv('ARCADECLOUD_ZIP_WORKER_ENABLED')!=='1' || !preg_match('/\A[a-f0-9]{32}\z/',$jobId)) {
+            throw new RuntimeException('Worker ZIP deshabilitado o identificador inválido.');
+        }
+        $this->launch('zip_job_worker.php',[$jobId]);
+    }
+
     public function launchMaintenance(string $jobId): void
     {
         if (!preg_match('/^[a-f0-9]{32}$/', $jobId)) {

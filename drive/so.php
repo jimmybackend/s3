@@ -280,6 +280,7 @@ if ($isDrive3dNativeActions) ob_start();
   <link rel="stylesheet" href="css/compute-node-idle.css?v=<?= (int)filemtime(__DIR__ . '/css/compute-node-idle.css') ?>">
   <link rel="stylesheet" href="css/os-media-cloud.css?v=<?= (int)filemtime(__DIR__ . '/css/os-media-cloud.css') ?>">
   <link rel="stylesheet" href="mail/css/desktop.css?v=<?= (int)filemtime(__DIR__ . '/mail/css/desktop.css') ?>">
+  <link rel="stylesheet" href="video-studio/css/desktop.css?v=<?= (int)filemtime(__DIR__ . '/video-studio/css/desktop.css') ?>">
   <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
   <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.bundle.min.js"></script>
 </head>
@@ -306,11 +307,9 @@ if ($isDrive3dNativeActions) ob_start();
     </button>
 
     <?php require __DIR__ . '/mail/desktop-window.php'; ?>
+    <?php require __DIR__ . '/video-studio/desktop-window.php'; ?>
 
-    <a class="os-desktop-icon" href="notebook.php" target="_blank" rel="noopener">
-      <span class="os-icon-tile"><i class="fas fa-book-open"></i></span>
-      <span>Notebook</span>
-    </a>
+
 
     <button class="os-desktop-icon" type="button" data-window-open="federationWindow" data-open-federation>
       <span class="os-icon-tile"><i class="fas fa-globe"></i></span>
@@ -734,6 +733,9 @@ if ($isDrive3dNativeActions) ob_start();
       </div>
       <div class="os-window-body">
         <div class="os-app-grid">
+          <button type="button" class="os-app-card is-ready" data-zip-manager-open><i class="fas fa-file-archive"></i><strong>Archive Manager</strong><span>Comprimir y descomprimir en S3</span></button>
+          <button type="button" class="os-app-card is-ready" data-window-open="videoStudioWindow"><i class="fas fa-film"></i><strong>Video Studio</strong><span>Edición de video</span></button>
+          <button type="button" class="os-app-card is-ready" data-window-open="notebookWindow"><i class="fas fa-book-open"></i><strong>Libreta</strong><span>Notas y documentos</span></button>
           <a class="os-app-card is-ready" href="activity_costs.php" data-os-tool="activity-costs" data-tool-title="Actividad y costos"><i class="fas fa-receipt"></i><strong>Actividad y costos</strong><span>Consumo de tu cuenta</span></a>
           <?php if ($isSuperAdmin): ?>
           <a class="os-app-card is-ready" href="ec2.php?surface=os" data-os-tool="ec2" data-tool-title="Gestión EC2"><i class="fas fa-server"></i><strong>Gestión EC2</strong><span>Instancias y bases AWS</span></a>
@@ -1044,6 +1046,7 @@ Escribe help o usa uno de los botones disponibles.</pre>
     <div class="os-context-name" id="folderContextName">Carpeta</div>
     <button type="button" data-folder-action="open"><i class="fas fa-folder-open"></i>Abrir</button>
     <button type="button" data-folder-action="open-new"><i class="fas fa-window-restore"></i>Abrir en nueva ventana</button>
+    <button type="button" data-folder-action="zip-compress"><i class="fas fa-file-archive"></i>Comprimir archivo</button>
     <button type="button" data-folder-action="sync"><i class="fas fa-rotate"></i>Sincronizar desde S3</button>
     <button type="button" data-folder-action="create-empty-file"><i class="fas fa-file-circle-plus"></i>Nuevo archivo de texto</button>
     <button type="button" data-folder-action="create-document"><i class="fas fa-paste"></i>Crear desde texto pegado</button>
@@ -1063,6 +1066,8 @@ Escribe help o usa uno de los botones disponibles.</pre>
     <button type="button" data-file-action="open"><i class="fas fa-eye"></i><span>Abrir en ventana</span></button>
     <button type="button" data-file-action="open-tab"><i class="fas fa-arrow-up-right-from-square"></i><span>Abrir en pestaña nueva</span></button>
     <button type="button" data-file-action="open-with"><i class="fas fa-table-list"></i><span>Abrir con…</span></button>
+    <button type="button" data-file-action="zip-compress"><i class="fas fa-file-archive"></i><span>Comprimir archivo</span></button>
+    <button type="button" data-file-action="zip-extract"><i class="fas fa-folder-open"></i><span>Descomprimir en S3</span></button>
     <button type="button" data-file-action="explore-zip"><i class="fas fa-folder-open"></i><span>Explorar contenido ZIP</span></button>
     <button type="button" data-file-action="office"><i class="fas fa-file-word"></i><span>Abrir con Office</span></button>
     <button type="button" data-file-action="edit"><i class="fas fa-pen"></i>Editar texto</button>
@@ -2238,6 +2243,7 @@ Escribe help o usa uno de los botones disponibles.</pre>
     <button type="button" data-window-open="appsWindow"><i class="fas fa-shapes"></i> Aplicaciones</button>
     <button type="button" data-window-open="linksWindow"><i class="fas fa-link"></i> Enlaces</button>
     <button type="button" data-window-open="mailWindow"><i class="fas fa-envelope"></i> Correo</button>
+    <button type="button" data-window-open="videoStudioWindow"><i class="fas fa-film"></i> Video Studio</button>
     <?php if ($isSuperAdmin): ?>
     <a href="s3.php"><i class="fas fa-hard-drive"></i> Drive Clásico</a>
     <?php endif; ?>
@@ -2399,6 +2405,7 @@ Escribe help o usa uno de los botones disponibles.</pre>
   <script src="js/so-device-location.js?v=<?= (int)filemtime(__DIR__ . '/js/so-device-location.js') ?>"></script>
   <script src="js/so-appearance.js?v=<?= (int)filemtime(__DIR__ . '/js/so-appearance.js') ?>"></script>
   <script src="mail/js/desktop.js?v=<?= (int)filemtime(__DIR__ . '/mail/js/desktop.js') ?>"></script>
+  <script src="video-studio/js/desktop.js?v=<?= (int)filemtime(__DIR__ . '/video-studio/js/desktop.js') ?>"></script>
   <script src="js/os-window-manager.js?v=<?= (int)filemtime(__DIR__ . '/js/os-window-manager.js') ?>"></script>
   <script src="js/os-media-cloud.js?v=<?= (int)filemtime(__DIR__ . '/js/os-media-cloud.js') ?>"></script>
   <script src="js/file-applications.js?v=<?= (int)filemtime(__DIR__ . '/js/file-applications.js') ?>"></script>

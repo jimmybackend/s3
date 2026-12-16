@@ -1,0 +1,70 @@
+<?php
+declare(strict_types=1);
+namespace ArcadeCloud\Drive\Media\ImageEditor;
+
+use ArcadeCloud\Drive\Core\DriveApplication;
+use RuntimeException;
+
+/** Internal orchestration only; not yet exposed through an HTTP endpoint. */
+final class ImageReplacementCoordinator
+{
+    private ImageRecoveryRepository $journal;
+    public function __construct(private DriveApplication $app)
+    {
+        $this->journal=new ImageRecoveryRepository($app->db());
+    }
+
+    public function replace(int $user,string $key,string $etag,string $version,string $path,string $operation): array
+    {
+        $row=$this->app->fileRecordLocator()->requireReadableByKey($user,$key);
+        $key=(string)$row['_key'];$id=(int)$row['id_'];
+        $authorize=function()use($user,$key,$id):void{
+            $current=$this->app->fileRecordLocator()->requireReadableByKey($user,$key);
+            if((int)$current['id_']!==$id)throw new RuntimeException('La referencia del archivo cambió.',409);
+        };
+        $hash=hash_file('sha256',$path);
+        if(!$hash||$this->app->uploadCatalogRepository()->isContentBlocked($hash))throw new RuntimeException('Contenido no admitido.');
+        $service=new ImageVersionedReplacement($this->app->s3(),$this->app->bucket());
+        $saved=$service->replace($key,$etag,$version,$path,$authorize,function(array $record)use($operation,$user,$id,$hash):bool{
+            if(!hash_equals($hash,$record['sha256']))throw new RuntimeException('El contenido temporal cambió.');
+            return $this->journal->prepare($operation,$user,$id,$record);
+        });
+        $this->journal->markWritten($operation,$user,$id,$saved['version'],$saved['etag']);
+        $this->finalize($operation,$user,$id,$key);
+        return $saved;
+    }
+
+    /** Retry only catalog/thumbnail finalization; never replay an uncertain PUT. */
+    public function finalize(string $operation,int $user,int $id,string $key): void
+    {
+        $record=$this->journal->find($operation,$user,$id);
+        if(!$record||$record['State']!=='written'||$record['ObjectKey']!==$key)throw new RuntimeException('No hay una escritura confirmada para reconciliar.');
+        $row=$this->app->fileRecordLocator()->requireReadableByKey($user,$key);
+        if((int)$row['id_']!==$id)throw new RuntimeException('La referencia del archivo cambió.',409);
+        $head=$this->app->s3()->headObject(['Bucket'=>$this->app->bucket(),'Key'=>$key]);
+        if(($head['VersionId']??null)!==$record['NewVersion']||($head['ETag']??null)!==$record['NewETag']||(int)($head['ContentLength']??-1)!==(int)$record['TargetSize'])throw new RuntimeException('La versión actual cambió; requiere revisión.',409);
+        $metadata=json_decode((string)($row['Metadatos']??''),true);
+        if(!is_array($metadata)){
+            if(trim((string)($row['Metadatos']??''))!=='')throw new RuntimeException('Metadatos heredados requieren revisión.');
+            $metadata=[];
+        }
+        $metadata['hash_sha256']=$record['TargetSHA256'];
+        $metadata['image_editor_version']=$record['NewVersion'];
+        $metadata['image_editor_etag']=$record['NewETag'];
+        $json=json_encode($metadata,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
+        $size=(int)$record['TargetSize'];$route=(string)$row['Ruta'];$physical=(string)$row['Encriptado'];
+        $stmt=$this->app->db()->prepare('UPDATE FileS3 SET Tamano=?,Fecha=NOW(),Metadatos=? WHERE id_=? AND user_id_=? AND Found=1 AND Ruta=? AND Encriptado=? AND Metadatos <=> ?');
+        if(!$stmt)throw new RuntimeException('No se pudo preparar la sincronización.');
+        try{
+            $previous=$row['Metadatos'];
+            $stmt->bind_param('isiisss',$size,$json,$id,$user,$route,$physical,$previous);
+            if(!$stmt->execute())throw new RuntimeException('No se pudo sincronizar el catálogo.');
+        }finally{$stmt->close();}
+        $check=$this->app->fileRecordLocator()->requireReadableByKey($user,$key);
+        if((int)$check['id_']!==$id||(int)$check['Tamano']!==$size||($check['Metadatos']??null)!==$json)throw new RuntimeException('Catálogo pendiente de reconciliar.');
+        $this->app->thumbnailService()->invalidateForFile($user,$key);
+        $head=$this->app->s3()->headObject(['Bucket'=>$this->app->bucket(),'Key'=>$key]);
+        if(($head['VersionId']??null)!==$record['NewVersion']||($head['ETag']??null)!==$record['NewETag'])throw new RuntimeException('Versión modificada durante la sincronización.',409);
+        $this->journal->markComplete($operation,$user,$id);
+    }
+}

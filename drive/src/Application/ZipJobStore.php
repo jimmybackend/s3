@@ -152,7 +152,9 @@ final class ZipJobStore
             $plan=json_decode((string)$job['PlanJson'],true,64,JSON_THROW_ON_ERROR);
             $scope=hash('sha256',$userId."\0".$plan['destination']);
             if (count($this->rows('SELECT ScopeHash FROM ZipManagerReservations WHERE JobId=? AND ScopeHash=? FOR UPDATE',[$id,$scope]))!==1) throw new RuntimeException('Falta reserva del destino.');
-            $result=$recover($job);
+            $events=$this->rows("SELECT EventName,PayloadJson FROM ZipManagerJournal WHERE JobId=? AND EventName IN ('write_intent','object_verified') ORDER BY id LIMIT 2001",[$id]);
+            if (count($events)>2000) throw new RuntimeException('Diario excede límite.');
+            $result=$recover($job,$events);
             if (($result['confirmed']??null)!==(int)$job['TotalItems'] || (int)$job['TotalItems']<1) throw new RuntimeException('Recuperación incompleta.');
             $this->append($id,'recovery_confirmed',$result);
             if ($this->execute("UPDATE ZipManagerJobs SET Status='completed',VerifiedItems=TotalItems,CompletedAt=UTC_TIMESTAMP(),UpdatedAt=UTC_TIMESTAMP() WHERE JobId=? AND user_id_=? AND Status='recovery_required' AND WorkerToken IS NULL",[$id,$userId])!==1) throw new RuntimeException('No se pudo confirmar recuperación.');

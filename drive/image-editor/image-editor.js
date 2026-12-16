@@ -18,6 +18,12 @@ class ArcadeCloudImageEditor {
     this.shapeControls = doc.getElementById('shape-controls');
     this.shapePreview = doc.getElementById('shape-preview-canvas');
     this.shapeCommit = doc.getElementById('shape-commit');
+    this.photo = new win.ArcadeCloudImageAdjustments(this.engine);
+    this.photoControls = doc.getElementById('photo-controls');
+    this.photoPreview = doc.getElementById('photo-preview-canvas');
+    this.photoApply = doc.getElementById('photo-apply');
+    this.photoKeys = ['brightness','contrast','saturation','temperature','grayscale','sepia','invert','sharpness','blur'];
+    this.photoPending = null;
     this.doc = doc;
     this.zoom = 1;
     this.fitting = true;
@@ -63,6 +69,26 @@ class ArcadeCloudImageEditor {
       this.shapes.paint(ctx,s);this.shapeCommit.disabled=false;
     }catch(error){this.clearShape();this.status.textContent=error.message;}
   }
+  clearPhoto(reset=false) {
+    this.photoPending=null;this.photoApply.disabled=true;
+    this.photoPreview.width=1;this.photoPreview.height=1;
+    if(reset)for(const key of this.photoKeys)this.doc.getElementById('photo-'+key).value='0';
+  }
+  previewPhoto() {
+    if(!this.engine.width||this.drawPointer!==null)return;
+    try{
+      const settings=Object.fromEntries(this.photoKeys.map(key=>[key,this.doc.getElementById('photo-'+key).valueAsNumber]));
+      this.photo.render(this.photoPreview,settings,true);
+      this.photoPending=settings;
+      this.photoApply.disabled=!Object.values(settings).some(Boolean);
+    }catch(error){this.clearPhoto();this.status.textContent=error.message;}
+  }
+  applyPhoto() {
+    if(!this.photoPending||this.drawPointer!==null)return;
+    try{
+      if(this.photo.apply(this.photoPending)){this.clearPhoto(true);this.clearShape();this.syncGeometry();}
+    }catch(error){this.status.textContent=error.message;}
+  }
   applyGeometry(action) {
     if (!this.engine.width || this.drawPointer !== null) return;
     const number=id=>this.doc.getElementById(id).valueAsNumber;
@@ -76,6 +102,7 @@ class ArcadeCloudImageEditor {
       else if(action==='resize') this.engine.resize(number('resize-width'),number('resize-height'));
       else return;
       this.clearShape();
+      this.clearPhoto();
       this.syncGeometry();
       this.fit();
     } catch(error) { this.status.textContent=error.message; }
@@ -85,6 +112,8 @@ class ArcadeCloudImageEditor {
     this.layers.hidden = true;
     this.geometry.disabled = true;
     this.shapeControls.disabled = true;
+    this.photoControls.disabled = true;
+    this.clearPhoto(true);
     this.clearShape();
     this.drawingControls.disabled = true;
     this.drawing.end();
@@ -103,12 +132,16 @@ class ArcadeCloudImageEditor {
     if (this.drag?.id===event.pointerId) this.drag=null;
   }
   start() {
+    this.doc.getElementById('photo-preview').addEventListener('click',()=>this.previewPhoto());
+    this.doc.getElementById('photo-reset').addEventListener('click',()=>this.clearPhoto(true));
+    this.photoApply.addEventListener('click',()=>this.applyPhoto());
+    this.photoControls.addEventListener('input',()=>this.clearPhoto());
     this.doc.getElementById('shape-preview').addEventListener('click',()=>this.previewShape());
     this.doc.getElementById('shape-cancel').addEventListener('click',()=>this.clearShape());
     this.shapeControls.addEventListener('input',()=>this.clearShape());
     this.shapeCommit.addEventListener('click',()=>{
       if(this.drawPointer!==null)return;
-      try{if(this.shapes.commit()){this.clearShape();this.syncGeometry();}}catch(error){this.status.textContent=error.message;}
+      try{if(this.shapes.commit()){this.clearShape();this.clearPhoto();this.syncGeometry();}}catch(error){this.status.textContent=error.message;}
     });
     this.tool.addEventListener('change',()=>{this.workspace.dataset.mode=this.tool.value;});
     this.geometry.addEventListener('click', e => { const button=e.target.closest('button[data-transform]'); if(button) this.applyGeometry(button.dataset.transform); });
@@ -120,7 +153,7 @@ class ArcadeCloudImageEditor {
       if (!this.engine.width || e.button !== 0 || this.drawPointer!==null || this.drag) return;
       if (this.tool.value!=='pan') {
         if (this.drawing.begin(this.engine.point(e.clientX,e.clientY),this.drawingSettings())) {
-          this.drawPointer=e.pointerId;this.workspace.setPointerCapture(e.pointerId);
+          this.clearPhoto();this.drawPointer=e.pointerId;this.workspace.setPointerCapture(e.pointerId);
         }
         return;
       }
@@ -147,6 +180,7 @@ class ArcadeCloudImageEditor {
         this.geometry.disabled = false;
         this.drawingControls.disabled = false;
         this.shapeControls.disabled = false;
+        this.photoControls.disabled = false;
         this.doc.getElementById('shape-width').value=String(Math.min(100,this.engine.width));
         this.doc.getElementById('shape-height').value=String(Math.min(100,this.engine.height));
         this.syncGeometry();

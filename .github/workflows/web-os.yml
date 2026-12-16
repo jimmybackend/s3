@@ -67,6 +67,7 @@ on:
       - 'drive/tests/image_canvas_functional.js'
       - 'drive/tests/image_drawing_functional.js'
       - 'drive/tests/image_shapes_functional.js'
+      - 'drive/tests/image_adjustments_functional.js'
       - 'drive/src/Http/Controller/ImageEditorSourceController.php'
       - 'drive/tests/web_os_file_applications_functional.js'
       - 'drive/tests/os_image_window_fit.test.js'
@@ -189,6 +190,7 @@ on:
       - 'drive/tests/image_canvas_functional.js'
       - 'drive/tests/image_drawing_functional.js'
       - 'drive/tests/image_shapes_functional.js'
+      - 'drive/tests/image_adjustments_functional.js'
       - 'drive/src/Http/Controller/ImageEditorSourceController.php'
       - 'drive/tests/web_os_file_applications_functional.js'
       - 'drive/tests/os_image_window_fit.test.js'
@@ -276,6 +278,8 @@ jobs:
           node drive/tests/image_drawing_functional.js
           node --check drive/image-editor/image-shapes.js
           node drive/tests/image_shapes_functional.js
+          node --check drive/image-editor/image-adjustments.js
+          node drive/tests/image_adjustments_functional.js
           php drive/tests/node_image_capabilities_smoke.php
           php -l drive/src/Media/ImageEditor/ImageFormatRegistry.php
           php drive/tests/image_format_registry_smoke.php

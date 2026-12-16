@@ -128,7 +128,7 @@ final class MediaProcessingService
             $total += $bytes;
             $music['key'] = (string)$record['_key'];
         }
-        $parameters = ['music'=>$music,'keys' => $keys, 'edits' => $plan['edits'], 'transition' => $plan['transition'], 'seconds' => $plan['seconds']];
+        $parameters = ['quality'=>$plan['quality'],'music'=>$music,'keys' => $keys, 'edits' => $plan['edits'], 'transition' => $plan['transition'], 'seconds' => $plan['seconds']];
         $admitted = $this->node->admitWork(
             $userId,
             $this->boolValue($input['authorize_node_start'] ?? false),

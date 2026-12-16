@@ -41,7 +41,7 @@ class ArcadeCloudImageEditor {
     const pending=!!this.exportPending;
     for(const id of ['export-name','export-format','export-quality','export-annotations'])this.doc.getElementById(id).disabled=pending||this.exportBusy;
     const save=this.doc.getElementById('export-save');
-    save.disabled=this.exportBusy;save.textContent=pending?'Reintentar misma copia':'Guardar copia en Mis datos';
+    save.disabled=this.exportBusy;save.textContent=pending?'Reintentar misma copia':'Guardar copia en esta carpeta';
     this.doc.getElementById('export-discard').disabled=!pending||this.exportBusy;
   }
   async saveCopy() {
@@ -52,7 +52,7 @@ class ArcadeCloudImageEditor {
       if(!this.exportPending){
         if(this.shapes.draft||this.photoPending)throw new Error('Confirma o cancela los ajustes y figuras pendientes.');
         if(!this.exportControls.dataset.csrf)throw new Error('Recarga el Drive para renovar la sesión.');
-        if(!this.window.confirm('¿Guardar una copia raster estática en Mis datos? No se conservan animaciones, capas originales ni necesariamente EXIF/ICC. El original no cambia.'))return;
+        if(!this.window.confirm('¿Guardar una copia raster estática en la misma carpeta con el prefijo copia-? No se conservan animaciones, capas originales ni necesariamente EXIF/ICC. El original no cambia.'))return;
         const mime=el('export-format').value,name=el('export-name').value;
         const bytes=new Uint8Array(16);this.window.crypto.getRandomValues(bytes);
         const requestId=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
@@ -69,7 +69,7 @@ class ArcadeCloudImageEditor {
       const result=await response.json();
       if(!response.ok||result.ok!==true||typeof result.name!=='string'||typeof result.key!=='string'||!result.key)throw new Error('No se confirmó el guardado. Puedes reintentar la misma solicitud.');
       this.exportPending=null;
-      this.exportStatus.textContent='Copia guardada en Mis datos: '+result.name;
+      this.exportStatus.textContent='Copia guardada en la carpeta de origen: '+result.name;
     }catch(error){this.exportStatus.textContent=this.exportPending?'Guardado no confirmado. Reintenta la misma copia; no se modifica el original.':error.message;}
     finally{this.exportBusy=false;this.updateExport();}
   }

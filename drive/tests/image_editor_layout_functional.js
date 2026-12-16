@@ -1,0 +1,18 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {ArcadeCloudImageEditor}=require('../image-editor/image-editor.js');
+const editor=Object.create(ArcadeCloudImageEditor.prototype);
+Object.assign(editor,{engine:{width:1680,height:932},workspace:{clientWidth:830,clientHeight:0},zoom:1,setZoom(value,fit){this.zoom=value;this.fitting=fit;}});
+editor.fit();assert.equal(editor.zoom,1,'hidden workspace must not collapse zoom');
+editor.workspace.clientHeight=300;editor.fit();assert.equal(editor.zoom,300/932);assert.equal(editor.fitting,true);
+editor.workspace.clientHeight=700;editor.fit();assert.equal(editor.zoom,830/1680);
+const html=fs.readFileSync(require.resolve('../image-editor/index.php'),'utf8');
+assert.match(html,/class="editor-toolbar"/);
+assert.match(html,/class="editor-panels"/);
+assert.match(html,/id="workspace"/);
+for(const id of ['drawing-controls','history-controls','export-controls','geometry-controls','shape-controls','photo-controls','zoom-fit'])assert.equal(html.split('id="'+id+'"').length,2,id+' must remain unique');
+assert.equal((html.match(/name="editor-panel"/g)||[]).length,4);
+const apps=fs.readFileSync(require.resolve('../js/file-applications.js'),'utf8');
+assert.match(apps,/application === 'image' \|\| application === 'image-editor' \|\| application === 'text' \|\| application === 'pdf'/);
+console.log('Image editor layout contracts passed.');

@@ -23,7 +23,7 @@ final class ZipCompressionPublisher
         $name=$plan['name']??'';
         $basename=$plan['basename']??'';
         if (!is_string($name) || !preg_match('//u',$name) || strlen($name)>180 || trim($name," .")!==$name
-            || !str_ends_with(strtolower($name),'.zip') || preg_match('/[\x00-\x1f\x7f]/',$name)
+            || ArchiveFormat::output($name)!==($plan['format']??'zip') || preg_match('/[\x00-\x1f\x7f]/',$name)
             || strpbrk($name,'\\/:*?"<>|')!==false || !is_string($basename)
             || !preg_match('/\Af_[a-f0-9]{16}-(.+)\z/u',$basename,$match) || $match[1]!==$name
             || ($plan['key']??null)!==$route.$basename) throw new RuntimeException('Nombre de destino inválido.');

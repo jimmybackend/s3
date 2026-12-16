@@ -137,6 +137,30 @@ final class ZipJobStore
         });
     }
 
+
+    /** Only stopped workers with a persisted reservation may be reconciled.
+     *  Caller performs the complete S3/catalog inspection inside this transaction.
+     */
+    public function reconcileStopped(int $userId,string $id,callable $recover): array
+    {
+        $this->id($id);
+        $result=[];
+        $this->transaction(function () use ($userId,$id,$recover,&$result): void {
+            $rows=$this->rows("SELECT JobId FROM ZipManagerJobs WHERE user_id_=? AND JobId=? AND Status='recovery_required' AND WorkerToken IS NULL AND LeaseUntil IS NULL FOR UPDATE",[$userId,$id]);
+            if (count($rows)!==1) throw new RuntimeException('Trabajo no disponible para recuperación.');
+            $job=$this->getForUser($userId,$id);
+            $plan=json_decode((string)$job['PlanJson'],true,64,JSON_THROW_ON_ERROR);
+            $scope=hash('sha256',$userId."\0".$plan['destination']);
+            if (count($this->rows('SELECT ScopeHash FROM ZipManagerReservations WHERE JobId=? AND ScopeHash=? FOR UPDATE',[$id,$scope]))!==1) throw new RuntimeException('Falta reserva del destino.');
+            $result=$recover($job);
+            if (($result['confirmed']??null)!==(int)$job['TotalItems'] || (int)$job['TotalItems']<1) throw new RuntimeException('Recuperación incompleta.');
+            $this->append($id,'recovery_confirmed',$result);
+            if ($this->execute("UPDATE ZipManagerJobs SET Status='completed',VerifiedItems=TotalItems,CompletedAt=UTC_TIMESTAMP(),UpdatedAt=UTC_TIMESTAMP() WHERE JobId=? AND user_id_=? AND Status='recovery_required' AND WorkerToken IS NULL",[$id,$userId])!==1) throw new RuntimeException('No se pudo confirmar recuperación.');
+            $this->execute('DELETE FROM ZipManagerReservations WHERE JobId=?',[$id]);
+        });
+        return $result;
+    }
+
     private function transition(string $id,string $token,string $sets,string $condition,array $args): void
     {
         $this->id($id);$this->id($token);

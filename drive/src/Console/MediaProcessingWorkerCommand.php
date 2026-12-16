@@ -299,6 +299,7 @@ final class MediaProcessingWorkerCommand
             }
             $this->diagnosticStage='Composición multimedia';
             $render=\ArcadeCloud\Drive\Media\VideoStudioVisualRenderer::apply($render,$timeline['visuals'],$visualInputs,$width,$height,$fps);
+            $render=\ArcadeCloud\Drive\Media\VideoStudioTextRenderer::foreground($render,$timeline['foreground'],$height,$workDir);
             $out = $workDir . '/joined.mp4';
             $mode = 'transcode';
             $this->jobs->progress($jobId, 10);

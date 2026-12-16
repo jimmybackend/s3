@@ -32,6 +32,7 @@ class ArcadeCloudImageEditor {
     this.exportStatus=doc.getElementById('export-status');
     this.exportPending=null;this.exportBusy=false;
     this.sourceVersion=null;this.sourceObjectUrl=null;
+    this.originalPending=null;this.originalReloadRequired=false;
     this.doc = doc;
     this.zoom = 1;
     this.fitting = true;
@@ -43,6 +44,59 @@ class ArcadeCloudImageEditor {
     const save=this.doc.getElementById('export-save');
     save.disabled=this.exportBusy;save.textContent=pending?'Reintentar misma copia':'Guardar copia en Mis datos';
     this.doc.getElementById('export-discard').disabled=!pending||this.exportBusy;
+    this.updateOriginal();
+  }
+  updateOriginal() {
+    const el=id=>this.doc.getElementById(id);
+    if(!el('export-original'))return;
+    const v=this.sourceVersion;
+    const eligible=this.exportControls.dataset.originalPilot==='1'&&!!this.engine.width&&!!v&&v.kind==='raster_candidate'&&['image/png','image/jpeg','image/webp'].includes(v.mime)&&!!v.etag&&!!v.versionId&&v.versionId!=='null';
+    const blocked=this.exportBusy||!!this.exportPending||!!this.originalPending||this.originalReloadRequired;
+    el('export-original').disabled=!eligible||blocked;
+    el('export-restore').disabled=!eligible||blocked;
+    el('export-reconcile').disabled=this.exportBusy||!!this.exportPending||this.exportControls.dataset.originalPilot!=='1';
+    el('export-reload').disabled=this.exportBusy||(!this.originalReloadRequired&&!this.originalPending);
+  }
+  async originalAction(mode) {
+    if(this.exportBusy||this.exportPending||!this.engine.width||this.drawPointer!==null||this.history.pending)return;
+    const el=id=>this.doc.getElementById(id);
+    if(this.exportControls.dataset.originalPilot!=='1'||!this.exportControls.dataset.csrf)return;
+    const v=this.sourceVersion, key=new URL(this.image.dataset.source,this.window.location.href).searchParams.get('key');
+    const prior=el('export-operation').value.trim();
+    if(!key)return;
+    if(mode==='reconcile'){
+      if(!/^[a-f0-9]{32}$/.test(prior)){this.exportStatus.textContent='Introduce el identificador de operación.';return;}
+    }else{
+      if(this.originalPending||this.originalReloadRequired||!v||v.kind!=='raster_candidate'||!['image/png','image/jpeg','image/webp'].includes(v.mime)||!v.etag||!v.versionId||v.versionId==='null')return;
+      if(this.shapes.draft||this.photoPending){this.exportStatus.textContent='Confirma o cancela los ajustes pendientes.';return;}
+      if(mode==='restore'&&!/^[a-f0-9]{32}$/.test(prior)){this.exportStatus.textContent='Introduce el identificador del respaldo.';return;}
+      if(!this.window.confirm(mode==='restore'?'¿Recuperar los bytes anteriores como una nueva versión? Se perderán las ediciones locales al recargar.':'¿Sustituir el original en el mismo formato? Se conservará una versión anterior según la retención S3; pueden perderse metadatos EXIF/ICC.'))return;
+    }
+    this.exportBusy=true;this.updateExport();
+    let sent=false;
+    try{
+      const form=new FormData();
+      let operation=prior;
+      if(mode!=='reconcile'){
+        const bytes=new Uint8Array(16);this.window.crypto.getRandomValues(bytes);
+        operation=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+        form.append('etag',v.etag);form.append('version_id',v.versionId);
+        if(mode==='restore')form.append('prior_operation',prior);
+        else form.append('image',await this.exporter.compose(v.mime,el('export-quality').valueAsNumber/100,el('export-annotations').checked),'export');
+        this.originalPending=operation;
+        el('export-operation').value=operation;
+      }
+      form.append('mode',mode);form.append('key',key);form.append('request_id',operation);
+      this.exportStatus.textContent='Procesando operación '+operation+'…';
+      sent=true;
+      const response=await this.window.fetch('save.php',{method:'POST',credentials:'same-origin',redirect:'error',headers:{'X-Drive-CSRF':this.exportControls.dataset.csrf},body:form});
+      const result=await response.json();
+      if(!response.ok||result.ok!==true||result.operation!==operation)throw new Error('Operación no confirmada.');
+      this.originalPending=null;this.originalReloadRequired=true;
+      this.exportStatus.textContent='Operación confirmada: '+operation+'. Conserva el identificador y recarga la imagen antes de editar el original otra vez.';
+    }catch(error){
+      this.exportStatus.textContent=sent?'Resultado no confirmado. Conserva el identificador y consulta la operación; no repitas la escritura.':error.message;
+    }finally{this.exportBusy=false;this.updateExport();}
   }
   async saveCopy() {
     if(this.exportBusy||!this.engine.width||this.drawPointer!==null||this.history.pending)return;
@@ -217,6 +271,12 @@ class ArcadeCloudImageEditor {
   }
   start() {
     this.doc.getElementById('export-save').addEventListener('click',()=>this.saveCopy());
+    for(const [id,mode] of [['export-original','original'],['export-reconcile','reconcile'],['export-restore','restore']]){
+      this.doc.getElementById(id)?.addEventListener('click',()=>this.originalAction(mode));
+    }
+    this.doc.getElementById('export-reload')?.addEventListener('click',()=>{
+      if(!this.exportBusy&&this.window.confirm('¿Recargar la imagen? Conserva antes el identificador de operación. Se perderán los cambios locales.'))this.window.location.reload();
+    });
     this.doc.getElementById('export-discard').addEventListener('click',()=>{
       if(this.exportBusy||!this.exportPending)return;
       if(this.window.confirm('El servidor podría haber guardado la copia. ¿Descartar el reintento local?')){

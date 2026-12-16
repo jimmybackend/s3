@@ -14,12 +14,27 @@ final class ImageReplacementCoordinator
         $this->journal=new ImageRecoveryRepository($app->db());
     }
 
+    private function requirePilotScope(int $user, string $key): void
+    {
+        if (getenv('ARCADECLOUD_IMAGE_ORIGINAL_ENABLED') !== '1'
+            || $user !== 1 || !str_starts_with($key, 'Data/')
+            || preg_match('~(?:^|/)(?:\.{1,2})(?:/|$)~', $key)
+            || str_contains($key, '\\') || str_contains($key, '//')) {
+            throw new RuntimeException('Sustitución de originales no habilitada para este archivo.', 403);
+        }
+    }
+
     public function replace(int $user,string $key,string $etag,string $version,string $path,string $operation): array
     {
         $row=$this->app->fileRecordLocator()->requireReadableByKey($user,$key);
         $key=(string)$row['_key'];$id=(int)$row['id_'];
+        $this->requirePilotScope($user,$key);
+        if (trim((string)($row['Metadatos']??''))!=='' && !is_array(json_decode((string)$row['Metadatos'],true))) {
+            throw new RuntimeException('Metadatos heredados requieren revisión.');
+        }
         $authorize=function()use($user,$key,$id):void{
             $current=$this->app->fileRecordLocator()->requireReadableByKey($user,$key);
+            $this->requirePilotScope($user,(string)$current['_key']);
             if((int)$current['id_']!==$id)throw new RuntimeException('La referencia del archivo cambió.',409);
         };
         $hash=hash_file('sha256',$path);
@@ -40,6 +55,7 @@ final class ImageReplacementCoordinator
     {
         $row=$this->app->fileRecordLocator()->requireReadableByKey($user,$key);
         $key=(string)$row['_key'];$id=(int)$row['id_'];
+        $this->requirePilotScope($user,$key);
         $record=$this->journal->find($operation,$user,$id);
         if(!$record||$record['ObjectKey']!==$key)throw new RuntimeException('Operación no encontrada.');
         if($record['State']==='complete')return;
@@ -73,6 +89,7 @@ final class ImageReplacementCoordinator
     {
         $row=$this->app->fileRecordLocator()->requireReadableByKey($user,$key);
         $key=(string)$row['_key'];$id=(int)$row['id_'];
+        $this->requirePilotScope($user,$key);
         $record=$this->journal->find($priorOperation,$user,$id);
         if(!$record||$record['ObjectKey']!==$key||$record['State']!=='complete')throw new RuntimeException('Respaldo no disponible.');
         $request=['Bucket'=>$this->app->bucket(),'Key'=>$key,'VersionId'=>$record['PreviousVersion'],'IfMatch'=>$record['PreviousETag']];
@@ -100,6 +117,7 @@ final class ImageReplacementCoordinator
     /** Retry only catalog/thumbnail finalization; never replay an uncertain PUT. */
     public function finalize(string $operation,int $user,int $id,string $key): void
     {
+        $this->requirePilotScope($user,$key);
         $record=$this->journal->find($operation,$user,$id);
         if(!$record||$record['State']!=='written'||$record['ObjectKey']!==$key)throw new RuntimeException('No hay una escritura confirmada para reconciliar.');
         $row=$this->app->fileRecordLocator()->requireReadableByKey($user,$key);

@@ -1,4 +1,5 @@
-(() => {
+class ArcadeCloudVideoStudio {
+  constructor() {
   'use strict';
   const $ = id => document.getElementById(id);
   const clips = [];
@@ -342,4 +343,6 @@
   $('transition').addEventListener('change', () => {draw();changed();}); $('seconds').addEventListener('input', () => {draw();changed();});
   $('consent').addEventListener('change', updateAvailability); $('check').addEventListener('click', checkNode); $('render').addEventListener('click', render);
   invalidateNode(); draw(); loadCatalog();
-})();
+  }
+}
+new ArcadeCloudVideoStudio();

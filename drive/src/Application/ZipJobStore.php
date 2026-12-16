@@ -109,7 +109,7 @@ final class ZipJobStore
             default=>throw new RuntimeException('Evento ZIP inválido.')
         };
         $this->transaction(function () use ($id,$token,$event,$data,$sets): void {
-            $this->transition($id,$token,$sets,"Status='publishing'".($event==='object_verified'?' AND VerifiedItems<TotalItems':''),[]);
+            $this->transition($id,$token,$sets,"Status='publishing'".($event==='object_verified'?' AND WriteStarted=1 AND VerifiedItems<TotalItems':($event==='catalog_committed'?' AND VerifiedItems=TotalItems':'')),[]);
             $this->append($id,$event,$data);
         });
     }
@@ -126,6 +126,8 @@ final class ZipJobStore
     public function stop(string $id,string $token): void
     {
         $this->transaction(function () use ($id,$token): void {
+            $locked=$this->rows("SELECT JobId FROM ZipManagerJobs WHERE JobId=? AND WorkerToken=? AND LeaseUntil>=UTC_TIMESTAMP() FOR UPDATE",[$id,$token]);
+            if (count($locked)!==1) throw new RuntimeException('Worker sin lease válido.');
             $job=$this->ownedWorker($id,$token);
             $stage=$this->rows("SELECT id FROM ZipManagerJournal WHERE JobId=? AND EventName='stage_intent' LIMIT 1",[$id]);
             $status=$stage || (int)$job['WriteStarted']!==0 ? 'recovery_required' : ($job['Status']==='cancel_requested'?'cancelled':'failed');

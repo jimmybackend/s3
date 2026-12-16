@@ -28,10 +28,43 @@ final class ImageReplacementCoordinator
         $saved=$service->replace($key,$etag,$version,$path,$authorize,function(array $record)use($operation,$user,$id,$hash):bool{
             if(!hash_equals($hash,$record['sha256']))throw new RuntimeException('El contenido temporal cambió.');
             return $this->journal->prepare($operation,$user,$id,$record);
-        });
+        },$operation);
         $this->journal->markWritten($operation,$user,$id,$saved['version'],$saved['etag']);
         $this->finalize($operation,$user,$id,$key);
         return $saved;
+    }
+
+    /** Confirm an ambiguous write without repeating PUT. Only adopts the current
+     * version if its operation marker, byte count and actual digest agree. */
+    public function reconcile(int $user,string $key,string $operation): void
+    {
+        $row=$this->app->fileRecordLocator()->requireReadableByKey($user,$key);
+        $key=(string)$row['_key'];$id=(int)$row['id_'];
+        $record=$this->journal->find($operation,$user,$id);
+        if(!$record||$record['ObjectKey']!==$key)throw new RuntimeException('Operación no encontrada.');
+        if($record['State']==='complete')return;
+        if($record['State']==='prepared'){
+            $request=['Bucket'=>$this->app->bucket(),'Key'=>$key];
+            $head=$this->app->s3()->headObject($request);
+            $version=$head['VersionId']??'';$etag=$head['ETag']??'';
+            if(!$version||$version==='null'||!$etag||$version===$record['PreviousVersion']
+                ||($head['Metadata']['arcadecloud-image-operation']??null)!==$operation
+                ||($head['Metadata']['arcadecloud-sha256']??null)!==$record['TargetSHA256']
+                ||(int)($head['ContentLength']??-1)!==(int)$record['TargetSize'])throw new RuntimeException('Resultado incierto; requiere revisión manual.',409);
+            $object=$this->app->s3()->getObject($request+['VersionId'=>$version,'IfMatch'=>$etag,'@http'=>['stream'=>true]]);
+            $body=$object['Body'];$count=0;$hash=hash_init('sha256');
+            try{
+                if(($object['VersionId']??null)!==$version||($object['ETag']??null)!==$etag)throw new RuntimeException('Versión no verificable.');
+                while(!$body->eof()){
+                    $chunk=$body->read(8192);
+                    if($chunk===''||($count+=strlen($chunk))>(int)$record['TargetSize'])throw new RuntimeException('Lectura incompleta.');
+                    hash_update($hash,$chunk);
+                }
+            }finally{$body->close();}
+            if($count!==(int)$record['TargetSize']||!hash_equals($record['TargetSHA256'],hash_final($hash)))throw new RuntimeException('Huella de recuperación incompatible.');
+            $this->journal->markWritten($operation,$user,$id,$version,$etag);
+        }
+        $this->finalize($operation,$user,$id,$key);
     }
 
     /** Retry only catalog/thumbnail finalization; never replay an uncertain PUT. */

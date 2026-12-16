@@ -23,6 +23,7 @@
       !Number.isFinite(seconds) || seconds < 0.1 || seconds > 2 || !node || node.configured !== true ||
       (!['running','pending'].includes(node.state) && !authorized);
     $('check').disabled = checking || busy;
+    projectControls();
   }
   function invalidateNode() {
     revision++; node = null; $('consent').checked = false; $('consent-wrap').hidden = true;
@@ -38,7 +39,7 @@
       const controls = document.createElement('div'); controls.className = 'tools';
       const left = button('←', () => move(i, -1)), right = button('→', () => move(i, 1));
       left.disabled = i === 0 || busy; right.disabled = i === clips.length - 1 || busy;
-      const remove = button('Quitar', () => { if (busy) return; stopPreview(); clips.splice(i, 1); invalidateNode(); draw(); }); remove.disabled = busy;
+      const remove = button('Quitar', () => { if (busy) return; stopPreview(); clips.splice(i, 1); invalidateNode(); draw(); changed(); }); remove.disabled = busy;
       controls.append(left, right, button('Ver', () => { sequence = null; preview(clip, true); }), remove);
       card.append(img, title, meta, controls); host.append(card);
     });
@@ -50,12 +51,12 @@
   }
   function move(i, delta) {
     if (busy || i + delta < 0 || i + delta >= clips.length) return;
-    stopPreview(); [clips[i], clips[i+delta]] = [clips[i+delta], clips[i]]; invalidateNode(); draw();
+    stopPreview(); [clips[i], clips[i+delta]] = [clips[i+delta], clips[i]]; invalidateNode(); draw(); changed();
   }
   function add(item) {
     if (busy) return;
     if (clips.length >= 40 || !Number.isFinite(item.bytes) || item.bytes <= 0 || total() + item.bytes > 1073741824) { status('Límite de 40 escenas y 1 GB con tamaño conocido.'); return; }
-    clips.push({key:item.key,name:item.name,bytes:item.bytes}); invalidateNode(); draw(); status('Escena agregada.');
+    clips.push({key:item.key,name:item.name,bytes:item.bytes}); invalidateNode(); draw(); changed(); status('Escena agregada.');
   }
   async function loadCatalog() {
     const token = ++catalogRequest; $('catalog').textContent = 'Consultando catálogo…';
@@ -126,12 +127,124 @@
     } catch(e) { status(e.message); }
     finally { busy = false; invalidateNode(); draw(); }
   }
+
+  let projectId = '', projectEtag = '', savedSnapshot = '', projectTimer = null, projectSaving = null, projectSwitching = false, autoBlocked = false;
+  const projectStatus = message => { $('project-status').textContent = message; };
+  const snapshot = () => JSON.stringify({name:$('project-name').value.trim(),keys:clips.map(c=>c.key),transition:$('transition').value,seconds:Number($('seconds').value)});
+  const dirty = () => snapshot() !== savedSnapshot;
+  function projectControls() {
+    const locked = projectSwitching || busy || !!projectSaving;
+    for (const id of ['project-new','project-save','project-copy','project-open','project-load']) $(id).disabled = locked;
+  }
+  function scheduleSave() {
+    clearTimeout(projectTimer);
+    if (!dirty() || !$('project-auto').checked || autoBlocked || projectSwitching || projectSaving || busy) return;
+    projectTimer = setTimeout(() => saveProject(false, true), 2500);
+  }
+  function changed() {
+    if (dirty() && !projectSaving && !projectSwitching) projectStatus(autoBlocked ? 'Cambios sin guardar. Pulsa Guardar para reintentar.' : 'Cambios pendientes de guardar.');
+    scheduleSave();
+  }
+  async function saveProject(copy = false, automatic = false) {
+    if (projectSaving || projectSwitching || busy) return false;
+    clearTimeout(projectTimer);
+    if (automatic && (!dirty() || !$('project-auto').checked || autoBlocked)) return true;
+    let payload = JSON.parse(snapshot());
+    if (copy) {
+      const name = window.prompt('Nombre de la copia', payload.name + ' (copia)');
+      if (name === null) return false;
+      payload.name = name.trim();
+    }
+    if (!payload.name || !Number.isFinite(payload.seconds) || payload.seconds < 0.1 || payload.seconds > 2) {
+      projectStatus('Indica un nombre y una duración de transición válidos.'); return false;
+    }
+    const before = snapshot();
+    payload.id = copy ? '' : projectId;
+    payload.etag = copy ? '' : projectEtag;
+    let success = false;
+    projectSaving = (async () => {
+      try {
+        const result = await request('projects.php',{method:'POST',headers:{'Content-Type':'application/json','X-Drive-CSRF':document.body.dataset.csrf},body:JSON.stringify(payload)});
+        if (result.ok !== true || !result.project?.id || !result.etag) throw new Error('El servidor no confirmó el guardado.');
+        projectId = result.project.id; projectEtag = result.etag;
+        if (copy && snapshot() === before) $('project-name').value = result.project.name;
+        savedSnapshot = JSON.stringify({name:result.project.name,keys:result.project.keys,transition:result.project.transition,seconds:Number(result.project.seconds)});
+        autoBlocked = false; success = true;
+        projectStatus(dirty() ? 'Guardado; hay modificaciones más recientes pendientes.' : 'Guardado en S3.');
+        return true;
+      } catch(e) { autoBlocked = true; projectStatus('No guardado: ' + e.message); return false; }
+    })();
+    projectControls(); projectStatus('Guardando en S3…');
+    try { return await projectSaving; }
+    finally { projectSaving = null; projectControls(); if (success) scheduleSave(); }
+  }
+  async function mayReplace() {
+    if (projectSaving) await projectSaving;
+    if (!dirty()) return true;
+    if (window.confirm('Hay cambios sin guardar. ¿Guardarlos antes de continuar?')) {
+      const saved = await saveProject(); return saved && !dirty();
+    }
+    return window.confirm('¿Descartar los cambios sin guardar?');
+  }
+  function applyProject(p, etag) {
+    stopPreview(); clearTimeout(projectTimer);
+    projectId = p?.id || ''; projectEtag = etag || '';
+    clips.splice(0, clips.length, ...(p?.clips || []));
+    $('project-name').value = p?.name || 'Sin título'; $('transition').value = p?.transition || 'none';
+    $('seconds').value = String(p?.seconds ?? 0.5);
+    savedSnapshot = snapshot(); autoBlocked = false; $('project-picker').hidden = true;
+    invalidateNode(); draw(); projectStatus(p ? 'Proyecto recuperado de S3.' : 'Proyecto nuevo, aún no guardado.');
+  }
+  async function openPicker() {
+    if (projectSwitching || projectSaving || busy) return;
+    projectSwitching = true; projectControls(); projectStatus('Consultando proyectos…');
+    try {
+      const result = await request('projects.php');
+      const select = $('project-list'); select.replaceChildren();
+      for (const p of result.projects || []) {
+        const option = document.createElement('option'); option.value = p.id;
+        option.textContent = (p.name || ('Proyecto ' + p.id.slice(0,8))) + ' · ' + p.updated_at;
+        select.append(option);
+      }
+      $('project-picker').hidden = false; projectStatus(select.options.length ? 'Selecciona un proyecto guardado.' : 'Todavía no tienes proyectos guardados.');
+    } catch(e) { projectStatus(e.message); }
+    finally { projectSwitching = false; projectControls(); scheduleSave(); }
+  }
+  async function loadSelected() {
+    const id = $('project-list').value;
+    if (!id || projectSwitching || busy || !(await mayReplace())) return;
+    const before = snapshot();
+    projectSwitching = true; clearTimeout(projectTimer); projectControls();
+    try {
+      const result = await request('projects.php?' + new URLSearchParams({id}));
+      if (result.ok !== true || !result.project || !result.etag) throw new Error('Proyecto inválido.');
+      if (snapshot() !== before) throw new Error('El editor cambió durante la apertura; vuelve a intentarlo.');
+      applyProject(result.project,result.etag);
+    } catch(e) { projectStatus('No se abrió: ' + e.message); }
+    finally { projectSwitching = false; projectControls(); scheduleSave(); }
+  }
+  $('project-new').addEventListener('click', async () => { if (!projectSwitching && !busy && await mayReplace()) applyProject(null,''); });
+  $('project-save').addEventListener('click', () => saveProject());
+  $('project-copy').addEventListener('click', () => saveProject(true));
+  $('project-open').addEventListener('click', openPicker);
+  $('project-load').addEventListener('click', loadSelected);
+  $('project-cancel').addEventListener('click', () => { $('project-picker').hidden = true; });
+  $('project-name').addEventListener('input', changed);
+  $('project-auto').addEventListener('change', () => { clearTimeout(projectTimer); if ($('project-auto').checked) scheduleSave(); });
+  window.flushVideoStudioProject = async () => {
+    if (projectSaving) await projectSaving;
+    if (!dirty()) return true;
+    return $('project-auto').checked && !autoBlocked ? (await saveProject()) && !dirty() : false;
+  };
+  window.addEventListener('beforeunload', event => { if (dirty() || projectSaving) { event.preventDefault(); event.returnValue = ''; } });
+  savedSnapshot = snapshot();
+
   $('find').addEventListener('click', () => { query = $('search').value.trim(); page = 1; loadCatalog(); });
   $('search').addEventListener('keydown', e => { if(e.key === 'Enter') $('find').click(); });
   $('previous').addEventListener('click', () => { if(page>1){page--;loadCatalog();} });
   $('next').addEventListener('click', () => { if(more && page<1000){page++;loadCatalog();} });
   $('play').addEventListener('click', () => { if(clips.length){sequence={clips:[...clips],index:0};preview(sequence.clips[0],true);} });
-  $('transition').addEventListener('change', draw); $('seconds').addEventListener('input', draw);
+  $('transition').addEventListener('change', () => {draw();changed();}); $('seconds').addEventListener('input', () => {draw();changed();});
   $('consent').addEventListener('change', updateAvailability); $('check').addEventListener('click', checkNode); $('render').addEventListener('click', render);
   invalidateNode(); draw(); loadCatalog();
 })();

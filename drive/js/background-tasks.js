@@ -460,6 +460,14 @@ class BackgroundTaskCenter {
           return;
         }
 
+        const copy = event.target.closest('[data-bg-copy-diagnostic]');
+        if (copy) {
+          const diagnostic = copy.closest('.bg-task-item')?.querySelector('.bg-task-detail')?.textContent || '';
+          if (this.window.navigator.clipboard?.writeText) {
+            this.window.navigator.clipboard.writeText(diagnostic).then(()=>this.notify('Diagnóstico copiado.', 'success', 2500)).catch(()=>this.window.prompt('Copia el diagnóstico:',diagnostic));
+          } else this.window.prompt('Copia el diagnóstico:',diagnostic);
+          return;
+        }
         const button = event.target.closest('[data-bg-task-action]');
         if (!button) return;
         if (button.dataset.bgTaskAction === 'download_segment') {
@@ -1374,6 +1382,7 @@ class BackgroundTaskCenter {
           <span class="bg-task-badge bg-task-${status}">${this.escapeHtml(label)}</span>
         </div>
         <div class="bg-task-detail">${this.escapeHtml(task.detail || '')}</div>
+        ${status === 'failed' && task.kind === 'media' ? '<button type="button" class="bg-task-action muted" data-bg-copy-diagnostic>Copiar diagnóstico</button>' : ''}
         <div class="bg-task-meta">${details.map((item) => `<span>${this.escapeHtml(item)}</span>`).join('')}</div>
         <div class="bg-task-progress ${progress.cssClass}"><span style="${progress.widthStyle}"></span></div>
         ${actionHtml}

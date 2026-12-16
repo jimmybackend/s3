@@ -156,7 +156,7 @@ class ArcadeCloudFileApplicationService {
     if (application === 'audio' || application === 'video') viewer.addEventListener('loadedmetadata', loaded, { once: true });
     viewer.addEventListener('error', failed);
     if (application === 'image-editor') {
-      viewer.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+      viewer.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-modals');
       viewer.setAttribute('referrerpolicy', 'no-referrer');
       const onEditorState = event => {
         if (event.origin !== this.window.location.origin || event.source !== viewer.contentWindow) return;

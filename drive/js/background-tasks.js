@@ -1144,7 +1144,7 @@ class BackgroundTaskCenter {
       return;
     }
 
-    const numeric = Number(running.progress);
+    const numeric = running.progress == null ? NaN : Number(running.progress);
     const hasNumeric = Number.isFinite(numeric);
     const pct = hasNumeric ? Math.max(0, Math.min(100, Math.round(numeric))) : 0;
     button.classList.toggle('has-live-progress', hasNumeric);
@@ -1211,8 +1211,8 @@ class BackgroundTaskCenter {
     }
 
     const progress = this.progressInfo(task, status, meta);
-    const numericProgress = task.progress == null ? NaN : Number(task.progress);
-    const progressLabel = Number.isFinite(numericProgress)
+    const numericProgress = Number(task.progress);
+    const progressLabel = task.progress != null && Number.isFinite(numericProgress)
       ? Math.max(0, Math.min(100, Math.round(numericProgress))) + '%'
       : this.statusLabel(status);
 
@@ -1438,13 +1438,13 @@ class BackgroundTaskCenter {
       }
     }
 
-    if (task.kind === 'upload' && Number.isFinite(Number(task.progress))) {
+    if (task.kind === 'upload' && task.progress != null && Number.isFinite(Number(task.progress))) {
       const pct = Math.max(1, Math.min(99, Math.round(Number(task.progress))));
       return { cssClass: 'determinate', widthStyle: `width:${pct}%` };
     }
 
-    const numericProgress = task.progress == null ? NaN : Number(task.progress);
-    if (Number.isFinite(numericProgress)) {
+    const numericProgress = Number(task.progress);
+    if (task.progress != null && Number.isFinite(numericProgress)) {
       const pct = Math.max(1, Math.min(99, Math.round(numericProgress)));
       return { cssClass: 'determinate', widthStyle: `width:${pct}%` };
     }

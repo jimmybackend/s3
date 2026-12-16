@@ -41,6 +41,9 @@ jobs:
           php -l drive/src/Media/MediaProcessingJobRepository.php
           php -l drive/src/Media/MediaProcessingService.php
           php -l drive/src/Media/VideoStudioPlan.php
+          php -l drive/src/Media/VideoStudioVisualPlan.php
+          php -l drive/src/Media/VideoStudioVisualRenderer.php
+          php -l drive/src/Media/VideoStudioCatalogService.php
           php -l drive/src/Media/VideoStudioTextPlan.php
           php -l drive/src/Media/VideoStudioTextRenderer.php
           php -l drive/src/Media/VideoStudioDiagnostic.php
@@ -65,6 +68,7 @@ jobs:
         run: |
           node --check drive/js/media-processing.js
           node --check drive/video-studio/js/studio.js
+          node --check drive/video-studio/js/visual-editor.js
           node --check drive/video-studio/js/text-editor.js
           node --check drive/video-studio/js/desktop.js
           node --check drive/js/os-window-manager.js
@@ -93,7 +97,7 @@ jobs:
           fc-match 'DejaVu Serif'
           fc-match 'DejaVu Sans Mono'
           bash drive/tests/media_processing_small_file_smoke.sh
-          php drive/tests/video_studio_ffmpeg_smoke.php
+          /usr/bin/time -v php drive/tests/video_studio_ffmpeg_smoke.php
 
   worker-behavior:
     runs-on: ubuntu-latest

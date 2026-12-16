@@ -22,7 +22,7 @@ class ArcadeCloudVideoStudio {
   function updateAvailability() {
     const seconds = Number($('seconds').value);
     const authorized = node?.state === 'stopped' && node.cost_configured === true && $('consent').checked;
-    $('render').disabled = busy || checking || clips.length < 2 || total() > 1073741824 ||
+    $('render').disabled = window.videoStudioVisualEditor.getLayers().length > 0 || busy || checking || clips.length < 2 || total() > 1073741824 ||
       !Number.isFinite(seconds) || seconds < 0.1 || seconds > 2 || !node || node.configured !== true ||
       (!['running','pending'].includes(node.state) && !authorized);
     $('check').disabled = checking || busy;
@@ -216,7 +216,7 @@ class ArcadeCloudVideoStudio {
 
   let projectId = '', projectEtag = '', savedSnapshot = '', projectTimer = null, projectSaving = null, projectSwitching = false, autoBlocked = false;
   const projectStatus = message => { $('project-status').textContent = message; };
-  const snapshot = () => JSON.stringify({name:$('project-name').value.trim(),texts:window.videoStudioTextEditor.getLayers(),keys:clips.map(c=>c.key),edits:edits(),music:musicSpec(),quality:$('quality').value,transition:$('transition').value,seconds:Number($('seconds').value)});
+  const snapshot = () => JSON.stringify({name:$('project-name').value.trim(),visuals:window.videoStudioVisualEditor.getLayers(),texts:window.videoStudioTextEditor.getLayers(),keys:clips.map(c=>c.key),edits:edits(),music:musicSpec(),quality:$('quality').value,transition:$('transition').value,seconds:Number($('seconds').value)});
   const dirty = () => snapshot() !== savedSnapshot;
   function projectControls() {
     const locked = projectSwitching || busy || !!projectSaving;
@@ -254,7 +254,7 @@ class ArcadeCloudVideoStudio {
         if (result.ok !== true || !result.project?.id || !result.etag) throw new Error('El servidor no confirmó el guardado.');
         projectId = result.project.id; projectEtag = result.etag;
         if (copy && snapshot() === before) $('project-name').value = result.project.name;
-        savedSnapshot = JSON.stringify({name:result.project.name,texts:result.project.texts??[],keys:result.project.keys,edits:(result.project.edits||result.project.keys.map(()=>({}))).map(sceneEdit),music:result.project.music??null,quality:result.project.quality??'balanced',transition:result.project.transition,seconds:Number(result.project.seconds)});
+        savedSnapshot = JSON.stringify({name:result.project.name,visuals:result.project.visuals??[],texts:result.project.texts??[],keys:result.project.keys,edits:(result.project.edits||result.project.keys.map(()=>({}))).map(sceneEdit),music:result.project.music??null,quality:result.project.quality??'balanced',transition:result.project.transition,seconds:Number(result.project.seconds)});
         autoBlocked = false; success = true;
         projectStatus(dirty() ? 'Guardado; hay modificaciones más recientes pendientes.' : 'Guardado en S3.');
         return true;
@@ -282,6 +282,7 @@ class ArcadeCloudVideoStudio {
     $('seconds').value = String(p?.seconds ?? 0.5);
     $('quality').value = p?.quality ?? 'balanced';
     window.videoStudioTextEditor.setLayers(p?.texts??[]);
+    window.videoStudioVisualEditor.setLayers(p?.visual_info??p?.visuals??[]);
     savedSnapshot = snapshot(); autoBlocked = false; $('project-picker').hidden = true;
     invalidateNode(); draw(); projectStatus(p ? 'Proyecto recuperado de S3.' : 'Proyecto nuevo, aún no guardado.');
   }
@@ -337,6 +338,7 @@ class ArcadeCloudVideoStudio {
   $('music-volume').addEventListener('input',()=>{if(music&&!busy){music.volume=Number($('music-volume').value);$('music-percent').textContent=music.volume+'%';changed();}});
   $('quality').addEventListener('change',changed);
   document.addEventListener('video-studio:texts-changed',()=>{invalidateNode();changed();});
+  document.addEventListener('video-studio:visuals-changed',()=>{invalidateNode();changed();});
   $('find').addEventListener('click', () => { query = $('search').value.trim(); page = 1; loadCatalog(); });
   $('search').addEventListener('keydown', e => { if(e.key === 'Enter') $('find').click(); });
   $('previous').addEventListener('click', () => { if(page>1){page--;loadCatalog();} });

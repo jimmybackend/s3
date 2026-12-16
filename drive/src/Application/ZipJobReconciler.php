@@ -7,7 +7,7 @@ use ArcadeCloud\Drive\Storage\StorageObjectNameCodec;
 use RuntimeException;
 
 /** First recovery mode: restore catalog only when every permanent object is proven.
- * No S3 writes, deletes, new physical names or Lambda calls.
+ * Optional conditional copies for previously untouched keys; no deletes or Lambda calls.
  */
 final class ZipJobReconciler
 {
@@ -28,7 +28,7 @@ final class ZipJobReconciler
             if ($job['Operation']==='compress') {
                 $r=ZipCompressionReceipt::validate($id,$plan,$receipt);
                 $objects=[['directory'=>false,'key'=>$plan['key'],'parent'=>$dest,'name'=>$plan['name'],'basename'=>$plan['basename'],
-                    'bytes'=>$r['bytes'],'sha256'=>$r['sha256'],'metadata'=>['zip_compression'=>['job_id'=>$id,'sha256'=>$r['sha256'],'entries'=>$r['count'],'source_bytes'=>$r['source_bytes']]]]];
+                    'bytes'=>$r['bytes'],'sha256'=>$r['sha256'],'staging_key'=>$r['staging_key'],'etag'=>$r['etag'],'metadata'=>['zip_compression'=>['job_id'=>$id,'sha256'=>$r['sha256'],'entries'=>$r['count'],'source_bytes'=>$r['source_bytes']]]]];
             } elseif ($job['Operation']==='extract' && ($plan['job_id']??null)===$id) {
                 $objects=$plan['objects'];
                 foreach ($objects as &$o) if (!$o['directory']) $o['metadata']=['zip_extraction'=>['job_id'=>$id,'sha256'=>$o['sha256']]];
@@ -54,8 +54,22 @@ final class ZipJobReconciler
                 StorageObjectNameCodec::assertS3KeyLength($key);
                 $seen[$key]=true;
                 if ($dir) $parents[$key]=true;
-                if (!isset($intent[$key],$verified[$key])) throw new RuntimeException('Objeto sin evidencia de publicación verificada.');
-                $head=$this->app->s3()->headObject(['Bucket'=>$this->app->bucket(),'Key'=>$key,'ChecksumMode'=>'ENABLED']);
+                $catalog=$this->catalog($user,$o);
+                if ($catalog==='conflict') throw new RuntimeException('Conflicto de catálogo.');
+                $head=$this->head($key);
+                if ($head===null) {
+                    if ($catalog!=='missing'||isset($intent[$key])||isset($verified[$key])) throw new RuntimeException('Ausencia ambigua; requiere revisión manual.');
+                    $this->resumeCopy($id,$o);
+                    $head=$this->head($key);
+                    if ($head===null) throw new RuntimeException('Copia no confirmada.');
+                    $intent[$key]=true;
+                    $verified[$key]=(string)$head['ETag'];
+                }
+                if (!isset($intent[$key],$verified[$key])) {
+                    // A prior recovery transaction may have rolled back after its S3 write.
+                    // No adoption without durable evidence; leave for manual review.
+                    throw new RuntimeException('Objeto sin evidencia de publicación verificada.');
+                }
                 if ((int)$head['ContentLength']!==($dir?0:$o['bytes'])||!hash_equals($verified[$key],(string)$head['ETag']))
                     throw new RuntimeException('Objeto definitivo modificado.');
                 if (!$dir && (!preg_match('/\A[a-f0-9]{64}\z/',$o['sha256'])||!hash_equals(base64_encode(hex2bin($o['sha256'])),(string)($head['ChecksumSHA256']??''))))
@@ -78,6 +92,39 @@ final class ZipJobReconciler
             foreach ($objects as $o) if ($this->catalog($user,$o)!=='matching') throw new RuntimeException('Verificación de catálogo fallida.');
             return ['confirmed'=>count($objects),'restored'=>count($restore)];
         });
+    }
+
+    private function head(string $key): ?array
+    {
+        try {
+            return $this->app->s3()->headObject(['Bucket'=>$this->app->bucket(),'Key'=>$key,'ChecksumMode'=>'ENABLED'])->toArray();
+        } catch (\Aws\Exception\AwsException $e) {
+            if ($e->getStatusCode()===404 && in_array($e->getAwsErrorCode(),['NotFound','NoSuchKey','404'],true)) return null;
+            throw $e;
+        }
+    }
+
+    private function resumeCopy(string $id,array $o): void
+    {
+        if (getenv('ARCADECLOUD_ZIP_RESUME_ENABLED')!=='1') throw new RuntimeException('Reanudación deshabilitada.');
+        $s3=$this->app->s3();$bucket=$this->app->bucket();
+        if ($o['directory']) {
+            $s3->putObject(['Bucket'=>$bucket,'Key'=>$o['key'],'Body'=>'','ContentType'=>'application/x-directory','IfNoneMatch'=>'*']);
+            return;
+        }
+        $prefix='arcadecloud-lambda-results/zip-jobs/'.$id.'/';
+        $source=$o['staging_key']??'';
+        if (!is_string($source)||!str_starts_with($source,$prefix)||!preg_match('/\A(?:archive\.zip|[0-9]{1,3})\z/',substr($source,strlen($prefix))))
+            throw new RuntimeException('Temporal no autorizado.');
+        $head=$this->head($source);
+        if ($head===null||$head['ETag']!==$o['etag']||(int)$head['ContentLength']!==$o['bytes'])
+            throw new RuntimeException('Temporal modificado.');
+        // CopyObject must support destination IfNoneMatch in the installed SDK.
+        $command=$s3->getCommand('CopyObject',['Bucket'=>$bucket,'Key'=>$o['key'],'CopySource'=>rawurlencode($bucket.'/'.$source),
+            'CopySourceIfMatch'=>$o['etag'],'IfNoneMatch'=>'*','ChecksumAlgorithm'=>'SHA256']);
+        if (!$s3->getApi()->getOperation('CopyObject')->getInput()->hasMember('IfNoneMatch'))
+            throw new RuntimeException('SDK no admite copia condicional.');
+        $s3->execute($command);
     }
 
     private function catalog(int $user,array $o): string

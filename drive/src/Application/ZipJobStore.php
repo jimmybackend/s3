@@ -138,7 +138,9 @@ final class ZipJobStore
     private function transition(string $id,string $token,string $sets,string $condition,array $args): void
     {
         $this->id($id);$this->id($token);
-        if ($this->execute("UPDATE ZipManagerJobs SET UpdatedAt=UTC_TIMESTAMP(),LeaseUntil=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 30 MINUTE),".$sets." WHERE JobId=? AND WorkerToken=? AND LeaseUntil>=UTC_TIMESTAMP() AND ".$condition,[...$args,$id,$token])!==1) throw new RuntimeException('Transición ZIP rechazada.');
+        $where=" WHERE JobId=? AND WorkerToken=? AND LeaseUntil>=UTC_TIMESTAMP() AND ".$condition;
+        if (count($this->rows('SELECT JobId FROM ZipManagerJobs'.$where.' FOR UPDATE',[$id,$token]))!==1) throw new RuntimeException('Transición ZIP rechazada.');
+        $this->execute("UPDATE ZipManagerJobs SET UpdatedAt=UTC_TIMESTAMP(),LeaseUntil=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 30 MINUTE),".$sets.$where,[...$args,$id,$token]);
     }
 
     private function append(string $id,string $event,array $data): void

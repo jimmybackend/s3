@@ -12,7 +12,11 @@ $session = $app->session();
 $session->start();
 if (!$session->isAuthenticated() || $session->userId() <= 0) JsonResponse::error('Sesión requerida.', 401);
 try {
-    $data = (new ZipManagerCatalog($app))->browse($session->userId(), $_GET);
+    $catalog = new ZipManagerCatalog($app);
+    $action = $_GET['action'] ?? 'browse';
+    if ($action === 'selection') JsonResponse::send(['ok'=>true,'item'=>$catalog->selection($session->userId(), $_GET)]);
+    if ($action !== 'browse') JsonResponse::error('Operación desconocida.', 404);
+    $data = $catalog->browse($session->userId(), $_GET);
     JsonResponse::send(['ok' => true] + $data);
 } catch (Throwable $e) {
     JsonResponse::error('No se pudo consultar la carpeta autorizada.', 400);

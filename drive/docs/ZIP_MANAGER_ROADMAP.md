@@ -10,3 +10,18 @@ ZipCompressionPlan persists the original selection and manifest. ZipCompressionR
 
 ## Phase 6C — unified task center
 Opt-in ARCADECLOUD_ZIP_TASKS_ENABLED=1 after migration. The existing authenticated background_tasks.php lists up to 80 owned ZIP jobs with active/recovery first; existing POST CSRF applies. Recovery has a distinct status, appears under failed filter, and cannot be dismissed or retried. No source keys, plans, receipts or journal payloads are exposed. Safe retry requires no stage intent or persisted plan. Start/retry require all worker gates. No creation endpoint yet. Expired lease reconciliation remains a separate worker responsibility; do not infer cancellation of Lambda. Smoke: php drive/tests/zip_task_presenter_smoke.php.
+
+
+## Pilot handoff — phases 4–9
+
+ZIP is the only implemented archive format. RAR, 7z, tar, tar.gz and tar.xz require separate validated adapters; do not advertise them as enabled. No fallback to EC2 archive processing.
+
+Pilot bounds: up to 200 source entries, 64 MiB per file, 256 MiB total source bytes; publication additionally bounds implicit directories. These are safety limits, not measured throughput. Keep Lambda staging private and same-bucket verified.
+
+All job/publication/recovery/resume/cleanup switches remain off unless explicitly configured. Install migration 20261215_zip_manager_jobs.sql only after a backup and schema review. Validate PHP SDK model for conditional CopyObject, PutObject and DeleteObject before enabling writes. Validate deployed Lambda protocol and IAM, no permanent writes by Lambda. Measure Lambda invocation duration, S3 request counts and bytes; task estimates remain unpriced rather than inventing costs.
+
+Run isolated PHP smoke and MariaDB integration tests; use test-only S3 objects for end-to-end extraction, compression, collision, interrupted publication and recovery. Do not clear expired worker tokens based solely on time. Cleanup only completed jobs with verified manifest and no reservation, after 24 hours; versioned buckets remain blocked.
+
+Worker failures record stage, exception class, PHP basename/line and sanitized AWS code/status/request ID in journal and server log. Never expose raw exception messages, credentials or source keys. A failed journal write can leave only the server log.
+
+Manual pilot activation is separate from repository merge. No production readiness claim until live checks pass.

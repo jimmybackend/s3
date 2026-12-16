@@ -120,7 +120,15 @@ final class MediaProcessingService
             $source ??= $record;
             $keys[] = (string)$record['_key'];
         }
-        $parameters = ['keys' => $keys, 'edits' => $plan['edits'], 'transition' => $plan['transition'], 'seconds' => $plan['seconds']];
+        $music = $plan['music'];
+        if ($music !== null) {
+            $record = $this->locator->requireReadableByKey($userId,$music['key']);
+            $bytes = (int)($record['Tamano'] ?? 0);
+            if (!in_array(strtolower(pathinfo((string)$record['Nombre'],PATHINFO_EXTENSION)),VideoStudioPlan::MUSIC_EXTENSIONS,true) || $bytes <= 0 || $bytes > VideoStudioPlan::MAX_MUSIC_BYTES || $bytes > VideoStudioPlan::MAX_BYTES - $total) throw new RuntimeException('Pista musical no admitida.');
+            $total += $bytes;
+            $music['key'] = (string)$record['_key'];
+        }
+        $parameters = ['music'=>$music,'keys' => $keys, 'edits' => $plan['edits'], 'transition' => $plan['transition'], 'seconds' => $plan['seconds']];
         $admitted = $this->node->admitWork(
             $userId,
             $this->boolValue($input['authorize_node_start'] ?? false),

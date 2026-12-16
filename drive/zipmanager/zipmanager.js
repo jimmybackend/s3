@@ -7,6 +7,12 @@ class ZipManagerApp {
  let sourceRequest = 0, destRequest = 0, seedGeneration = 0;
  let ready=false, submitting=false, pending=null, polling=false;
  const completed=new Set();
+ const archivePattern=/\.(zip|rar|7z|tar|tar\.gz|tar\.bz2|tar\.xz|tgz|tbz2|txz)$/i;
+ $('archive-format').addEventListener('change',()=>{
+   const name=$('zip-name');
+   name.value=(name.value.replace(archivePattern,'')||'Respaldo')+'.'+$('archive-format').value;
+   updateRun();
+ });
  const csrf=document.querySelector('meta[name="drive-csrf"]')?.content||'';
  const button = (label, action) => {const el=document.createElement('button');el.type='button';el.textContent=label;el.addEventListener('click',action);return el;};
  const status = text => { $('status').textContent=text; };
@@ -28,7 +34,7 @@ class ZipManagerApp {
  function entry(container,item,open,allow){const row=document.createElement('div');row.className='entry';if(allow){const check=document.createElement('input');check.type='checkbox';check.checked=selected.has(item.id);check.setAttribute('aria-label','Seleccionar '+item.name);check.addEventListener('change',()=>select(item));row.append(check);}if(open){row.append(button('📁 '+item.name,open));}else{const label=document.createElement('span');label.textContent=item.name+(item.locked?' · Bloqueado':'');row.append(label);}container.append(row);}
  function renderOrigin(){if(!origin)return;crumbs($('crumbs'),origin,false);$('folders').replaceChildren();$('files').replaceChildren();
    for(const f of origin.folders)entry($('folders'),{id:'folder:'+f.route,name:f.name,route:f.route,kind:'folder'},()=>navigate(f.route),mode==='compress');
-   for(const f of origin.files)entry($('files'),{...f,id:'file:'+f.id,kind:'file'},null,!f.locked);
+   for(const f of origin.files)entry($('files'),{...f,id:'file:'+f.id,kind:'file'},null,!f.locked&&(mode==='compress'||(mode==='browse'?/\.zip$/i.test(f.name):archivePattern.test(f.name))));
    pages($('folder-pages'),origin.folder_page,origin.more_folders,n=>load(origin.route,origin.page,n,false));
    pages($('file-pages'),origin.page,origin.page<origin.pages,n=>load(origin.route,n,origin.folder_page,false));
  }
@@ -91,7 +97,7 @@ class ZipManagerApp {
      if(!response.ok||!data.ok)throw new Error('Historial no disponible.');
      ready=data.ready===true;
      const root=$('jobs');root.replaceChildren();
-     if(!data.enabled){root.textContent='Tareas ZIP aún no habilitadas.';return;}
+     if(!data.enabled){root.textContent='Tareas de archivos comprimidos aún no habilitadas.';return;}
      if(!data.tasks.length)root.textContent='Sin trabajos registrados.';
      for(const task of data.tasks){
        const row=document.createElement('article');row.className='entry';
@@ -116,7 +122,7 @@ class ZipManagerApp {
        row.append(content);root.append(row);
        if(task.status==='completed'&&!completed.has(task.id)){completed.add(task.id);refreshFiles();}
      }
-   }catch(e){ready=false;feedback('No se pudo consultar el historial ZIP.');}
+   }catch(e){ready=false;feedback('No se pudo consultar el historial de archivos comprimidos.');}
    finally{polling=false;updateRun();}
  }
  $('run').addEventListener('click',async()=>{
@@ -124,7 +130,7 @@ class ZipManagerApp {
    if(!pending){
      if(!chosen||!selected.size||mode==='browse')return;
      const items=[...selected.values()];
-     const payload=mode==='compress'?{destination:chosen,name:$('zip-name').value,selection:items.map(i=>i.kind==='folder'?{kind:'folder',route:i.route}:{kind:'file',key:i.key})}:{destination:chosen,source_key:items[0].key};
+     const payload=mode==='compress'?{destination:chosen,name:($('zip-name').value.replace(archivePattern,'')||'Respaldo')+'.'+$('archive-format').value,selection:items.map(i=>i.kind==='folder'?{kind:'folder',route:i.route}:{kind:'file',key:i.key})}:{destination:chosen,source_key:items[0].key};
      const requestId=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
      pending={operation:mode,request_id:requestId,payload:JSON.stringify(payload)};
    }

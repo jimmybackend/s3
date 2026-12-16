@@ -14,7 +14,7 @@ final class ZipExtractionPublisher
     public function prepare(int $userId, string $sourceKey, string $destination, string $jobId, string $sourceEtag, array $manifest): array
     {
         $row=$this->app->fileRecordLocator()->requireReadableByKey($userId,$sourceKey);
-        if (strtolower(pathinfo((string)$row['Nombre'],PATHINFO_EXTENSION))!=='zip') throw new RuntimeException('Origen no ZIP.');
+        if (!ArchiveFormat::recognized((string)$row['Nombre'])) throw new RuntimeException('Formato de origen no reconocido.');
         $this->assertSourceEtag((string)$row['_key'],$sourceEtag);
         $destination=NativeDrivePolicy::route($this->app->userStoragePath(),$userId,$destination);
         $destination=$this->app->uploadDestinationService()->resolve($userId,$destination);

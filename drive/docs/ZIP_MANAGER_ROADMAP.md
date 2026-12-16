@@ -25,3 +25,7 @@ Run isolated PHP smoke and MariaDB integration tests; use test-only S3 objects f
 Worker failures record stage, exception class, PHP basename/line and sanitized AWS code/status/request ID in journal and server log. Never expose raw exception messages, credentials or source keys. A failed journal write can leave only the server log.
 
 Manual pilot activation is separate from repository merge. No production readiness claim until live checks pass.
+
+
+## Phase 10 — Archive Manager PHP contract
+The UI and PHP registry recognize ZIP, TAR, TAR.GZ (TGZ), TAR.BZ2 (TBZ2), TAR.XZ (TXZ), 7Z and RAR (extract only). The existing ZIP explorer remains ZIP-only. Non-ZIP jobs require the protocol-2 capabilities response to contain archive_formats with operation-specific lists, for example {"compress":["zip","tar","tar.gz","tar.bz2","tar.xz","7z"],"extract":["zip","tar","tar.gz","tar.bz2","tar.xz","7z","rar"]}. Advertise only implemented and validated formats. Existing ZIP actions remain unchanged. Non-ZIP plan_extract, stage_extract and stage_compress receive format; receipts and extraction plans must echo the canonical format. Compression staging key is archive.<canonical format> under the existing job prefix; extraction staging keys remain numbered. All existing validation and activation gates remain. No new migration. Run php drive/tests/archive_format_smoke.php and existing ZIP smoke tests. Lambda implementation and live integration remain separate and are not enabled by this change.

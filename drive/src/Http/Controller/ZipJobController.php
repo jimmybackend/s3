@@ -5,6 +5,7 @@ namespace ArcadeCloud\Drive\Http\Controller;
 use ArcadeCloud\Drive\Application\BackgroundWorkerLauncher;
 use ArcadeCloud\Drive\Application\NativeDrivePolicy;
 use ArcadeCloud\Drive\Application\ZipJobRequest;
+use ArcadeCloud\Drive\Application\ArchiveFormat;
 use ArcadeCloud\Drive\Application\ZipJobStore;
 use ArcadeCloud\Drive\Application\ZipTaskPresenter;
 use ArcadeCloud\Drive\Http\JsonResponse;
@@ -45,7 +46,7 @@ final class ZipJobController extends AbstractJsonController
             $payload['destination']=$this->app->uploadDestinationService()->resolve($userId,NativeDrivePolicy::route($paths,$userId,$payload['destination']));
             if ($operation==='extract') {
                 $row=$this->app->fileRecordLocator()->requireReadableByKey($userId,$payload['source_key']);
-                if (strtolower(pathinfo((string)$row['Nombre'],PATHINFO_EXTENSION))!=='zip') throw new RuntimeException('Origen no ZIP.');
+                if (!ArchiveFormat::recognized((string)$row['Nombre'])) throw new RuntimeException('Origen no ZIP.');
             } else {
                 foreach ($payload['selection'] as $item) {
                     if ($item['kind']==='file') $this->app->fileRecordLocator()->requireReadableByKey($userId,$item['key']);

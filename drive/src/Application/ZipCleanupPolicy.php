@@ -10,8 +10,9 @@ final class ZipCleanupPolicy
             throw new RuntimeException('Manifiesto temporal inválido.');
         $prefix='arcadecloud-lambda-results/zip-jobs/'.$id.'/';
         if ($operation==='compress') {
-            if (($receipt['staging_key']??null)!==$prefix.'archive.zip') throw new RuntimeException('Temporal fuera del trabajo.');
-            return [$prefix.'archive.zip'];
+            $name=ArchiveFormat::stagingName($receipt['format']??'zip');
+            if (($receipt['staging_key']??null)!==$prefix.$name) throw new RuntimeException('Temporal fuera del trabajo.');
+            return [$prefix.$name];
         }
         $entries=$receipt['entries']??null;
         if ($operation!=='extract'||!is_array($entries)||!array_is_list($entries)||count($entries)>200||!$entries)

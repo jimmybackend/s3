@@ -329,7 +329,7 @@ class ArcadeCloudOsShell {
     this.setContextAction('open', !multi && !locked && Boolean(entry.dataset.openUrl));
     this.setContextAction('open-tab', !multi && !locked && ext === 'pdf' && Boolean(entry.dataset.openUrl));
     this.setContextAction('zip-compress', selected.length > 0 && selected.every(item => item.dataset.locked !== '1' && Boolean(item.dataset.key)));
-    this.setContextAction('zip-extract', !multi && !locked && ext === 'zip' && Boolean(entry.dataset.key));
+    this.setContextAction('zip-extract', !multi && !locked && /\.(zip|rar|7z|tar|tar\.gz|tar\.bz2|tar\.xz|tgz|tbz2|txz)$/i.test(String(entry.dataset.name || '')) && Boolean(entry.dataset.key));
     this.setContextAction('explore-zip', !multi && !locked && ext === 'zip' && Boolean(entry.dataset.key));
     const fileApps = this.window.ArcadeCloudFileApplications;
     this.setContextAction('open-with', !multi && !locked && Boolean(fileApps) && fileApps.applicationsFor(fileApps.fileFromEntry(entry)).length > 1);

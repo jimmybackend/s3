@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/../src/Application/ArchiveFormat.php';
 require_once __DIR__.'/../src/Application/ZipCleanupPolicy.php';
 require_once __DIR__.'/../src/Application/ZipRecoveryPolicy.php';
 use ArcadeCloud\Drive\Application\ZipCleanupPolicy;

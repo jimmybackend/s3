@@ -123,7 +123,7 @@ final class ZipJobReconciler
         }
         $prefix='arcadecloud-lambda-results/zip-jobs/'.$id.'/';
         $source=$o['staging_key']??'';
-        if (!is_string($source)||!str_starts_with($source,$prefix)||!preg_match('/\A(?:archive\.zip|[0-9]{1,3})\z/',substr($source,strlen($prefix))))
+        if (!is_string($source)||!str_starts_with($source,$prefix)||!preg_match('/\A(?:archive\.(?:zip|tar(?:\.gz|\.bz2|\.xz)?|7z)|[0-9]{1,3})\z/',substr($source,strlen($prefix))))
             throw new RuntimeException('Temporal no autorizado.');
         $head=$this->head($source);
         if ($head===null||$head['ETag']!==$o['etag']||(int)$head['ContentLength']!==$o['bytes'])

@@ -300,6 +300,7 @@ class ArcadeCloudOsNodeMonitor {
       this.federationCard(node.federation || {}),
       this.activityCard(node.activity || {}),
       this.programsCard(node.programs || []),
+      this.imageCapabilitiesCard(node.image_capabilities || {}),
       this.networkCard(node.network || {}, node)
     );
     if (node.autoshutdown?.available) root.append(this.autoShutdownCard(node.autoshutdown));
@@ -602,6 +603,18 @@ class ArcadeCloudOsNodeMonitor {
   }
 
   activityCard(a) { const entries = [['Categorías con actividad detectada (no número de trabajos)', a.active ?? 'No disponible']]; Object.entries(a.sources || {}).forEach(([key, value]) => entries.push([key, value === true ? 'Actividad detectada' : value === false ? 'Sin actividad detectada' : 'No disponible'])); return this.card('Actividad', entries); }
+  imageCapabilitiesCard(data) {
+    const labels = { registered: 'Registrado', not_listed: 'No listado', unavailable: 'No disponible', unknown: 'No verificable' };
+    const label = (state) => labels[state] || labels.unknown;
+    const rows = [['PHP Imagick', label(data.imagick)], ['PHP GD', label(data.gd)]];
+    for (const item of (Array.isArray(data.formats) ? data.formats : [])) {
+      rows.push([String(item.format), 'Imagick: ' + label(item.imagick) + ' · GD: ' + label(item.gd)]);
+    }
+    const card = this.card('Capacidades de procesamiento de imágenes', rows);
+    card.append(this.el('p', '', 'Inventario del runtime PHP local. Registro de formato no garantiza lectura, escritura ni conversión. No se inspeccionan contenedores ni otros nodos.'));
+    if (data.sample_at) card.append(this.el('p', '', 'Muestra: ' + new Date(data.sample_at).toLocaleString('es-MX') + ' · caché ' + String(data.ttl_seconds) + ' s'));
+    return card;
+  }
   programsCard(programs) {
     const card = this.el('section', 'os-node-card');
     card.append(this.el('h3', '', 'Programas / Capacidades'));

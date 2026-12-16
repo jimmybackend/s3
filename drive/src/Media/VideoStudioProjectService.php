@@ -78,6 +78,7 @@ final class VideoStudioProjectService
             $record=$this->app->fileRecordLocator()->requireReadableByKey($owner,$music['key']);
             $size=(int)($record['Tamano']??0);
             if(!in_array(strtolower(pathinfo((string)$record['Nombre'],PATHINFO_EXTENSION)),VideoStudioPlan::MUSIC_EXTENSIONS,true)||$size<=0||$size>VideoStudioPlan::MAX_MUSIC_BYTES||$size>VideoStudioPlan::MAX_BYTES-$total) throw new RuntimeException('Pista musical no admitida.');
+            $total+=$size;
             $music['key']=(string)$record['_key'];
             $musicInfo=$music+['name'=>(string)$record['Nombre'],'bytes'=>$size];
         }

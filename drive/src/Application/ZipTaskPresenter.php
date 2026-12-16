@@ -53,9 +53,9 @@ final class ZipTaskPresenter
         if ($enabled && $raw==='queued') $actions[]=self::action('start','Iniciar ahora','primary',false);
         if ($enabled && (int)($job['CanRetry']??0)===1 && $raw==='failed') $actions[]=self::action('retry','Reintentar','primary',false);
         if (in_array($raw,['completed','failed','cancelled'],true)) $actions[]=self::action('dismiss','Eliminar de Tareas','muted',true);
-        $title=$job['Operation']==='compress'?'Comprimir ZIP':'Descomprimir ZIP';
+        $title=$job['Operation']==='compress'?'Comprimir archivo':'Descomprimir archivo';
         $id='zip:'.$job['JobId'];
-        return ['id'=>$id,'control_id'=>$id,'kind'=>'zip','category'=>'ZIP Manager','title'=>$title,
+        return ['id'=>$id,'control_id'=>$id,'kind'=>'zip','category'=>'Archive Manager','title'=>$title,
             'service'=>'AWS Lambda / S3','provider'=>'ArcadeCloud','status'=>$status,'progress'=>$progress,
             'progress_mode'=>$progress===null?'indeterminate':'determinate','detail'=>$detail,
             'created_at'=>(string)$job['CreatedAt'],'updated_at'=>(string)$job['UpdatedAt'],'completed_at'=>(string)($job['CompletedAt']??''),

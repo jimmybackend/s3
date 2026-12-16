@@ -31,6 +31,7 @@ class ArcadeCloudImageEditor {
     this.exportControls=doc.getElementById('export-controls');
     this.exportStatus=doc.getElementById('export-status');
     this.exportPending=null;this.exportBusy=false;
+    this.sourceVersion=null;this.sourceObjectUrl=null;
     this.doc = doc;
     this.zoom = 1;
     this.fitting = true;
@@ -71,6 +72,24 @@ class ArcadeCloudImageEditor {
       this.exportStatus.textContent='Copia guardada en Mis datos: '+result.name;
     }catch(error){this.exportStatus.textContent=this.exportPending?'Guardado no confirmado. Reintenta la misma copia; no se modifica el original.':error.message;}
     finally{this.exportBusy=false;this.updateExport();}
+  }
+  releaseSourceUrl() {
+    if(this.sourceObjectUrl){this.window.URL.revokeObjectURL(this.sourceObjectUrl);this.sourceObjectUrl=null;}
+  }
+  async loadVersionedSource() {
+    try {
+      const response=await this.window.fetch(this.image.dataset.source,{credentials:'same-origin',cache:'no-store',redirect:'error'});
+      if(!response.ok)throw new Error('Imagen no disponible.');
+      const mime=response.headers.get('Content-Type');
+      if(!['image/jpeg','image/png','image/webp','image/gif','image/bmp','image/avif'].includes(mime))throw new Error('Formato no compatible.');
+      const length=Number(response.headers.get('Content-Length'));
+      if(!Number.isSafeInteger(length)||length<1||length>25*1024*1024)throw new Error('Tamaño de origen inválido.');
+      const blob=await response.blob();
+      if(blob.size!==length||blob.type!==mime)throw new Error('Respuesta de imagen incompleta.');
+      this.sourceVersion=Object.freeze({etag:response.headers.get('X-ArcadeCloud-Image-ETag'),versionId:response.headers.get('X-ArcadeCloud-Image-Version'),kind:response.headers.get('X-ArcadeCloud-Image-Kind'),mime});
+      this.sourceObjectUrl=this.window.URL.createObjectURL(blob);
+      this.image.src=this.sourceObjectUrl;
+    }catch(error){this.releaseSourceUrl();this.sourceVersion=null;this.fail(error.message);}
   }
   report(state) {
     if (this.window.parent !== this.window) this.window.parent.postMessage({ type: 'arcadecloud:image-editor:state', version: 1, state }, this.window.location.origin);
@@ -269,7 +288,7 @@ class ArcadeCloudImageEditor {
     });
     for (const event of ['pointerup','pointercancel','lostpointercapture']) this.workspace.addEventListener(event, e => this.finishPointer(e));
     this.window.addEventListener('resize', () => { if (this.fitting) this.fit(); });
-    this.window.addEventListener('pagehide', e => { if (!e.persisted) {this.drawing.end();this.history.clear();this.engine.release();} });
+    this.window.addEventListener('pagehide', e => { if (!e.persisted) {this.releaseSourceUrl();this.drawing.end();this.history.clear();this.engine.release();} });
     this.image.addEventListener('load', () => {
       try {
         this.engine.load(this.image);
@@ -289,10 +308,10 @@ class ArcadeCloudImageEditor {
         this.syncGeometry();
         this.report('ready');
       } catch (error) { this.fail(error.message); }
-      finally { this.image.removeAttribute('src'); }
+      finally { this.image.removeAttribute('src');this.releaseSourceUrl(); }
     });
-    this.image.addEventListener('error', () => this.fail('Imagen no disponible o formato aún no compatible.'));
-    this.image.src = this.image.dataset.source;
+    this.image.addEventListener('error', () => {this.releaseSourceUrl();this.sourceVersion=null;this.fail('Imagen no disponible o formato aún no compatible.');});
+    this.loadVersionedSource();
   }
 }
 if (typeof module !== 'undefined') module.exports = { ArcadeCloudImageEditor };

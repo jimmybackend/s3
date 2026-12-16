@@ -403,8 +403,8 @@ class ArcadeCloudOsFolderActions {
     if (copyFolder?.querySelector('span')) copyFolder.querySelector('span').textContent = 'Copiar carpeta';
     if (copyFolder) copyFolder.title = 'Prepara una copia de esta carpeta para pegarla en otro lugar.';
     const list = isCurrent
-      ? [action('details'),action('open-new'),action('create-empty-file'),action('create-document'),action('create-folder'),action('record-audio'),action('record-video'),action('record-photo'),clipboard('paste'),action('extract-text'),action('sync')]
-      : [action('open'),action('details'),action('open-new'),action('create-empty-file'),action('create-document'),action('create-folder'),action('record-audio'),action('record-video'),action('record-photo'),action('move'),clipboard('copy'),action('rename'),action('delete'),copyFolder,clipboard('cut'),clipboard('paste'),action('extract-text'),action('sync')];
+      ? [action('details'),action('open-new'),action('create-empty-file'),action('create-document'),action('create-folder'),action('record-audio'),action('record-video'),action('record-photo'),clipboard('paste'),action('zip-compress'),action('extract-text'),action('sync')]
+      : [action('open'),action('details'),action('open-new'),action('create-empty-file'),action('create-document'),action('create-folder'),action('record-audio'),action('record-video'),action('record-photo'),action('move'),clipboard('copy'),action('rename'),action('delete'),copyFolder,clipboard('cut'),clipboard('paste'),action('zip-compress'),action('extract-text'),action('sync')];
     // "Copiar" and "Copiar carpeta" use the same established clipboard action.
     // Never duplicate a DOM control or issue an unexpected second copy action.
     const seen = new Set();
@@ -461,6 +461,11 @@ class ArcadeCloudOsFolderActions {
 
     if (['move', 'rename', 'delete'].includes(action) && folder.isRoot) {
       this.notify('La carpeta raíz del usuario no permite esta acción.', 'warning');
+      return;
+    }
+
+    if (action === 'zip-compress') {
+      this.window.ArcadeCloudDesktop?.openZipManager({mode:'compress', folder:folder.route});
       return;
     }
 

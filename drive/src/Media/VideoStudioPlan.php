@@ -30,7 +30,22 @@ final class VideoStudioPlan
             throw new RuntimeException('La transición debe durar entre 0.1 y 2 segundos.');
         }
         $edits = self::normalizeEdits(isset($input['edits']) ? json_decode((string)$input['edits'], true, 32, JSON_THROW_ON_ERROR) : null, count($keys));
-        return ['music' => self::normalizeMusic(isset($input['music']) ? json_decode((string)$input['music'],true,32,JSON_THROW_ON_ERROR) : null), 'edits' => $edits, 'keys' => $keys, 'transition' => $effect, 'seconds' => $effect === 'none' ? 0.0 : round((float)$raw, 3)];
+        return ['quality'=>self::quality($input['quality']??'balanced'), 'music' => self::normalizeMusic(isset($input['music']) ? json_decode((string)$input['music'],true,32,JSON_THROW_ON_ERROR) : null), 'edits' => $edits, 'keys' => $keys, 'transition' => $effect, 'seconds' => $effect === 'none' ? 0.0 : round((float)$raw, 3)];
+    }
+
+    public static function quality(mixed $value): string
+    {
+        if (!in_array($value,['high','balanced','compact'],true)) throw new RuntimeException('Perfil de calidad inválido.');
+        return $value;
+    }
+
+    public static function encoderOptions(string $quality): array
+    {
+        return match(self::quality($quality)){
+            'high'=>['crf'=>'18','audio'=>'256k'],
+            'balanced'=>['crf'=>'23','audio'=>'192k'],
+            'compact'=>['crf'=>'28','audio'=>'128k'],
+        };
     }
 
     public const MUSIC_EXTENSIONS = ['mp3','wav','m4a','aac','flac','ogg'];

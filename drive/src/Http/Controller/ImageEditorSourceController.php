@@ -6,6 +6,7 @@ namespace ArcadeCloud\Drive\Http\Controller;
 use ArcadeCloud\Drive\Application\FileAccessService;
 use ArcadeCloud\Drive\Http\BinaryResponse;
 use ArcadeCloud\Drive\Media\ImageEditor\ImageFormatRegistry;
+use ArcadeCloud\Drive\Media\ImageEditor\ImageContainerPolicy;
 
 final class ImageEditorSourceController extends AbstractJsonController
 {
@@ -38,9 +39,11 @@ final class ImageEditorSourceController extends AbstractJsonController
             $mime = ImageFormatRegistry::previewMime($prefix);
             if ($mime === null) $response->text(415, 'Formato no disponible en esta fase.');
             $declared = strtolower(trim(explode(';', (string)$file['mime'], 2)[0]));
-            if (!in_array($declared, [$mime, 'application/octet-stream', 'binary/octet-stream'], true)) {
+            if (!in_array($declared, array_merge([$mime, 'application/octet-stream', 'binary/octet-stream'], $mime === 'image/png' ? ['image/apng'] : []), true)) {
                 $response->text(415, 'El contenido no coincide con el formato declarado.');
             }
+            $policy = ImageContainerPolicy::classify($prefix, $mime);
+            header('X-ArcadeCloud-Image-Kind: ' . $policy['kind']);
             header('Content-Type: ' . $mime);
             header('Content-Disposition: inline');
             header('Content-Length: ' . (int)$file['length']);

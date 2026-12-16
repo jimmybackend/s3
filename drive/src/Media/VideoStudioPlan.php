@@ -30,7 +30,26 @@ final class VideoStudioPlan
             throw new RuntimeException('La transición debe durar entre 0.1 y 2 segundos.');
         }
         $edits = self::normalizeEdits(isset($input['edits']) ? json_decode((string)$input['edits'], true, 32, JSON_THROW_ON_ERROR) : null, count($keys));
-        return ['edits' => $edits, 'keys' => $keys, 'transition' => $effect, 'seconds' => $effect === 'none' ? 0.0 : round((float)$raw, 3)];
+        return ['music' => self::normalizeMusic(isset($input['music']) ? json_decode((string)$input['music'],true,32,JSON_THROW_ON_ERROR) : null), 'edits' => $edits, 'keys' => $keys, 'transition' => $effect, 'seconds' => $effect === 'none' ? 0.0 : round((float)$raw, 3)];
+    }
+
+    public const MUSIC_EXTENSIONS = ['mp3','wav','m4a','aac','flac','ogg'];
+    public const MAX_MUSIC_BYTES = 52428800;
+
+    public static function normalizeMusic(mixed $music): ?array
+    {
+        if ($music === null) return null;
+        if (!is_array($music) || !is_string($music['key'] ?? null) || trim($music['key']) === '' || strlen($music['key']) > 1024) throw new RuntimeException('Pista musical inválida.');
+        $volume = $music['volume'] ?? 15;
+        if (!is_numeric($volume) || !is_finite((float)$volume) || $volume < 0 || $volume > 100) throw new RuntimeException('Volumen musical inválido.');
+        return ['key'=>$music['key'],'volume'=>round((float)$volume,2)];
+    }
+
+    public static function musicFilter(int $index, float $duration, float $volume): string
+    {
+        $length = number_format($duration,6,'.','');
+        $gain = number_format($volume/100,6,'.','');
+        return ";[$index:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS,atrim=duration=$length,volume=$gain[music];[aout][music]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95:level=false[mixed]";
     }
 
     public static function normalizeEdits(mixed $edits, int $count): array

@@ -65,6 +65,9 @@ on:
       - 'drive/src/Media/ImageEditor/**'
       - 'drive/tests/image_format_registry_smoke.php'
       - 'drive/tests/image_container_policy_smoke.php'
+      - 'drive/tests/image_export_policy_smoke.php'
+      - 'drive/tests/image_export_functional.js'
+      - 'drive/src/Http/Controller/ImageEditorSaveController.php'
       - 'drive/tests/image_canvas_functional.js'
       - 'drive/tests/image_drawing_functional.js'
       - 'drive/tests/image_shapes_functional.js'
@@ -190,6 +193,9 @@ on:
       - 'drive/src/Media/ImageEditor/**'
       - 'drive/tests/image_format_registry_smoke.php'
       - 'drive/tests/image_container_policy_smoke.php'
+      - 'drive/tests/image_export_policy_smoke.php'
+      - 'drive/tests/image_export_functional.js'
+      - 'drive/src/Http/Controller/ImageEditorSaveController.php'
       - 'drive/tests/image_canvas_functional.js'
       - 'drive/tests/image_drawing_functional.js'
       - 'drive/tests/image_shapes_functional.js'
@@ -291,6 +297,12 @@ jobs:
           php drive/tests/image_format_registry_smoke.php
           php -l drive/src/Media/ImageEditor/ImageContainerPolicy.php
           php drive/tests/image_container_policy_smoke.php
+          php -l drive/image-editor/save.php
+          php -l drive/src/Http/Controller/ImageEditorSaveController.php
+          php -l drive/src/Media/ImageEditor/ImageExportPolicy.php
+          php drive/tests/image_export_policy_smoke.php
+          node --check drive/image-editor/image-export.js
+          node drive/tests/image_export_functional.js
           php -l drive/federationcloud/os-admin.php
           php -l drive/src/Http/Controller/FederationOsAdminController.php
           php -l drive/src/View/FederationOsAdminRenderer.php

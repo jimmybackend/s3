@@ -22,3 +22,11 @@ const css=fs.readFileSync(require.resolve('../image-editor/image-editor.css'),'u
 assert.match(css,/background:#333e48/);
 assert.match(apps,/\.os-statusbar > span:nth-child\(2\)/);
 console.log('Image editor layout contracts passed.');
+
+const editorJs=fs.readFileSync(require.resolve('../image-editor/image-editor.js'),'utf8');
+assert.match(html,/<dialog id="editor-confirm"/);
+assert.match(html,/data-dialog-result="cancel"/);
+assert.match(html,/data-dialog-result="accept"/);
+assert.doesNotMatch(editorJs,/this\.window\.(confirm|alert|prompt)\(/);
+assert.match(editorJs,/dialog\.showModal\(\)/);
+assert.match(css,/#editor-confirm::backdrop/);

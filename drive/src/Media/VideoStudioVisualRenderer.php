@@ -9,32 +9,40 @@ final class VideoStudioVisualRenderer
 {
     private static function n(float $v): string { return number_format($v,6,'.',''); }
 
-    /** Convert visual curtains into blank text curtains, retaining base-time insertion order.
-     * The caller must append these to the original text layers before rendering the base.
+    /** With visual layers, equal base start/end identify one shared curtain.
+     * Without visual layers the legacy text-only timeline is unchanged.
      */
     public static function timeline(array $texts,array $visuals,float $base): array
     {
-        $insertions=[];
-        foreach($texts as $i=>$t) if($t['mode']==='curtain') $insertions[]=['kind'=>'text','i'=>$i,'start'=>$t['start'],'duration'=>$t['end']-$t['start']];
-        foreach($visuals as $i=>$v) if($v['mode']==='curtain'){
-            $insertions[]=['kind'=>'visual','i'=>$i,'start'=>$v['start'],'duration'=>$v['end']-$v['start']];
-            $texts[]=['text'=>' ','mode'=>'curtain','start'=>$v['start'],'end'=>$v['end'],'background'=>$v['background'],'entry'=>'none','exit'=>'none'];
-        }
-        // Text normalizer rejects blank ASCII text; NBSP remains invisible.
-        usort($insertions,static fn(array $a,array $b):int=>$a['start']<=>$b['start']);
-        $added=0.0;
-        foreach($insertions as $p){
-            if($p['start']>$base+0.001)throw new RuntimeException('Cortina fuera de la duración base.');
-            if($p['kind']==='visual'){
-                $i=$p['i'];$visuals[$i]['start']=min($base,$p['start'])+$added;
-                $visuals[$i]['end']=$visuals[$i]['start']+$p['duration'];
-                $visuals[$i]['mode']='overlay';
+        if(!$visuals)return ['texts'=>$texts,'visuals'=>$visuals,'foreground'=>[]];
+        $groups=[];$foreground=[];$backgrounds=[];
+        foreach(['text'=>$texts,'visual'=>$visuals] as $kind=>$layers){
+            foreach($layers as $i=>$layer){
+                if($layer['mode']!=='curtain')continue;
+                $key=self::n($layer['start']).':'.self::n($layer['end']);
+                if(!isset($groups[$key]))$groups[$key]=['start'=>$layer['start'],'end'=>$layer['end'],'background'=>$layer['background'],'members'=>[]];
+                if($groups[$key]['background']!==$layer['background'])throw new RuntimeException('Las capas de una cortina compartida deben tener el mismo fondo.');
+                $groups[$key]['members'][]=[$kind,$i];
             }
-            $added+=$p['duration'];
         }
-        if(count($texts)>VideoStudioTextPlan::MAX_LAYERS)throw new RuntimeException('Máximo 20 textos y cortinas combinados.');
-        if($base+$added>VideoStudioPlan::MAX_SECONDS)throw new RuntimeException('Las cortinas superan 10 minutos.');
-        return ['texts'=>$texts,'visuals'=>$visuals];
+        uasort($groups,static fn(array $a,array $b):int=>$a['start']<=>$b['start']);
+        $added=0.0;
+        foreach($groups as $g){
+            if($g['start']>$base+0.001)throw new RuntimeException('Cortina fuera de la duración base.');
+            $length=$g['end']-$g['start'];
+            $at=min($base,$g['start'])+$added;
+            $backgrounds[]=['text'=>"\u{00A0}",'mode'=>'curtain','start'=>$g['start'],'end'=>$g['end'],'background'=>$g['background'],'entry'=>'none','exit'=>'none'];
+            foreach($g['members'] as [$kind,$i]){
+                if($kind==='text'){
+                    $texts[$i]['mode']='overlay';$texts[$i]['start']=$at;$texts[$i]['end']=$at+$length;
+                }else{
+                    $visuals[$i]['mode']='overlay';$visuals[$i]['start']=$at;$visuals[$i]['end']=$at+$length;
+                }
+            }
+            $added+=$length;
+        }
+        if(count($backgrounds)>VideoStudioTextPlan::MAX_LAYERS||$base+$added>VideoStudioPlan::MAX_SECONDS)throw new RuntimeException('Las cortinas superan el límite de duración o cantidad.');
+        return ['texts'=>$backgrounds,'visuals'=>$visuals,'foreground'=>$texts];
     }
 
     public static function apply(array $render,array $layers,array $inputs,int $width,int $height,string $fps):array
@@ -76,7 +84,7 @@ final class VideoStudioVisualRenderer
                 $gain=self::n($l['volume']/100);
                 $graph[]="[$input:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS,atrim=start=$offset:end=$to,asetpts=PTS-STARTPTS,volume=$gain,adelay=$delay:all=1[visualaudio$i]";
                 $next="[visualmix$i]";
-                $graph[]=$audio."[visualaudio$i]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95:level=false".$next;
+                $graph[]=$audio."[visualaudio$i]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95:level=false:latency=1".$next;
                 $audio=$next;
             }
         }

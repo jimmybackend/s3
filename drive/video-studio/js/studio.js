@@ -22,7 +22,7 @@ class ArcadeCloudVideoStudio {
   function updateAvailability() {
     const seconds = Number($('seconds').value);
     const authorized = node?.state === 'stopped' && node.cost_configured === true && $('consent').checked;
-    $('render').disabled = window.videoStudioVisualEditor.getLayers().length > 0 || busy || checking || clips.length < 2 || total() > 1073741824 ||
+    $('render').disabled = busy || checking || clips.length < 2 || total() > 1073741824 ||
       !Number.isFinite(seconds) || seconds < 0.1 || seconds > 2 || !node || node.configured !== true ||
       (!['running','pending'].includes(node.state) && !authorized);
     $('check').disabled = checking || busy;

@@ -285,6 +285,7 @@ jobs:
           php -l drive/src/System/NodeCapabilityService.php
           php -l drive/src/System/NodeImageCapabilityService.php
           php -l drive/image-editor/index.php
+          php -l drive/image-editor/picker.php
           php -l drive/image-editor/source.php
           php -l drive/src/Http/Controller/ImageEditorSourceController.php
           node --check drive/image-editor/image-editor.js

@@ -65,4 +65,9 @@ $assert(str_contains($manager, "['terminal',false,'persistent','Consola servidor
 $assert(!str_contains($manager, "'office-launch.php'") && !str_contains($manager, "'target=guacamole'") && !str_contains($manager, "'kde.esforzados.com'"), 'WindowManager y restore no contienen acciones remotas autoejecutables');
 $assert(str_contains($page, 'id="terminalWindow"') && str_contains($page, 'server-console.php'), 'ventana y endpoint existentes de Consola servidor permanecen intactos');
 
+$picker=(string)file_get_contents($root.'/image-editor/picker.php');
+$assert(str_contains($apps,'data-window-open="imageEditorWindow"') && str_contains($apps,'<strong>Editor de imágenes</strong>'), 'editor de imágenes disponible en Aplicaciones');
+$assert(str_contains($page,'id="imageEditorWindow"') && str_contains($page,'src="image-editor/picker.php"'), 'ventana dedicada carga selector de imágenes');
+$assert(str_contains($picker,'user_id_=? AND Found=1') && str_contains($picker,'LIMIT 51') && str_contains($picker,'FileViewHelper::isLocked'), 'selector acotado por propietario y protección de archivo');
+$assert(str_contains($picker,'rawurlencode($key)'), 'selector codifica clave antes de abrir editor');
 fwrite(STDOUT, "Web OS remote applications smoke passed.\n");

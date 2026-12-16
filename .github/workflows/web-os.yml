@@ -62,6 +62,8 @@ on:
       - 'drive/src/Http/Controller/FolderDocumentController.php'
       - 'drive/js/file-applications.js'
       - 'drive/image-editor/**'
+      - 'drive/src/Media/ImageEditor/**'
+      - 'drive/tests/image_format_registry_smoke.php'
       - 'drive/src/Http/Controller/ImageEditorSourceController.php'
       - 'drive/tests/web_os_file_applications_functional.js'
       - 'drive/tests/os_image_window_fit.test.js'
@@ -179,6 +181,8 @@ on:
       - 'drive/src/Http/Controller/FolderDocumentController.php'
       - 'drive/js/file-applications.js'
       - 'drive/image-editor/**'
+      - 'drive/src/Media/ImageEditor/**'
+      - 'drive/tests/image_format_registry_smoke.php'
       - 'drive/src/Http/Controller/ImageEditorSourceController.php'
       - 'drive/tests/web_os_file_applications_functional.js'
       - 'drive/tests/os_image_window_fit.test.js'
@@ -261,6 +265,8 @@ jobs:
           php -l drive/src/Http/Controller/ImageEditorSourceController.php
           node --check drive/image-editor/image-editor.js
           php drive/tests/node_image_capabilities_smoke.php
+          php -l drive/src/Media/ImageEditor/ImageFormatRegistry.php
+          php drive/tests/image_format_registry_smoke.php
           php -l drive/federationcloud/os-admin.php
           php -l drive/src/Http/Controller/FederationOsAdminController.php
           php -l drive/src/View/FederationOsAdminRenderer.php

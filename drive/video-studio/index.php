@@ -30,6 +30,14 @@ $e=static fn(string $v):string=>htmlspecialchars($v,ENT_QUOTES|ENT_SUBSTITUTE,'U
 <body data-csrf="<?= $e($csrf) ?>">
 <header><strong>ArcadeCloud Video Studio</strong><span>Editor MP4</span></header>
 <main>
+<section class="panel project-panel" aria-label="Administración de proyectos">
+<h2>Proyecto</h2>
+<div class="tools"><label>Nombre <input id="project-name" maxlength="100" value="Sin título"></label>
+<button id="project-new" type="button">Nuevo proyecto</button><button id="project-save" type="button">Guardar</button><button id="project-copy" type="button">Guardar como</button><button id="project-open" type="button">Abrir proyecto</button></div>
+<label><input id="project-auto" type="checkbox" checked> Guardado automático</label>
+<p id="project-status" role="status" aria-live="polite">Proyecto nuevo, aún no guardado.</p>
+<div id="project-picker" hidden><label>Proyectos guardados <select id="project-list" aria-label="Proyectos guardados"></select></label><button id="project-load" type="button">Abrir seleccionado</button><button id="project-cancel" type="button">Cancelar</button></div>
+</section>
 <section class="panel"><h2>Mis videos</h2><div class="tools"><input id="search" type="search" placeholder="Buscar videos" aria-label="Buscar videos"><button id="find">Buscar</button></div><div id="catalog" class="catalog"></div><div class="tools"><button id="previous">Anterior</button><span id="page"></span><button id="next">Siguiente</button></div></section>
 <section class="panel viewer"><h2>Previsualización</h2><video id="preview" controls playsinline preload="metadata"></video><div class="tools"><button id="play">Reproducir secuencia</button><span id="preview-label">Selecciona una escena</span></div><small>La previsualización reproduce las escenas en orden; los efectos se aplican durante el renderizado.</small></section>
 <section class="panel timeline-panel"><h2>Línea de tiempo</h2><div id="timeline" class="timeline"></div><p id="summary"></p><div class="tools"><label>Transición <select id="transition"><option value="none">Corte directo</option><option value="fade">Fundido cruzado</option><option value="fadeblack">Fundido a negro</option><option value="wipeleft">Barrido lateral</option><option value="slideleft">Deslizamiento</option></select></label><label>Segundos <input id="seconds" type="number" min="0.1" max="2" step="0.1" value="0.5"></label></div><p>El MP4 final se guardará en la carpeta de la primera escena. Los originales no se modifican.</p><div class="tools"><button id="check">Consultar FastDrive</button><button id="render" disabled>Exportar MP4</button></div><p id="node" role="status"></p><label id="consent-wrap" hidden><input id="consent" type="checkbox"> Autorizo el encendido de FastDrive y su costo de uso.</label><p id="status" role="status" aria-live="polite"></p></section>

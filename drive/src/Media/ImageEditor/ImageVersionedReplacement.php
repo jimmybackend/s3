@@ -1,0 +1,58 @@
+<?php
+declare(strict_types=1);
+namespace ArcadeCloud\Drive\Media\ImageEditor;
+
+use Aws\S3\S3Client;
+use RuntimeException;
+
+/** Internal versioned replacement primitive. Not exposed by a production endpoint. */
+final class ImageVersionedReplacement
+{
+    public function __construct(private S3Client $s3, private string $bucket) {}
+
+    public function replace(string $key, string $etag, string $version, string $path, callable $authorize): array
+    {
+        if ($key==='' || $etag==='' || $version==='' || $version==='null') throw new RuntimeException('Versión original no verificable.');
+        $info=ImageExportPolicy::inspect($path);
+        $request=['Bucket'=>$this->bucket,'Key'=>$key];
+        $status=$this->s3->getBucketVersioning(['Bucket'=>$this->bucket]);
+        if (($status['Status']??null)!=='Enabled') throw new RuntimeException('Versionado no habilitado; guarda una copia.');
+        $authorize();
+        $head=$this->s3->headObject($request);
+        if (($head['ETag']??null)!==$etag || ($head['VersionId']??null)!==$version) throw new RuntimeException('El original cambió.',409);
+        if (($head['ContentType']??null)!==$info['mime']) throw new RuntimeException('No se permite cambiar el formato del original.');
+        $size=(int)($head['ContentLength']??-1);
+        if ($size<1 || $size>ImageExportPolicy::MAX_BYTES) throw new RuntimeException('Original fuera del límite.');
+        // Read the immutable previous version into a bounded temporary file.
+        $tmp=tmpfile();
+        if (!is_resource($tmp)) throw new RuntimeException('No se pudo preparar la verificación del respaldo.');
+        try {
+            $old=$this->s3->getObject($request+['VersionId'=>$version,'IfMatch'=>$etag,'@http'=>['stream'=>true]]);
+            $body=$old['Body'];
+            $written=0;
+            try {
+                while (!$body->eof()) {
+                    $chunk=$body->read(8192);
+                    if ($chunk==='') throw new RuntimeException('Lectura incompleta del respaldo.');
+                    $written+=strlen($chunk);
+                    if ($written>$size || fwrite($tmp,$chunk)!==strlen($chunk)) throw new RuntimeException('Respaldo no verificable.');
+                }
+            } finally { $body->close(); }
+            if ($written!==$size || ($old['VersionId']??null)!==$version || ($old['ETag']??null)!==$etag) throw new RuntimeException('Respaldo no verificable.');
+            $oldInfo=ImageExportPolicy::inspect(stream_get_meta_data($tmp)['uri']);
+            if ($oldInfo['mime']!==$info['mime']) throw new RuntimeException('Formato original incompatible.');
+            $backupHash=hash_file('sha256',stream_get_meta_data($tmp)['uri']);
+            $newHash=hash_file('sha256',$path);
+            if (!$backupHash || !$newHash) throw new RuntimeException('No se pudo verificar la huella.');
+            $authorize();
+            // The caller must ensure the durable recovery journal is committed here
+            // before any future endpoint is allowed to invoke this primitive.
+            $current=$this->s3->headObject($request);
+            if (($current['ETag']??null)!==$etag || ($current['VersionId']??null)!==$version) throw new RuntimeException('El original cambió.',409);
+            $put=$request+['IfMatch'=>$etag,'SourceFile'=>$path,'ContentType'=>$info['mime'],'ChecksumSHA256'=>base64_encode(hex2bin($newHash))];
+            foreach (['Metadata','CacheControl','ContentDisposition','ContentLanguage','Expires','StorageClass','ServerSideEncryption','SSEKMSKeyId','BucketKeyEnabled'] as $field) if (isset($head[$field])) $put[$field]=$head[$field];
+            $saved=$this->s3->putObject($put);
+            return ['previous_version'=>$version,'previous_sha256'=>$backupHash,'version'=>$saved['VersionId']??null,'etag'=>$saved['ETag']??null,'sha256'=>$newHash,'size'=>$info['size']];
+        } finally { fclose($tmp); }
+    }
+}

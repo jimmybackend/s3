@@ -68,6 +68,98 @@ final class ZipJobStore
         return $this->execute("UPDATE ZipManagerJobs SET Status='recovery_required',UpdatedAt=UTC_TIMESTAMP() WHERE Status IN ('planning','staging','publishing','verifying','cancel_requested') AND LeaseUntil IS NOT NULL AND LeaseUntil<UTC_TIMESTAMP()",[]);
     }
 
+
+    public function ownedWorker(string $id,string $token): array
+    {
+        $this->id($id);$this->id($token);
+        $rows=$this->rows("SELECT * FROM ZipManagerJobs WHERE JobId=? AND WorkerToken=? AND LeaseUntil>=UTC_TIMESTAMP() AND Status IN ('planning','staging','publishing','verifying','cancel_requested')",[$id,$token]);
+        if (count($rows)!==1) throw new RuntimeException('Worker sin lease válido.');
+        return $rows[0];
+    }
+
+    public function stageIntent(string $id,string $token,array $plan): void
+    {
+        $this->transaction(function () use ($id,$token,$plan): void {
+            $this->transition($id,$token,"Status='staging',PlanJson=?","Status='planning'",[$this->json($plan)]);
+            $this->append($id,'stage_intent',[]);
+        });
+    }
+
+    public function beginPublication(string $id,string $token,array $plan,array $receipt,array $scopes,int $total): void
+    {
+        if ($total<1 || $total>1000 || !$scopes || count($scopes)>1000) throw new RuntimeException('Reserva inválida.');
+        $this->transaction(function () use ($id,$token,$plan,$receipt,$scopes,$total): void {
+            $this->transition($id,$token,"Status='publishing',PlanJson=?,ReceiptJson=?,TotalItems=?","Status='staging'",[$this->json($plan),$this->json($receipt),$total]);
+            $scopes=array_values(array_unique($scopes));sort($scopes,SORT_STRING);
+            foreach ($scopes as $scope) {
+                if (!preg_match('/\A[a-f0-9]{64}\z/',$scope)) throw new RuntimeException('Reserva inválida.');
+                $this->execute('INSERT INTO ZipManagerReservations (ScopeHash,JobId) VALUES (?,?)',[$scope,$id]);
+            }
+            $this->append($id,'publication_ready',['total'=>$total]);
+        });
+    }
+
+    public function journal(string $id,string $token,string $event,array $data): void
+    {
+        $sets=match($event) {
+            'prepared'=>'VerifiedItems=VerifiedItems',
+            'write_intent'=>'WriteStarted=1',
+            'object_verified'=>'VerifiedItems=VerifiedItems+1',
+            'catalog_committed'=>"Status='verifying'",
+            default=>throw new RuntimeException('Evento ZIP inválido.')
+        };
+        $this->transaction(function () use ($id,$token,$event,$data,$sets): void {
+            $this->transition($id,$token,$sets,"Status='publishing'".($event==='object_verified'?' AND VerifiedItems<TotalItems':''),[]);
+            $this->append($id,$event,$data);
+        });
+    }
+
+    public function finish(string $id,string $token): void
+    {
+        $this->transaction(function () use ($id,$token): void {
+            $this->transition($id,$token,"Status='completed',CompletedAt=UTC_TIMESTAMP(),WorkerToken=NULL,LeaseUntil=NULL","Status='verifying' AND VerifiedItems=TotalItems",[]);
+            $this->append($id,'completed',[]);
+            $this->execute('DELETE FROM ZipManagerReservations WHERE JobId=?',[$id]);
+        });
+    }
+
+    public function stop(string $id,string $token): void
+    {
+        $this->transaction(function () use ($id,$token): void {
+            $job=$this->ownedWorker($id,$token);
+            $stage=$this->rows("SELECT id FROM ZipManagerJournal WHERE JobId=? AND EventName='stage_intent' LIMIT 1",[$id]);
+            $status=$stage || (int)$job['WriteStarted']!==0 ? 'recovery_required' : ($job['Status']==='cancel_requested'?'cancelled':'failed');
+            $this->transition($id,$token,"Status=?,WorkerToken=NULL,LeaseUntil=NULL,CompletedAt=IF(?='recovery_required',NULL,UTC_TIMESTAMP())","Status IN ('planning','staging','publishing','verifying','cancel_requested')",[$status,$status]);
+            $this->append($id,'worker_stopped',['status'=>$status]);
+            if ($status!=='recovery_required') $this->execute('DELETE FROM ZipManagerReservations WHERE JobId=?',[$id]);
+        });
+    }
+
+    private function transition(string $id,string $token,string $sets,string $condition,array $args): void
+    {
+        $this->id($id);$this->id($token);
+        if ($this->execute("UPDATE ZipManagerJobs SET UpdatedAt=UTC_TIMESTAMP(),LeaseUntil=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 30 MINUTE),".$sets." WHERE JobId=? AND WorkerToken=? AND LeaseUntil>=UTC_TIMESTAMP() AND ".$condition,[...$args,$id,$token])!==1) throw new RuntimeException('Transición ZIP rechazada.');
+    }
+
+    private function append(string $id,string $event,array $data): void
+    {
+        $this->execute('INSERT INTO ZipManagerJournal (JobId,EventName,PayloadJson,CreatedAt) VALUES (?,?,?,UTC_TIMESTAMP())',[$id,$event,$this->json($data)]);
+    }
+
+    private function json(array $data): string
+    {
+        $json=json_encode($data,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+        if (strlen($json)>4194304) throw new RuntimeException('Registro ZIP demasiado grande.');
+        return $json;
+    }
+
+    private function transaction(callable $fn): void
+    {
+        if (!$this->db->begin_transaction()) throw new RuntimeException('No se pudo iniciar transacción ZIP.');
+        try {$fn();if (!$this->db->commit()) throw new RuntimeException('No se pudo confirmar transacción ZIP.');}
+        catch (\Throwable $e) {$this->db->rollback();throw $e;}
+    }
+
     private function id(string $id): void
     {
         if (!preg_match('/\A[a-f0-9]{32}\z/',$id)) throw new RuntimeException('Identificador ZIP inválido.');

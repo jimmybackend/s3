@@ -61,6 +61,9 @@ on:
       - 'drive/src/Application/FolderDocumentService.php'
       - 'drive/src/Http/Controller/FolderDocumentController.php'
       - 'drive/js/file-applications.js'
+      - 'drive/image-editor/**'
+      - 'drive/src/Http/Controller/ImageEditorSourceController.php'
+      - 'drive/tests/web_os_file_applications_functional.js'
       - 'drive/tests/os_image_window_fit.test.js'
       - 'drive/tests/web_os_folder_rename_functional.js'
       - 'drive/js/carpetas.js'
@@ -175,6 +178,9 @@ on:
       - 'drive/src/Application/FolderDocumentService.php'
       - 'drive/src/Http/Controller/FolderDocumentController.php'
       - 'drive/js/file-applications.js'
+      - 'drive/image-editor/**'
+      - 'drive/src/Http/Controller/ImageEditorSourceController.php'
+      - 'drive/tests/web_os_file_applications_functional.js'
       - 'drive/tests/os_image_window_fit.test.js'
       - 'drive/tests/web_os_folder_rename_functional.js'
       - 'drive/js/carpetas.js'
@@ -250,6 +256,10 @@ jobs:
           php -l drive/tests/notebook_contract_smoke.php
           php -l drive/src/System/NodeCapabilityService.php
           php -l drive/src/System/NodeImageCapabilityService.php
+          php -l drive/image-editor/index.php
+          php -l drive/image-editor/source.php
+          php -l drive/src/Http/Controller/ImageEditorSourceController.php
+          node --check drive/image-editor/image-editor.js
           php drive/tests/node_image_capabilities_smoke.php
           php -l drive/federationcloud/os-admin.php
           php -l drive/src/Http/Controller/FederationOsAdminController.php

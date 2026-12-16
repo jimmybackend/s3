@@ -156,6 +156,7 @@ final class MediaProcessingWorkerCommand
         $this->diagnosticStage = 'Validación del proyecto';
         $parameters = $job['parameters'];
         $plan = \ArcadeCloud\Drive\Media\VideoStudioPlan::parse([
+            'visuals' => json_encode($parameters['visuals'] ?? [], JSON_THROW_ON_ERROR),
             'texts' => json_encode($parameters['texts'] ?? [], JSON_THROW_ON_ERROR),
             'clips' => json_encode($parameters['keys'] ?? [], JSON_THROW_ON_ERROR),
             'edits' => json_encode($parameters['edits'] ?? null, JSON_THROW_ON_ERROR),
@@ -195,6 +196,20 @@ final class MediaProcessingWorkerCommand
             if ($bytes===false || $etag==='' || $bytes>\ArcadeCloud\Drive\Media\VideoStudioPlan::MAX_MUSIC_BYTES || $bytes>\ArcadeCloud\Drive\Media\VideoStudioPlan::MAX_BYTES-$total) throw new RuntimeException('Pista musical excede la capacidad.');
             $total += $bytes;
             $musicSource=['key'=>$record['_key'],'bytes'=>$bytes,'etag'=>$etag,'ext'=>$ext];
+        }
+        $visualSources=[];
+        foreach($plan['visuals'] as $i=>$layer){
+            $this->assertNotCancelled($jobId);
+            $this->diagnosticStage='Verificar recurso visual '.($i+1);
+            $record=$this->app->fileRecordLocator()->requireReadableByKey((int)$job['user_id'],$layer['key']);
+            \ArcadeCloud\Drive\Media\VideoStudioVisualPlan::validateSource($layer,$record);
+            $ext=strtolower(pathinfo((string)$record['Nombre'],PATHINFO_EXTENSION));
+            $head=$this->app->s3()->headObject(['Bucket'=>$this->app->bucket(),'Key'=>$record['_key']]);
+            $bytes=filter_var($head['ContentLength']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+            $etag=(string)($head['ETag']??'');
+            if($bytes===false||$etag===''||$bytes>\ArcadeCloud\Drive\Media\VideoStudioPlan::MAX_BYTES-$total||($layer['type']==='image'&&$bytes>\ArcadeCloud\Drive\Media\VideoStudioVisualPlan::MAX_IMAGE_BYTES))throw new RuntimeException('[CAPACITY_INSUFFICIENT] Recurso visual excede capacidad.');
+            $total+=$bytes;
+            $visualSources[]=['key'=>$record['_key'],'bytes'=>$bytes,'etag'=>$etag,'ext'=>$ext];
         }
         $this->diagnosticStage = 'Reservar espacio temporal';
         $lease = $this->assertFreeSpace($tmpRoot, $total);
@@ -250,7 +265,41 @@ final class MediaProcessingWorkerCommand
             $this->diagnosticStage = 'Preparar filtros FFmpeg';
             $render = \ArcadeCloud\Drive\Media\VideoStudioPlan::filters($durations, $plan['transition'], $plan['seconds'], $width, $height, $fps, $audio, $plan['edits']);
             $this->diagnosticStage = 'Preparar cortinas y textos animados';
-            $render = \ArcadeCloud\Drive\Media\VideoStudioTextRenderer::apply($render,$plan['texts'],$width,$height,$fps,$workDir);
+            $timeline=\ArcadeCloud\Drive\Media\VideoStudioVisualRenderer::timeline($plan['texts'],$plan['visuals'],$render['duration']);
+            $render = \ArcadeCloud\Drive\Media\VideoStudioTextRenderer::apply($render,$timeline['texts'],$width,$height,$fps,$workDir);
+            $visualInputs=[];
+            foreach($visualSources as $i=>$source){
+                $this->assertNotCancelled($jobId);
+                $this->diagnosticStage='Descargar recurso visual '.($i+1);
+                $path=$workDir.'/visual-'.$i.'.'.$source['ext'];
+                $this->app->s3()->getObject(['Bucket'=>$this->app->bucket(),'Key'=>$source['key'],'IfMatch'=>$source['etag'],'SaveAs'=>$path]);
+                if(!is_file($path)||filesize($path)!==$source['bytes'])throw new RuntimeException('Descarga visual incompleta.');
+                $this->diagnosticStage='Analizar recurso visual '.($i+1);
+                $layer=$timeline['visuals'][$i];
+                // Force local demuxers; do not accept playlists or network references.
+                $demuxer=match($source['ext']){'mp4'=>'mov','png'=>'png_pipe','jpg','jpeg'=>'jpeg_pipe','webp'=>'webp_pipe'};
+                $info=json_decode($this->runProcess(['ffprobe','-v','error','-protocol_whitelist','file','-f',$demuxer,'-show_streams','-show_format','-of','json',$path],true),true,32,JSON_THROW_ON_ERROR);
+                $video=null;$hasAudio=false;
+                foreach($info['streams']??[] as $stream){
+                    if(($stream['codec_type']??'')==='video'&&$video===null)$video=$stream;
+                    if(($stream['codec_type']??'')==='audio')$hasAudio=true;
+                }
+                if(!$video||!empty($video['disposition']['attached_pic'])||($video['width']??0)<2||($video['height']??0)<2||$video['width']>3840||$video['height']>3840)throw new RuntimeException('Resolución o formato visual inválido.');
+                $rotation=(int)($video['tags']['rotate']??0);
+                foreach($video['side_data_list']??[] as $side)if(isset($side['rotation']))$rotation=(int)$side['rotation'];
+                if($rotation%360!==0)throw new RuntimeException('Normaliza la rotación del recurso secundario.');
+                $duration=(float)($video['duration']??$info['format']['duration']??0);
+                if($layer['type']==='video'&&(!is_finite($duration)||$duration<=0||$duration+0.001<$layer['sourceStart']+$layer['end']-$layer['start']))throw new RuntimeException('Duración real insuficiente del video secundario.');
+                $visualInputs[]=['index'=>count($sources)+$i,'duration'=>$duration,'audio'=>$hasAudio];
+                if($layer['type']==='image'){
+                    array_push($command,'-threads','2','-protocol_whitelist','file','-f','image2','-loop','1','-framerate',$fps,'-t',number_format($layer['end']-$layer['start'],6,'.',''),'-i',$path);
+                }else{
+                    array_push($command,'-threads','2','-protocol_whitelist','file','-f','mov','-i',$path);
+                }
+            }
+            $this->diagnosticStage='Composición multimedia';
+            $render=\ArcadeCloud\Drive\Media\VideoStudioVisualRenderer::apply($render,$timeline['visuals'],$visualInputs,$width,$height,$fps);
+            $render=\ArcadeCloud\Drive\Media\VideoStudioTextRenderer::foreground($render,$timeline['foreground'],$height,$workDir);
             $out = $workDir . '/joined.mp4';
             $mode = 'transcode';
             $this->jobs->progress($jobId, 10);
@@ -275,7 +324,7 @@ final class MediaProcessingWorkerCommand
                     $musicProbe = json_decode($this->runProcess(['ffprobe','-v','error','-select_streams','a:0','-show_streams','-of','json',$musicPath],true),true,32,JSON_THROW_ON_ERROR);
                     if (($musicProbe['streams'][0]['codec_type']??'')!=='audio') throw new RuntimeException('La pista no contiene audio válido.');
                     array_push($command,'-threads','2','-i',$musicPath);
-                    $render['graph'] .= str_replace('[aout]',$audioMap,\ArcadeCloud\Drive\Media\VideoStudioPlan::musicFilter(count($sources),$render['duration'],$plan['music']['volume']));
+                    $render['graph'] .= str_replace('[aout]',$audioMap,\ArcadeCloud\Drive\Media\VideoStudioPlan::musicFilter(count($sources)+count($visualSources),$render['duration'],$plan['music']['volume']));
                     $audioMap = '[mixed]';
                 }
                 $this->diagnosticStage = 'Renderizado FFmpeg';

@@ -75,6 +75,17 @@ final class VideoStudioTextRenderer
         return ['graph'=>implode(';',$graph),'duration'=>$duration,'videoMap'=>'[textfinalv]','audioMap'=>$audio==='aout'?'[aout]':'[textfinala]'];
     }
 
+    public static function foreground(array $render,array $layers,int $height,string $directory):array
+    {
+        foreach(VideoStudioTextPlan::normalize($layers) as $i=>$layer){
+            if($layer['mode']!=='overlay'||$layer['end']>$render['duration']+0.001)throw new RuntimeException('Texto fuera de la línea de tiempo final.');
+            $next='[foreground'.$i.']';
+            $render['graph'].=';'.$render['videoMap'].self::draw($layer,$i+100,$layer['start'],$layer['end'],$height,$directory).$next;
+            $render['videoMap']=$next;
+        }
+        return $render;
+    }
+
     private static function draw(array $layer,int $index,float $start,float $end,int $height,string $directory): string
     {
         $path=$directory.'/title-'.$index.'.txt';

@@ -3,6 +3,11 @@ declare(strict_types=1);
 require_once dirname(__DIR__).'/src/Media/VideoStudioPlan.php';
 require_once dirname(__DIR__).'/src/Media/VideoStudioTextPlan.php';
 require_once dirname(__DIR__).'/src/Media/VideoStudioTextRenderer.php';
+require_once dirname(__DIR__).'/src/Media/VideoStudioVisualPlan.php';
+require_once dirname(__DIR__).'/src/Media/VideoStudioVisualRenderer.php';
+use ArcadeCloud\Drive\Media\VideoStudioVisualPlan as VisualPlan;
+use ArcadeCloud\Drive\Media\VideoStudioVisualRenderer as VisualRenderer;
+use ArcadeCloud\Drive\Media\VideoStudioTextPlan as TextPlan;
 use ArcadeCloud\Drive\Media\VideoStudioPlan as Plan;
 use ArcadeCloud\Drive\Media\VideoStudioTextRenderer as TextRenderer;
 function check(bool $ok,string $message): void { if(!$ok) throw new RuntimeException($message); }
@@ -65,6 +70,39 @@ try {
         }
         echo "OK text $kind\n";
     }
+    // Shared curtain: two regions, image alpha, secondary audio and foreground title.
+    $image="$dir/logo.png";
+    run(['ffmpeg','-v','error','-y','-f','lavfi','-i','color=red:s=160x120','-frames:v','1','-threads','1',$image]);
+    $visuals=VisualPlan::normalize([
+        ['key'=>'logo','type'=>'image','mode'=>'curtain','start'=>8,'end'=>12,'x'=>0,'y'=>0,'width'=>50,'height'=>100,'opacity'=>50,'fit'=>'stretch','entry'=>'fade','exit'=>'fade'],
+        ['key'=>'clip','type'=>'video','mode'=>'curtain','start'=>8,'end'=>12,'x'=>50,'y'=>0,'width'=>50,'height'=>100,'fit'=>'cover','volume'=>50],
+    ]);
+    $titles=TextPlan::normalize([['text'=>'Título compartido','mode'=>'curtain','start'=>8,'end'=>12,'entry'=>'none','exit'=>'none']]);
+    $timeline=VisualRenderer::timeline($titles,$visuals,24);
+    check(count($timeline['texts'])===1,'Shared curtain counted once');
+    $result=TextRenderer::apply($baseRender,$timeline['texts'],320,240,'25/1',$dir);
+    $result=VisualRenderer::apply($result,$timeline['visuals'],[['index'=>3],['index'=>4,'duration'=>8,'audio'=>true]],320,240,'25/1');
+    $result=TextRenderer::foreground($result,$timeline['foreground'],240,$dir);
+    $args=['ffmpeg','-v','error','-y','-filter_complex_threads','1'];
+    foreach($files as $file)array_push($args,'-i',$file);
+    array_push($args,'-loop','1','-framerate','25','-t','4','-i',$image,'-i',$files[1],'-i',"$dir/music.wav");
+    $graph=$result['graph'].str_replace('[aout]',$result['audioMap'],Plan::musicFilter(5,$result['duration'],15));
+    $out="$dir/shared.mp4";
+    array_push($args,'-filter_complex',$graph,'-map',$result['videoMap'],'-map','[mixed]','-c:v','libx264','-threads','2','-pix_fmt','yuv420p','-c:a','aac',$out);
+    run($args);
+    $info=probe($out);
+    check(abs((float)$info['format']['duration']-28)<0.25,'Shared curtain duration');
+    foreach($info['streams'] as $stream)check(abs((float)$stream['duration']-28)<0.25,'Shared curtain A/V sync');
+    check($info['streams'][0]['width']===320&&$info['streams'][0]['height']===240,'Preserve dimensions');
+    $sound=run(['ffmpeg','-hide_banner','-ss','9','-i',$out,'-t','2','-vn','-af','volumedetect','-f','null','-']);
+    check(preg_match('/mean_volume:\s*(-?[\d.]+) dB/',$sound,$m)===1&&(float)$m[1]>-45,'Secondary audio audible inside curtain');
+    // Sample the center of the left region before and after the fade. RGB red
+    // should rise above the dark background but remain below opaque red.
+    $pixel="$dir/pixel.rgb";
+    run(['ffmpeg','-v','error','-y','-ss','10','-i',$out,'-frames:v','1','-vf','crop=2:2:20:20,format=rgb24','-f','rawvideo',$pixel]);
+    $rgb=file_get_contents($pixel);
+    check(strlen($rgb)===12&&ord($rgb[0])>65&&ord($rgb[0])<210&&ord($rgb[0])>ord($rgb[1])+30,'Translucent red image visible');
+    echo "OK shared curtain, PiP, transparency, audio and dimensions\n";
     check($hashes===array_map(static fn(string $p): string => hash_file('sha256',$p),$files),'Originals unchanged');
     check(Plan::encoderOptions('balanced')['crf']==='23','Balanced profile');
     try { Plan::normalizeEdits([['volume'=>101]],1); throw new LogicException('Accepted invalid volume'); } catch(RuntimeException $e) {}

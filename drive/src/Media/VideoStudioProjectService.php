@@ -78,10 +78,22 @@ final class VideoStudioProjectService
             $record=$this->app->fileRecordLocator()->requireReadableByKey($owner,$music['key']);
             $size=(int)($record['Tamano']??0);
             if(!in_array(strtolower(pathinfo((string)$record['Nombre'],PATHINFO_EXTENSION)),VideoStudioPlan::MUSIC_EXTENSIONS,true)||$size<=0||$size>VideoStudioPlan::MAX_MUSIC_BYTES||$size>VideoStudioPlan::MAX_BYTES-$total) throw new RuntimeException('Pista musical no admitida.');
+            $total+=$size;
             $music['key']=(string)$record['_key'];
             $musicInfo=$music+['name'=>(string)$record['Nombre'],'bytes'=>$size];
         }
-        return ['texts'=>VideoStudioTextPlan::normalize($data['texts']??null),'quality'=>VideoStudioPlan::quality($data['quality']??'balanced'),'music'=>$music,'music_info'=>$musicInfo,'name'=>trim($name),'keys'=>array_column($clips,'key'),'edits'=>$edits,'transition'=>$transition,'seconds'=>(float)$seconds,'clips'=>$clips];
+        $visuals=VideoStudioVisualPlan::normalize($data['visuals']??null);
+        $visualInfo=[];
+        foreach($visuals as &$layer){
+            $record=$this->app->fileRecordLocator()->requireReadableByKey($owner,$layer['key']);
+            $size=VideoStudioVisualPlan::validateSource($layer,$record);
+            if($size>VideoStudioPlan::MAX_BYTES-$total) throw new RuntimeException('El proyecto con capas supera 1 GB.');
+            $total+=$size;
+            $layer['key']=(string)$record['_key'];
+            $visualInfo[]=$layer+['name'=>(string)$record['Nombre'],'bytes'=>$size];
+        }
+        unset($layer);
+        return ['visuals'=>$visuals,'visual_info'=>$visualInfo,'texts'=>VideoStudioTextPlan::normalize($data['texts']??null),'quality'=>VideoStudioPlan::quality($data['quality']??'balanced'),'music'=>$music,'music_info'=>$musicInfo,'name'=>trim($name),'keys'=>array_column($clips,'key'),'edits'=>$edits,'transition'=>$transition,'seconds'=>(float)$seconds,'clips'=>$clips];
     }
 
     public function save(int $owner,array $data): array
@@ -100,13 +112,13 @@ final class VideoStudioProjectService
             if(!is_string($etag)||!preg_match('/\A"[a-fA-F0-9-]{1,80}"\z/D',$etag)) throw new RuntimeException('Vuelve a abrir el proyecto antes de guardar.');
             $conditions=['IfMatch'=>$etag];
         }
-        $manifest=['version'=>1,'id'=>$id,'updated_at'=>gmdate(DATE_ATOM)]+array_diff_key($project,['clips'=>true,'music_info'=>true]);
+        $manifest=['version'=>1,'id'=>$id,'updated_at'=>gmdate(DATE_ATOM)]+array_diff_key($project,['clips'=>true,'music_info'=>true,'visual_info'=>true]);
         $json=json_encode($manifest,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
         if(strlen($json)>self::MAX_JSON) throw new RuntimeException('Proyecto demasiado grande.');
         $result=$this->app->s3()->putObject([
             'Bucket'=>$this->app->bucket(),'Key'=>$this->key($owner,$id),'Body'=>$json,'ContentType'=>'application/json','Metadata'=>['project-name'=>base64_encode($project['name'])],
         ]+$conditions);
-        return ['project'=>$manifest+['clips'=>$project['clips'],'music_info'=>$project['music_info']],'etag'=>(string)$result['ETag']];
+        return ['project'=>$manifest+['clips'=>$project['clips'],'music_info'=>$project['music_info'],'visual_info'=>$project['visual_info']],'etag'=>(string)$result['ETag']];
     }
 
     public function load(int $owner,string $id): array

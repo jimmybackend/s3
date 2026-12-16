@@ -10,8 +10,9 @@ final class ImageVersionedReplacement
 {
     public function __construct(private S3Client $s3, private string $bucket) {}
 
-    public function replace(string $key, string $etag, string $version, string $path, callable $authorize, callable $persistRecovery): array
+    public function replace(string $key, string $etag, string $version, string $path, callable $authorize, callable $persistRecovery, string $operation): array
     {
+        if (!preg_match('/\A[a-f0-9]{32}\z/D',$operation)) throw new RuntimeException('Operación inválida.');
         if ($key==='' || $etag==='' || $version==='' || $version==='null') throw new RuntimeException('Versión original no verificable.');
         $info=ImageExportPolicy::inspect($path);
         $request=['Bucket'=>$this->bucket,'Key'=>$key];
@@ -52,6 +53,7 @@ final class ImageVersionedReplacement
             if (($current['ETag']??null)!==$etag || ($current['VersionId']??null)!==$version) throw new RuntimeException('El original cambió.',409);
             $put=$request+['IfMatch'=>$etag,'SourceFile'=>$path,'ContentType'=>$info['mime'],'ChecksumSHA256'=>base64_encode(hex2bin($newHash))];
             foreach (['Metadata','CacheControl','ContentDisposition','ContentLanguage','Expires','StorageClass','ServerSideEncryption','SSEKMSKeyId','BucketKeyEnabled'] as $field) if (isset($head[$field])) $put[$field]=$head[$field];
+            $put['Metadata']=array_merge($put['Metadata']??[],['arcadecloud-image-operation'=>$operation,'arcadecloud-sha256'=>$newHash]);
             $saved=$this->s3->putObject($put);
             if (empty($saved['VersionId']) || $saved['VersionId']==='null' || empty($saved['ETag'])) throw new RuntimeException('Escritura no confirmada; requiere reconciliación del registro.');
             return ['previous_version'=>$version,'previous_sha256'=>$backupHash,'version'=>$saved['VersionId']??null,'etag'=>$saved['ETag']??null,'sha256'=>$newHash,'size'=>$info['size']];

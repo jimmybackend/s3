@@ -22,3 +22,9 @@ try{
  $reject('<svg xmlns="http://www.w3.org/2000/svg"/>');
  echo "Image export policy smoke passed.\n";
 }finally{unlink($path);}
+
+$controller=file_get_contents(dirname(__DIR__).'/src/Http/Controller/ImageEditorSaveController.php');
+foreach (['$sourceRoute','$physicalRoute','resolve($user,$sourceRoute)',"'copia-'","'destination'=>'source-folder'"] as $contract) {
+ if(!str_contains($controller,$contract))throw new LogicException('Copy destination contract missing: '.$contract);
+}
+echo "Image copy destination contract passed.\n";

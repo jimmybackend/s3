@@ -25,7 +25,7 @@ final class ZipJobStore
 
     public function recentForUser(int $userId): array
     {
-        return $this->rows('SELECT JobId,Operation,Status,VerifiedItems,TotalItems,WriteStarted,CreatedAt,UpdatedAt,CompletedAt, CASE WHEN Status='failed' AND WriteStarted=0 AND WorkerToken IS NULL AND PlanJson IS NULL AND ReceiptJson IS NULL AND NOT EXISTS (SELECT 1 FROM ZipManagerJournal j WHERE j.JobId=ZipManagerJobs.JobId AND j.EventName='stage_intent') THEN 1 ELSE 0 END AS CanRetry FROM ZipManagerJobs WHERE user_id_=? AND Hidden=0 ORDER BY CASE WHEN Status IN ('queued','planning','staging','publishing','verifying','cancel_requested','recovery_required') THEN 0 ELSE 1 END, UpdatedAt DESC,JobId LIMIT 80',[$userId]);
+        return $this->rows("SELECT JobId,Operation,Status,VerifiedItems,TotalItems,WriteStarted,CreatedAt,UpdatedAt,CompletedAt, CASE WHEN Status='failed' AND WriteStarted=0 AND WorkerToken IS NULL AND PlanJson IS NULL AND ReceiptJson IS NULL AND NOT EXISTS (SELECT 1 FROM ZipManagerJournal j WHERE j.JobId=ZipManagerJobs.JobId AND j.EventName='stage_intent') THEN 1 ELSE 0 END AS CanRetry FROM ZipManagerJobs WHERE user_id_=? AND Hidden=0 ORDER BY CASE WHEN Status IN ('queued','planning','staging','publishing','verifying','cancel_requested','recovery_required') THEN 0 ELSE 1 END, UpdatedAt DESC,JobId LIMIT 80",[$userId]);
     }
 
     public function getForUser(int $userId,string $id): array

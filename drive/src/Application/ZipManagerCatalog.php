@@ -5,6 +5,26 @@ use ArcadeCloud\Drive\Core\DriveApplication;
 final class ZipManagerCatalog
 {
     public function __construct(private DriveApplication $app) {}
+    public function selection(int $userId, array $query): array
+    {
+        $mode = $query['mode'] ?? 'compress';
+        if (!in_array($mode, ['compress','extract'], true)) throw new \InvalidArgumentException('Modo inválido.');
+        $key = $query['key'] ?? '';
+        $folder = $query['folder'] ?? '';
+        if (!is_string($key) || !is_string($folder) || strlen($key) > 2048 || strlen($folder) > 2048 || ($key === '') === ($folder === '')) throw new \InvalidArgumentException('Selección inválida.');
+        if ($folder !== '') {
+            if ($mode !== 'compress') throw new \InvalidArgumentException('Modo inválido.');
+            $route = NativeDrivePolicy::route($this->app->userStoragePath(), $userId, $folder);
+            $route = $this->app->uploadDestinationService()->resolve($userId, $route);
+            $crumbs = $this->app->folderQueryService()->breadcrumbsForUser($userId, $route);
+            return ['kind'=>'folder','id'=>'folder:'.$route,'route'=>$route,'name'=>(string)(end($crumbs)['label'] ?? 'Mi Drive')];
+        }
+        $row = $this->app->fileRecordLocator()->requireReadableByKey($userId, $key);
+        $file = NativeDrivePolicy::file($row);
+        if ($mode === 'extract' && strtolower(pathinfo($file['name'], PATHINFO_EXTENSION)) !== 'zip') throw new \InvalidArgumentException('No es ZIP.');
+        return ['kind'=>'file','id'=>'file:'.$file['id']] + array_intersect_key($file, array_flip(['name','key','route','bytes','locked','protected']));
+    }
+
     public function browse(int $userId, array $query): array
     {
         $clean = [];

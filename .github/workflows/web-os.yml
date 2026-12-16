@@ -71,6 +71,7 @@ on:
       - 'drive/src/Application/FileAccessService.php'
       - 'drive/tests/image_export_functional.js'
       - 'drive/tests/image_original_ui_functional.js'
+      - 'drive/tests/image_editor_layout_functional.js'
       - 'drive/src/Http/Controller/ImageEditorSaveController.php'
       - 'drive/tests/image_canvas_functional.js'
       - 'drive/tests/image_drawing_functional.js'
@@ -203,6 +204,7 @@ on:
       - 'drive/src/Application/FileAccessService.php'
       - 'drive/tests/image_export_functional.js'
       - 'drive/tests/image_original_ui_functional.js'
+      - 'drive/tests/image_editor_layout_functional.js'
       - 'drive/src/Http/Controller/ImageEditorSaveController.php'
       - 'drive/tests/image_canvas_functional.js'
       - 'drive/tests/image_drawing_functional.js'
@@ -287,6 +289,7 @@ jobs:
           php -l drive/src/System/NodeCapabilityService.php
           php -l drive/src/System/NodeImageCapabilityService.php
           php -l drive/image-editor/index.php
+          php -l drive/image-editor/picker.php
           php -l drive/image-editor/source.php
           php -l drive/src/Http/Controller/ImageEditorSourceController.php
           node --check drive/image-editor/image-editor.js
@@ -317,6 +320,7 @@ jobs:
           node --check drive/image-editor/image-export.js
           node drive/tests/image_export_functional.js
           node drive/tests/image_original_ui_functional.js
+          node drive/tests/image_editor_layout_functional.js
           php -l drive/federationcloud/os-admin.php
           php -l drive/src/Http/Controller/FederationOsAdminController.php
           php -l drive/src/View/FederationOsAdminRenderer.php

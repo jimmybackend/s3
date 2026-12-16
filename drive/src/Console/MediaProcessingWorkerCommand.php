@@ -155,6 +155,7 @@ final class MediaProcessingWorkerCommand
         $plan = \ArcadeCloud\Drive\Media\VideoStudioPlan::parse([
             'clips' => json_encode($parameters['keys'] ?? [], JSON_THROW_ON_ERROR),
             'edits' => json_encode($parameters['edits'] ?? null, JSON_THROW_ON_ERROR),
+            'music' => json_encode($parameters['music'] ?? null, JSON_THROW_ON_ERROR),
             'transition' => $parameters['transition'] ?? 'none',
             'transition_seconds' => ($parameters['transition'] ?? 'none') === 'none' ? 0.5 : ($parameters['seconds'] ?? null),
         ]);
@@ -176,10 +177,23 @@ final class MediaProcessingWorkerCommand
             $sources[] = ['key' => $record['_key'], 'bytes' => $bytes, 'etag' => $etag];
         }
         if ($sources[0]['key'] !== $job['source_key']) throw new RuntimeException('Origen de proyecto inválido.');
+        $musicSource = null;
+        if ($plan['music'] !== null) {
+            $record = $this->app->fileRecordLocator()->requireReadableByKey((int)$job['user_id'], $plan['music']['key']);
+            $ext = strtolower(pathinfo((string)$record['Nombre'], PATHINFO_EXTENSION));
+            if (!in_array($ext, \ArcadeCloud\Drive\Media\VideoStudioPlan::MUSIC_EXTENSIONS,true)) throw new RuntimeException('Formato musical inválido.');
+            $head = $this->app->s3()->headObject(['Bucket'=>$this->app->bucket(),'Key'=>$record['_key']]);
+            $bytes = filter_var($head['ContentLength']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+            $etag = (string)($head['ETag']??'');
+            if ($bytes===false || $etag==='' || $bytes>\ArcadeCloud\Drive\Media\VideoStudioPlan::MAX_MUSIC_BYTES || $bytes>\ArcadeCloud\Drive\Media\VideoStudioPlan::MAX_BYTES-$total) throw new RuntimeException('Pista musical excede la capacidad.');
+            $total += $bytes;
+            $musicSource=['key'=>$record['_key'],'bytes'=>$bytes,'etag'=>$etag,'ext'=>$ext];
+        }
         $lease = $this->assertFreeSpace($tmpRoot, $total);
         try {
             $command = ['ffmpeg','-hide_banner','-loglevel','warning','-nostdin','-y','-filter_complex_threads','1'];
             $durations = [];
+            $probes = [];
             $audio = [];
             $width = 0;
             $height = 0;
@@ -193,8 +207,9 @@ final class MediaProcessingWorkerCommand
                 ]);
                 if (!is_file($path) || filesize($path) !== $source['bytes']) throw new RuntimeException('Descarga de escena incompleta.');
                 $info = json_decode($this->runProcess([
-                    'ffprobe','-v','error','-show_streams','-show_format','-of','json',$path,
+                    'ffprobe','-v','error','-show_streams','-show_format','-show_data_hash','sha256','-of','json',$path,
                 ], true), true, 512, JSON_THROW_ON_ERROR);
+                $probes[] = $info;
                 $video = null;
                 $hasAudio = false;
                 foreach ($info['streams'] ?? [] as $stream) {
@@ -224,13 +239,36 @@ final class MediaProcessingWorkerCommand
             }
             $render = \ArcadeCloud\Drive\Media\VideoStudioPlan::filters($durations, $plan['transition'], $plan['seconds'], $width, $height, $fps, $audio, $plan['edits']);
             $out = $workDir . '/joined.mp4';
-            $encoder = $this->ffmpegHasEncoder('libx264') ? ['-c:v','libx264','-preset','fast','-crf','18'] : ['-c:v','mpeg4','-q:v','2'];
-            if (!$this->ffmpegHasEncoder($encoder[1]) || !$this->ffmpegHasEncoder('aac')) throw new RuntimeException('[DEPENDENCY_MISSING] Faltan codificadores de video o AAC.');
-            array_push($command, '-filter_complex',$render['graph'],'-map','[vout]','-map','[aout]', ...$encoder);
-            array_push($command, '-threads','2','-pix_fmt','yuv420p','-c:a','aac','-b:a','256k','-movflags','+faststart',
-                '-fs',(string)($total * 2),'-nostats','-progress','pipe:1',$out);
+            $mode = 'transcode';
             $this->jobs->progress($jobId, 10);
-            $this->runProcess($command, false, $jobId, $render['duration']);
+            if (\ArcadeCloud\Drive\Media\VideoStudioPlan::canCopy($probes,$plan)) {
+                $manifest = '';
+                foreach ($sources as $i => $_) $manifest .= "file 'clip-$i.mp4'\n";
+                $list = $workDir . '/concat.txt';
+                if (file_put_contents($list,$manifest)!==strlen($manifest)) throw new RuntimeException('No se pudo escribir la lista de escenas.');
+                // Only generated relative filenames; safe mode remains enabled.
+                $this->runProcess(['ffmpeg','-hide_banner','-loglevel','error','-nostdin','-y','-f','concat','-safe','1','-i',$list,'-map','0:v:0','-map','0:a:0','-c','copy','-movflags','+faststart','-fs',(string)($total*2),'-nostats','-progress','pipe:1',$out],false,$jobId,$render['duration']);
+                $mode = 'copy';
+            } else {
+                $audioMap = '[aout]';
+                if ($musicSource !== null) {
+                    $this->assertNotCancelled($jobId);
+                    $musicPath = $workDir . '/music.' . $musicSource['ext'];
+                    $this->app->s3()->getObject(['Bucket'=>$this->app->bucket(),'Key'=>$musicSource['key'],'IfMatch'=>$musicSource['etag'],'SaveAs'=>$musicPath]);
+                    if (!is_file($musicPath) || filesize($musicPath)!==$musicSource['bytes']) throw new RuntimeException('Descarga musical incompleta.');
+                    $musicProbe = json_decode($this->runProcess(['ffprobe','-v','error','-select_streams','a:0','-show_streams','-of','json',$musicPath],true),true,32,JSON_THROW_ON_ERROR);
+                    if (($musicProbe['streams'][0]['codec_type']??'')!=='audio') throw new RuntimeException('La pista no contiene audio válido.');
+                    array_push($command,'-threads','2','-i',$musicPath);
+                    $render['graph'] .= \ArcadeCloud\Drive\Media\VideoStudioPlan::musicFilter(count($sources),$render['duration'],$plan['music']['volume']);
+                    $audioMap = '[mixed]';
+                }
+                $encoder = $this->ffmpegHasEncoder('libx264') ? ['-c:v','libx264','-preset','fast','-crf','18'] : ['-c:v','mpeg4','-q:v','2'];
+                if (!$this->ffmpegHasEncoder($encoder[1]) || !$this->ffmpegHasEncoder('aac')) throw new RuntimeException('[DEPENDENCY_MISSING] Faltan codificadores de video o AAC.');
+                array_push($command, '-filter_complex',$render['graph'],'-map','[vout]','-map',$audioMap, ...$encoder);
+                array_push($command, '-threads','2','-pix_fmt','yuv420p','-c:a','aac','-b:a','256k','-movflags','+faststart',
+                    '-fs',(string)($total * 2),'-nostats','-progress','pipe:1',$out);
+                $this->runProcess($command, false, $jobId, $render['duration']);
+            }
             $this->assertMediaOutput($out, 1);
             if (abs($this->probeDuration($out) - $render['duration']) > 0.25 || filesize($out) >= $total * 2) {
                 throw new RuntimeException('El render excede el presupuesto de salida o su duración no coincide.');
@@ -244,7 +282,7 @@ final class MediaProcessingWorkerCommand
             return [$this->publish($job, [
                 'route' => $prefix, 'key' => $key, 'name' => 'VideoStudio-' . $jobId . '.mp4',
                 'catalog_key' => basename($key),
-            ], $out, 'video/mp4', ['clip-count' => (string)count($sources), 'transition' => $plan['transition']])];
+            ], $out, 'video/mp4', ['clip-count' => (string)count($sources), 'transition' => $plan['transition'], 'render-mode'=>$mode])];
         } finally {
             // Release only after the temporary files have been removed.
             try { $this->removeTree($workDir); } finally { $lease->release(); }

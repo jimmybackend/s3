@@ -1,0 +1,28 @@
+# ArcadeCloud Image Editor — roadmap
+
+## Phase 00 — baseline and inventory
+Baseline main: 115778127c7bbdadd5c3674f8a2cd923b0494624. Existing viewer: drive/js/file-applications.js; image-rotate.php delegates to ImageRotationController. Rotation supports JPEG, PNG, WebP, -90/90/180 degrees, authentication and CSRF, ownership/locked-file checks via FileRecordLocator and thumbnail invalidation. It reads the object before checking 25 MiB, replaces it without a conditional version check and does not directly update FileS3.Tamano. Preview is not the original. Reuse FileAccessService, GeneratedFileRepository and existing upload/storage policies after review.
+
+Node Drive sample supplied by operator, 2026-12-16 08:05 local: t3.small, 2 vCPU, 1.86 GB RAM, 41.6% used, 1.09 GB available, PHP 8.5.12, 14.14 GB free disk. Historical RAM max 46.8%; not a load test. FastDrive runtime unmeasured. AWS bridge only permits status, not remote commands.
+
+Mi nodo exposes image_capabilities to superadmin only: current PHP SAPI Imagick registered formats and GD reported flags, APCu cache 300 seconds where available. No external processes, file decoding, S3 calls, AWS calls or container checks added. Registered does not prove reading/writing or policy/delegate availability. CLI binaries, native libraries and actual codec round trips remain to be inventoried; missing data must not be interpreted as absence. No production deployment or installation authorized by this document.
+
+## Phases
+00 Audit, runtime inventory and documentation; close after collecting live evidence.
+01 Modular iframe, preserve existing viewer, same-origin first; cross-origin allowlist and scoped authorization before wider integration.
+02 Extensible format registry, actual MIME detection and explicit read/write capability.
+03 Canvas layers, original resolution, alpha, EXIF orientation, zoom and pan.
+04 Rotation, mirrors, crop and resize.
+05 Pencil, eraser, highlighter, color, thickness, pointer input.
+06 Text, arrows and shapes.
+07 Photo adjustments.
+08 Undo/redo, restore and independent annotations.
+09 Special formats: animated/multipage, vector, RAW and layered documents; no silent flattening.
+10 Save copy by default; explicit overwrite with version check, backup/recovery, metadata and thumbnail consistency.
+11 Integrate OS, Drive 3D, FastDrive and authorized Esforzados applications.
+12 Browser-first, memory budgets, workers, heavy conversions only with availability and authorization.
+13 Security, MIME validation, CSRF, SVG isolation, pixel limits, permissions and recovery.
+14 Format fixtures, mobile/desktop, concurrency, integrity and regression tests.
+15 Documentation, validation and merge; deployment separate.
+
+Target formats: JPEG, PNG, WebP, BMP, GIF, TIFF, ICO, SVG, AVIF, HEIC/HEIF, JP2, JXL, APNG, TGA, PSD, RAW/DNG/CR2/CR3/NEF/ARW, PCX, PPM/PGM/PBM. No universal support claimed. Preserve resolution, alpha, profiles and metadata where possible; explicitly disclose losses. No new database tables unless justified. Initial proposed server pilot limits (not measured): one conversion, 25 MiB compressed, 12 MP, worker memory budget 128 MiB subject to actual codec tests; no heavy synchronous FPM processing or automatic FastDrive wake.

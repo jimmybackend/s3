@@ -75,6 +75,7 @@ final class NodeRuntimeStatusService
             'services' => $services,
             'processes' => $this->processMemory(),
             'programs' => (new LocalContainerCapabilityService())->programs($this->cachedPrograms(), $services),
+            'image_capabilities' => $superadmin ? (new NodeImageCapabilityService())->snapshot() : null,
             'php' => $this->php($services, $concurrency['fpm'] ?? null, $superadmin),
             'nginx' => $this->nginx($services),
             'database' => $database,

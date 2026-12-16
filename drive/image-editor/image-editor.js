@@ -37,6 +37,20 @@ class ArcadeCloudImageEditor {
     this.fitting = true;
     this.drag = null;
   }
+  confirmInside(message) {
+    const dialog=this.doc.getElementById('editor-confirm');
+    if(!dialog||dialog.open||typeof dialog.showModal!=='function')return Promise.resolve(false);
+    const previous=this.doc.activeElement;
+    this.doc.getElementById('editor-confirm-message').textContent=message;
+    dialog.returnValue='cancel';
+    return new Promise(resolve=>{
+      dialog.addEventListener('close',()=>{
+        if(previous?.isConnected)previous.focus({preventScroll:true});
+        resolve(dialog.returnValue==='accept');
+      },{once:true});
+      try{dialog.showModal();}catch(_){resolve(false);}
+    });
+  }
   updateExport() {
     const pending=!!this.exportPending;
     for(const id of ['export-name','export-format','export-quality','export-annotations'])this.doc.getElementById(id).disabled=pending||this.exportBusy;
@@ -52,7 +66,7 @@ class ArcadeCloudImageEditor {
       if(!this.exportPending){
         if(this.shapes.draft||this.photoPending)throw new Error('Confirma o cancela los ajustes y figuras pendientes.');
         if(!this.exportControls.dataset.csrf)throw new Error('Recarga el Drive para renovar la sesión.');
-        if(!this.window.confirm('¿Guardar una copia raster estática en la misma carpeta con el prefijo copia-? No se conservan animaciones, capas originales ni necesariamente EXIF/ICC. El original no cambia.'))return;
+        if(!await this.confirmInside('¿Guardar una copia raster estática en la misma carpeta con el prefijo copia-? No se conservan animaciones, capas originales ni necesariamente EXIF/ICC. El original no cambia.'))return;
         const mime=el('export-format').value,name=el('export-name').value;
         const bytes=new Uint8Array(16);this.window.crypto.getRandomValues(bytes);
         const requestId=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
@@ -220,10 +234,13 @@ class ArcadeCloudImageEditor {
     if (this.drag?.id===event.pointerId) this.drag=null;
   }
   start() {
+    const dialog=this.doc.getElementById('editor-confirm');
+    dialog?.querySelectorAll('[data-dialog-result]').forEach(button=>button.addEventListener('click',()=>dialog.close(button.dataset.dialogResult)));
+    dialog?.addEventListener('cancel',event=>{event.preventDefault();dialog.close('cancel');});
     this.doc.getElementById('export-save').addEventListener('click',()=>this.saveCopy());
-    this.doc.getElementById('export-discard').addEventListener('click',()=>{
+    this.doc.getElementById('export-discard').addEventListener('click',async()=>{
       if(this.exportBusy||!this.exportPending)return;
-      if(this.window.confirm('El servidor podría haber guardado la copia. ¿Descartar el reintento local?')){
+      if(await this.confirmInside('El servidor podría haber guardado la copia. ¿Descartar el reintento local?')){
         this.exportPending=null;this.exportStatus.textContent='Solicitud local descartada. Comprueba Mis datos antes de guardar otra copia.';this.updateExport();
       }
     });
@@ -234,16 +251,16 @@ class ArcadeCloudImageEditor {
       try{this.change('Limpiar anotaciones','annotations',()=>this.engine.annotationContext().clearRect(0,0,this.engine.width,this.engine.height));this.clearShape();this.clearPhoto();}
       catch(error){this.status.textContent=error.message;}
     });
-    this.doc.getElementById('history-restore').addEventListener('click',()=>{
-      if(this.drawPointer!==null||!this.engine.width)return;
-      if(this.window.confirm('¿Descartar todos los cambios locales y volver a cargar el archivo original?'))this.window.location.reload();
+    this.doc.getElementById('history-restore').addEventListener('click',async()=>{
+      if(this.exportBusy||this.drawPointer!==null||!this.engine.width)return;
+      if(await this.confirmInside('¿Descartar todos los cambios locales y volver a cargar el archivo original?'))this.window.location.reload();
     });
     this.annotationVisible.addEventListener('change',()=>{
       this.engine.annotations.hidden=!this.annotationVisible.checked;
       if(!this.annotationVisible.checked){this.tool.value='pan';this.syncDrawingMode();}
     });
     this.doc.addEventListener('keydown',e=>{
-      if(e.target?.closest?.('input,textarea,select,[contenteditable]')||!(e.ctrlKey||e.metaKey)||e.altKey)return;
+      if(dialog?.open||e.target?.closest?.('input,textarea,select,[contenteditable]')||!(e.ctrlKey||e.metaKey)||e.altKey)return;
       const key=e.key.toLowerCase();
       if(key==='z'||key==='y'){e.preventDefault();this.historyStep(key==='z'&&!e.shiftKey);}
     });

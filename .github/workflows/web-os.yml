@@ -70,6 +70,7 @@ on:
       - 'drive/migrations/20261216_image_editor_recovery.sql'
       - 'drive/src/Application/FileAccessService.php'
       - 'drive/tests/image_export_functional.js'
+      - 'drive/tests/image_original_ui_functional.js'
       - 'drive/src/Http/Controller/ImageEditorSaveController.php'
       - 'drive/tests/image_canvas_functional.js'
       - 'drive/tests/image_drawing_functional.js'
@@ -201,6 +202,7 @@ on:
       - 'drive/migrations/20261216_image_editor_recovery.sql'
       - 'drive/src/Application/FileAccessService.php'
       - 'drive/tests/image_export_functional.js'
+      - 'drive/tests/image_original_ui_functional.js'
       - 'drive/src/Http/Controller/ImageEditorSaveController.php'
       - 'drive/tests/image_canvas_functional.js'
       - 'drive/tests/image_drawing_functional.js'
@@ -314,6 +316,7 @@ jobs:
           php drive/tests/image_versioned_replacement_smoke.php
           node --check drive/image-editor/image-export.js
           node drive/tests/image_export_functional.js
+          node drive/tests/image_original_ui_functional.js
           php -l drive/federationcloud/os-admin.php
           php -l drive/src/Http/Controller/FederationOsAdminController.php
           php -l drive/src/View/FederationOsAdminRenderer.php

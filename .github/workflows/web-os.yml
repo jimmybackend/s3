@@ -66,6 +66,9 @@ on:
       - 'drive/tests/image_format_registry_smoke.php'
       - 'drive/tests/image_container_policy_smoke.php'
       - 'drive/tests/image_export_policy_smoke.php'
+      - 'drive/tests/image_versioned_replacement_smoke.php'
+      - 'drive/migrations/20261216_image_editor_recovery.sql'
+      - 'drive/src/Application/FileAccessService.php'
       - 'drive/tests/image_export_functional.js'
       - 'drive/src/Http/Controller/ImageEditorSaveController.php'
       - 'drive/tests/image_canvas_functional.js'
@@ -194,6 +197,9 @@ on:
       - 'drive/tests/image_format_registry_smoke.php'
       - 'drive/tests/image_container_policy_smoke.php'
       - 'drive/tests/image_export_policy_smoke.php'
+      - 'drive/tests/image_versioned_replacement_smoke.php'
+      - 'drive/migrations/20261216_image_editor_recovery.sql'
+      - 'drive/src/Application/FileAccessService.php'
       - 'drive/tests/image_export_functional.js'
       - 'drive/src/Http/Controller/ImageEditorSaveController.php'
       - 'drive/tests/image_canvas_functional.js'
@@ -301,6 +307,11 @@ jobs:
           php -l drive/src/Http/Controller/ImageEditorSaveController.php
           php -l drive/src/Media/ImageEditor/ImageExportPolicy.php
           php drive/tests/image_export_policy_smoke.php
+          php -l drive/src/Application/FileAccessService.php
+          php -l drive/src/Media/ImageEditor/ImageVersionedReplacement.php
+          php -l drive/src/Media/ImageEditor/ImageRecoveryRepository.php
+          php -l drive/src/Media/ImageEditor/ImageReplacementCoordinator.php
+          php drive/tests/image_versioned_replacement_smoke.php
           node --check drive/image-editor/image-export.js
           node drive/tests/image_export_functional.js
           php -l drive/federationcloud/os-admin.php

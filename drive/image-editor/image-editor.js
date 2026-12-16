@@ -160,7 +160,7 @@ class ArcadeCloudImageEditor {
     this.zoomValue.textContent = (this.zoom * 100).toFixed(this.zoom < 0.1 ? 1 : 0) + '%';
   }
   fit() {
-    if (!this.engine.width) return;
+    if (!this.engine.width || !this.engine.height || this.workspace.clientWidth < 2 || this.workspace.clientHeight < 2) return;
     this.setZoom(Math.min(1, this.workspace.clientWidth / this.engine.width, this.workspace.clientHeight / this.engine.height), true);
   }
   syncGeometry() {
@@ -262,6 +262,10 @@ class ArcadeCloudImageEditor {
     this.status.textContent = message;
     this.report('error');
   }
+  syncDrawingMode() {
+    this.workspace.dataset.mode=this.tool.value;
+    this.doc.querySelectorAll('[data-drawing-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.drawingMode===this.tool.value)));
+  }
   drawingSettings() {
     return {tool:this.tool.value,color:this.doc.getElementById('drawing-color').value,
       width:this.doc.getElementById('drawing-width').valueAsNumber,
@@ -298,7 +302,7 @@ class ArcadeCloudImageEditor {
     });
     this.annotationVisible.addEventListener('change',()=>{
       this.engine.annotations.hidden=!this.annotationVisible.checked;
-      if(!this.annotationVisible.checked){this.tool.value='pan';this.workspace.dataset.mode='pan';}
+      if(!this.annotationVisible.checked){this.tool.value='pan';this.syncDrawingMode();}
     });
     this.doc.addEventListener('keydown',e=>{
       if(e.target?.closest?.('input,textarea,select,[contenteditable]')||!(e.ctrlKey||e.metaKey)||e.altKey)return;
@@ -316,7 +320,15 @@ class ArcadeCloudImageEditor {
       if(this.drawPointer!==null)return;
       try{if(this.change('Figura o texto','annotations',()=>this.shapes.commit())){this.clearShape();this.clearPhoto();this.syncGeometry();}}catch(error){this.status.textContent=error.message;}
     });
-    this.tool.addEventListener('change',()=>{this.workspace.dataset.mode=this.tool.value;});
+    this.tool.addEventListener('change',()=>this.syncDrawingMode());
+    this.doc.querySelectorAll('[data-drawing-mode]').forEach(button=>button.addEventListener('click',()=>{
+      if(this.drawPointer!==null||!this.engine.width)return;
+      const mode=button.dataset.drawingMode;
+      if(!['pan','pencil','eraser','marker'].includes(mode))return;
+      if(mode!=='pan'&&!this.annotationVisible.checked){this.annotationVisible.checked=true;this.engine.annotations.hidden=false;}
+      this.tool.value=mode;this.syncDrawingMode();
+    }));
+    this.syncDrawingMode();
     this.geometry.addEventListener('click', e => { const button=e.target.closest('button[data-transform]'); if(button) this.applyGeometry(button.dataset.transform); });
     this.controls[0].addEventListener('click', () => this.setZoom(this.zoom / 1.25));
     this.controls[1].addEventListener('click', () => this.fit());
@@ -350,6 +362,9 @@ class ArcadeCloudImageEditor {
     });
     for (const event of ['pointerup','pointercancel','lostpointercapture']) this.workspace.addEventListener(event, e => this.finishPointer(e));
     this.window.addEventListener('resize', () => { if (this.fitting) this.fit(); });
+    const observer = this.window.ResizeObserver ? new this.window.ResizeObserver(() => { if (this.fitting) this.fit(); }) : null;
+    observer?.observe(this.workspace);
+    this.window.addEventListener('pagehide', e => { if (!e.persisted) observer?.disconnect(); });
     this.window.addEventListener('pagehide', e => { if (!e.persisted) {this.releaseSourceUrl();this.drawing.end();this.history.clear();this.engine.release();} });
     this.image.addEventListener('load', () => {
       try {

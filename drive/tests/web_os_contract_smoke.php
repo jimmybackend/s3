@@ -211,7 +211,7 @@ webOsContract(str_contains($paths['js'], "matchMedia('(max-width: 700px)')"), 'p
 webOsContract(str_contains($paths['js'], 'openFileDetails(entry)'), 'Detalles se construye como diálogo interno del Web OS');
 webOsContract(str_contains($paths['js'], "['Nombre', name]") && str_contains($paths['js'], "['Tipo', type]") && str_contains($paths['js'], "['Peso', this.formatBytes(bytes)]") && str_contains($paths['js'], "['Fecha de creación', date]"), 'Detalles muestra nombre, tipo, peso y fecha de creación');
 webOsContract(str_contains($paths['file_apps_js'], "toolbar.classList.add('os-viewer-toolbar-bottom')"), 'visores pueden mover acciones al pie');
-webOsContract(str_contains($paths['file_apps_js'], "application === 'image' || application === 'text'"), 'imagen y editor de texto colocan Descargar en la barra inferior');
+webOsContract(str_contains($paths['file_apps_js'], "application === 'image' || application === 'image-editor' || application === 'text'"), 'imagen, editor de imágenes y editor de texto colocan Descargar en la barra inferior');
 webOsContract(str_contains($paths['css'], '.os-statusbar .os-viewer-toolbar-bottom'), 'acciones de documento en footer quedan separadas de los controles de ventana');
 webOsContract(
     substr_count($paths['js'], 'this.window.open(') === 3

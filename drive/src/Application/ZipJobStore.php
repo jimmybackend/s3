@@ -25,7 +25,7 @@ final class ZipJobStore
 
     public function recentForUser(int $userId): array
     {
-        return $this->rows("SELECT JobId,Operation,Status,VerifiedItems,TotalItems,WriteStarted,CreatedAt,UpdatedAt,CompletedAt, CASE WHEN Status='failed' AND WriteStarted=0 AND WorkerToken IS NULL AND PlanJson IS NULL AND ReceiptJson IS NULL AND NOT EXISTS (SELECT 1 FROM ZipManagerJournal j WHERE j.JobId=ZipManagerJobs.JobId AND j.EventName='stage_intent') THEN 1 ELSE 0 END AS CanRetry FROM ZipManagerJobs WHERE user_id_=? AND Hidden=0 ORDER BY CASE WHEN Status IN ('queued','planning','staging','publishing','verifying','cancel_requested','recovery_required') THEN 0 ELSE 1 END, UpdatedAt DESC,JobId LIMIT 80",[$userId]);
+        return $this->rows("SELECT JobId,Operation,Status,VerifiedItems,TotalItems,WriteStarted,CreatedAt,UpdatedAt,CompletedAt, (SELECT j.PayloadJson FROM ZipManagerJournal j WHERE j.JobId=ZipManagerJobs.JobId AND j.EventName='worker_failure' ORDER BY j.id DESC LIMIT 1) AS FailureJson, CASE WHEN Status='failed' AND WriteStarted=0 AND WorkerToken IS NULL AND PlanJson IS NULL AND ReceiptJson IS NULL AND NOT EXISTS (SELECT 1 FROM ZipManagerJournal j WHERE j.JobId=ZipManagerJobs.JobId AND j.EventName='stage_intent') THEN 1 ELSE 0 END AS CanRetry FROM ZipManagerJobs WHERE user_id_=? AND Hidden=0 ORDER BY CASE WHEN Status IN ('queued','planning','staging','publishing','verifying','cancel_requested','recovery_required') THEN 0 ELSE 1 END, UpdatedAt DESC,JobId LIMIT 80",[$userId]);
     }
 
     public function getForUser(int $userId,string $id): array
@@ -120,6 +120,15 @@ final class ZipJobStore
             $this->transition($id,$token,"Status='completed',CompletedAt=UTC_TIMESTAMP(),WorkerToken=NULL","Status='verifying' AND VerifiedItems=TotalItems",[]);
             $this->append($id,'completed',[]);
             $this->execute('DELETE FROM ZipManagerReservations WHERE JobId=?',[$id]);
+        });
+    }
+
+
+    public function recordFailure(string $id,string $token,array $diagnostic): void
+    {
+        $this->transaction(function () use ($id,$token,$diagnostic): void {
+            $this->transition($id,$token,'VerifiedItems=VerifiedItems',"Status IN ('planning','staging','publishing','verifying','cancel_requested')",[]);
+            $this->append($id,'worker_failure',$diagnostic);
         });
     }
 

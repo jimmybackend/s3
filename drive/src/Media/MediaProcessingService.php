@@ -23,6 +23,9 @@ final class MediaProcessingService
     {
         $key = trim((string)($input['archivo'] ?? ''));
         $operation = strtolower(trim((string)($input['operation'] ?? '')));
+        if ($operation === 'join_video') {
+            return $this->enqueueVideoStudio($userId, $input);
+        }
         if ($key === '') throw new RuntimeException('Falta el archivo a procesar.');
 
         $source = $this->locator->requireReadableByKey($userId, $key);
@@ -95,6 +98,40 @@ final class MediaProcessingService
             'message' => 'Tarea multimedia enviada al nodo de procesamiento. El archivo original se conservará intacto.',
             'max_source_bytes' => self::MAX_SOURCE_BYTES,
             'node' => $node,
+        ];
+    }
+
+    private function enqueueVideoStudio(int $userId, array $input): array
+    {
+        $plan = VideoStudioPlan::parse($input);
+        $total = 0;
+        $source = null;
+        $keys = [];
+        foreach ($plan['keys'] as $key) {
+            $record = $this->locator->requireReadableByKey($userId, $key);
+            if (strtolower(pathinfo((string)$record['Nombre'], PATHINFO_EXTENSION)) !== 'mp4') {
+                throw new RuntimeException('Video Studio requiere archivos MP4.');
+            }
+            $bytes = (int)($record['Tamano'] ?? 0);
+            if ($bytes <= 0 || $bytes > VideoStudioPlan::MAX_BYTES - $total) {
+                throw new RuntimeException('El proyecto admite hasta 1 GB de videos con tamaño conocido.');
+            }
+            $total += $bytes;
+            $source ??= $record;
+            $keys[] = (string)$record['_key'];
+        }
+        $parameters = ['keys' => $keys, 'transition' => $plan['transition'], 'seconds' => $plan['seconds']];
+        $admitted = $this->node->admitWork(
+            $userId,
+            $this->boolValue($input['authorize_node_start'] ?? false),
+            $total,
+            fn(): array => $this->jobs->enqueue($userId, $source, 'join_video', 1, 0, 0, $parameters)
+        );
+        return [
+            'ok' => true,
+            'job' => $admitted['result'],
+            'node' => $admitted['node'],
+            'message' => 'Proyecto enviado al nodo multimedia. Los originales se conservarán intactos.',
         ];
     }
 

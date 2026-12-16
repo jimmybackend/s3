@@ -10,7 +10,7 @@ final class ImageVersionedReplacement
 {
     public function __construct(private S3Client $s3, private string $bucket) {}
 
-    public function replace(string $key, string $etag, string $version, string $path, callable $authorize): array
+    public function replace(string $key, string $etag, string $version, string $path, callable $authorize, callable $persistRecovery): array
     {
         if ($key==='' || $etag==='' || $version==='' || $version==='null') throw new RuntimeException('Versión original no verificable.');
         $info=ImageExportPolicy::inspect($path);
@@ -45,13 +45,15 @@ final class ImageVersionedReplacement
             $newHash=hash_file('sha256',$path);
             if (!$backupHash || !$newHash) throw new RuntimeException('No se pudo verificar la huella.');
             $authorize();
-            // The caller must ensure the durable recovery journal is committed here
-            // before any future endpoint is allowed to invoke this primitive.
+            // Require an acknowledged recovery record before the conditional write.
+            $record=['key'=>$key,'previous_version'=>$version,'previous_etag'=>$etag,'previous_sha256'=>$backupHash,'sha256'=>$newHash,'size'=>$info['size']];
+            if ($persistRecovery($record)!==true) throw new RuntimeException('No se confirmó el registro de recuperación.');
             $current=$this->s3->headObject($request);
             if (($current['ETag']??null)!==$etag || ($current['VersionId']??null)!==$version) throw new RuntimeException('El original cambió.',409);
             $put=$request+['IfMatch'=>$etag,'SourceFile'=>$path,'ContentType'=>$info['mime'],'ChecksumSHA256'=>base64_encode(hex2bin($newHash))];
             foreach (['Metadata','CacheControl','ContentDisposition','ContentLanguage','Expires','StorageClass','ServerSideEncryption','SSEKMSKeyId','BucketKeyEnabled'] as $field) if (isset($head[$field])) $put[$field]=$head[$field];
             $saved=$this->s3->putObject($put);
+            if (empty($saved['VersionId']) || $saved['VersionId']==='null' || empty($saved['ETag'])) throw new RuntimeException('Escritura no confirmada; requiere reconciliación del registro.');
             return ['previous_version'=>$version,'previous_sha256'=>$backupHash,'version'=>$saved['VersionId']??null,'etag'=>$saved['ETag']??null,'sha256'=>$newHash,'size'=>$info['size']];
         } finally { fclose($tmp); }
     }

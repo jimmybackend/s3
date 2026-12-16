@@ -156,6 +156,7 @@ final class MediaProcessingWorkerCommand
         $this->diagnosticStage = 'Validación del proyecto';
         $parameters = $job['parameters'];
         $plan = \ArcadeCloud\Drive\Media\VideoStudioPlan::parse([
+            'texts' => json_encode($parameters['texts'] ?? [], JSON_THROW_ON_ERROR),
             'clips' => json_encode($parameters['keys'] ?? [], JSON_THROW_ON_ERROR),
             'edits' => json_encode($parameters['edits'] ?? null, JSON_THROW_ON_ERROR),
             'music' => json_encode($parameters['music'] ?? null, JSON_THROW_ON_ERROR),

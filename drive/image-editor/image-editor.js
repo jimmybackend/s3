@@ -14,6 +14,10 @@ class ArcadeCloudImageEditor {
     this.drawing = new win.ArcadeCloudImageDrawing(this.engine);
     this.tool = doc.getElementById('drawing-tool');
     this.drawPointer = null;
+    this.shapes = new win.ArcadeCloudImageShapes(this.engine);
+    this.shapeControls = doc.getElementById('shape-controls');
+    this.shapePreview = doc.getElementById('shape-preview-canvas');
+    this.shapeCommit = doc.getElementById('shape-commit');
     this.doc = doc;
     this.zoom = 1;
     this.fitting = true;
@@ -41,6 +45,24 @@ class ArcadeCloudImageEditor {
     }
     this.status.textContent=this.engine.width+' × '+this.engine.height+' px · Vista local, sin guardado';
   }
+  clearShape() {
+    this.shapes.cancel();this.shapePreview.width=1;this.shapePreview.height=1;this.shapeCommit.disabled=true;
+  }
+  previewShape() {
+    const el=id=>this.doc.getElementById('shape-'+id);
+    const n=id=>el(id).valueAsNumber;
+    try {
+      const s=this.shapes.configure({type:el('type').value,x:n('x'),y:n('y'),width:n('width'),height:n('height'),
+        stroke:el('stroke').value,fill:el('fill').value,filled:el('filled').checked,strokeWidth:n('stroke-width'),
+        opacity:n('opacity')/100,text:el('text').value,font:el('font').value,fontSize:n('font-size')});
+      const scale=Math.min(1,320/this.engine.width,180/this.engine.height);
+      this.shapePreview.width=Math.max(1,Math.ceil(this.engine.width*scale));this.shapePreview.height=Math.max(1,Math.ceil(this.engine.height*scale));
+      const ctx=this.shapePreview.getContext('2d');
+      if(!ctx)throw new Error('Vista previa no disponible.');
+      ctx.scale(scale,scale);ctx.drawImage(this.engine.base,0,0);ctx.drawImage(this.engine.annotations,0,0);
+      this.shapes.paint(ctx,s);this.shapeCommit.disabled=false;
+    }catch(error){this.clearShape();this.status.textContent=error.message;}
+  }
   applyGeometry(action) {
     if (!this.engine.width || this.drawPointer !== null) return;
     const number=id=>this.doc.getElementById(id).valueAsNumber;
@@ -53,6 +75,7 @@ class ArcadeCloudImageEditor {
       else if(action==='crop') this.engine.crop(number('crop-x'),number('crop-y'),number('crop-width'),number('crop-height'));
       else if(action==='resize') this.engine.resize(number('resize-width'),number('resize-height'));
       else return;
+      this.clearShape();
       this.syncGeometry();
       this.fit();
     } catch(error) { this.status.textContent=error.message; }
@@ -61,6 +84,8 @@ class ArcadeCloudImageEditor {
     this.engine.release();
     this.layers.hidden = true;
     this.geometry.disabled = true;
+    this.shapeControls.disabled = true;
+    this.clearShape();
     this.drawingControls.disabled = true;
     this.drawing.end();
     this.drawPointer = null;
@@ -78,6 +103,13 @@ class ArcadeCloudImageEditor {
     if (this.drag?.id===event.pointerId) this.drag=null;
   }
   start() {
+    this.doc.getElementById('shape-preview').addEventListener('click',()=>this.previewShape());
+    this.doc.getElementById('shape-cancel').addEventListener('click',()=>this.clearShape());
+    this.shapeControls.addEventListener('input',()=>this.clearShape());
+    this.shapeCommit.addEventListener('click',()=>{
+      if(this.drawPointer!==null)return;
+      try{if(this.shapes.commit()){this.clearShape();this.syncGeometry();}}catch(error){this.status.textContent=error.message;}
+    });
     this.tool.addEventListener('change',()=>{this.workspace.dataset.mode=this.tool.value;});
     this.geometry.addEventListener('click', e => { const button=e.target.closest('button[data-transform]'); if(button) this.applyGeometry(button.dataset.transform); });
     this.controls[0].addEventListener('click', () => this.setZoom(this.zoom / 1.25));
@@ -114,6 +146,9 @@ class ArcadeCloudImageEditor {
         this.fit();
         this.geometry.disabled = false;
         this.drawingControls.disabled = false;
+        this.shapeControls.disabled = false;
+        this.doc.getElementById('shape-width').value=String(Math.min(100,this.engine.width));
+        this.doc.getElementById('shape-height').value=String(Math.min(100,this.engine.height));
         this.syncGeometry();
         this.report('ready');
       } catch (error) { this.fail(error.message); }

@@ -3,3 +3,5 @@
 .geometry{flex:0 0 auto;max-height:32dvh;overflow:auto}.geometry summary{cursor:pointer;padding:4px}.geometry fieldset{border:0;margin:0;padding:4px;display:grid;gap:6px;min-width:0}.geometry input{width:6em;max-width:100%}.geometry label{display:inline-flex;align-items:center;gap:4px}
 
 .drawing-controls{margin:0;border:1px solid GrayText;padding:4px;min-width:0;flex:0 0 auto}.drawing-controls label{display:inline-flex;align-items:center;gap:4px}.drawing-controls input[type=number]{width:4.5em}.workspace[data-mode=pencil],.workspace[data-mode=eraser],.workspace[data-mode=marker]{cursor:crosshair}
+
+#shape-preview-canvas{display:block;max-width:100%;height:auto;background:repeating-conic-gradient(#9993 0% 25%,transparent 0% 50%) 0 0/16px 16px}#shape-text{width:12em}#shape-controls input[type=checkbox]{width:auto}

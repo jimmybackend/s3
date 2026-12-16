@@ -735,6 +735,7 @@ if ($isDrive3dNativeActions) ob_start();
         <div class="os-app-grid">
           <button type="button" class="os-app-card is-ready" data-zip-manager-open><i class="fas fa-file-archive"></i><strong>Archive Manager</strong><span>Comprimir y descomprimir en S3</span></button>
           <button type="button" class="os-app-card is-ready" data-window-open="videoStudioWindow"><i class="fas fa-film"></i><strong>Video Studio</strong><span>Edición de video</span></button>
+          <button type="button" class="os-app-card is-ready" data-window-open="imageEditorWindow"><i class="fas fa-image"></i><strong>Editor de imágenes</strong><span>Editar imágenes de Mis datos</span></button>
           <button type="button" class="os-app-card is-ready" data-window-open="notebookWindow"><i class="fas fa-book-open"></i><strong>Libreta</strong><span>Notas y documentos</span></button>
           <a class="os-app-card is-ready" href="activity_costs.php" data-os-tool="activity-costs" data-tool-title="Actividad y costos"><i class="fas fa-receipt"></i><strong>Actividad y costos</strong><span>Consumo de tu cuenta</span></a>
           <?php if ($isSuperAdmin): ?>
@@ -755,6 +756,20 @@ if ($isDrive3dNativeActions) ob_start();
           <a class="os-app-card is-ready" data-launcher-app="office-web" href="https://office.esforzados.com/" target="_blank" rel="noopener" title="Suite ofimática en la nube"><i class="fas fa-file-lines"></i><strong>Office Web</strong><span>Enlace directo</span></a>
           <button type="button" class="os-app-card is-ready" data-window-open="linksWindow"><i class="fas fa-link"></i><strong>Enlaces</strong><span>Accesos y servicios</span></button>
         </div>
+      </div>
+    </section>
+
+    <section class="os-window os-notebook-window" id="imageEditorWindow" data-window-title="Editor de imágenes">
+      <div class="os-window-titlebar" data-window-drag-handle>
+        <div class="os-window-title"><i class="fas fa-image"></i><span>Editor de imágenes</span></div>
+        <div class="os-window-controls">
+          <button type="button" data-window-minimize aria-label="Minimizar"><i class="fas fa-minus"></i></button>
+          <button type="button" data-window-maximize aria-label="Maximizar"><i class="far fa-square"></i></button>
+          <button type="button" data-window-close aria-label="Cerrar"><i class="fas fa-xmark"></i></button>
+        </div>
+      </div>
+      <div class="os-window-body os-notebook-body">
+        <iframe src="image-editor/picker.php" title="Editor de imágenes" loading="lazy" sandbox="allow-scripts allow-same-origin allow-forms allow-modals" referrerpolicy="no-referrer"></iframe>
       </div>
     </section>
 

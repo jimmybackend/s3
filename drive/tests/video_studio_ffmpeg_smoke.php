@@ -56,6 +56,13 @@ try {
         $expected=$kind==='curtain'?28:24;
         check(abs((float)$info['format']['duration']-$expected)<0.25,"Text duration $kind");
         check(count($info['streams'])===2,"Text audio/video $kind");
+        foreach($info['streams'] as $stream) check(abs((float)$stream['duration']-$expected)<0.25,"Stream sync $kind");
+        if($kind==='curtain'){
+            $silence=run(['ffmpeg','-hide_banner','-ss','9','-i',"$dir/text-$kind.mp4",'-t','2','-vn','-af','volumedetect','-f','null','-']);
+            check(preg_match('/mean_volume:\\s*(-?[\d.]+) dB/',$silence,$m)===1 && (float)$m[1]<-65,'Curtain audio must be silent');
+            $sound=run(['ffmpeg','-hide_banner','-ss','13','-i',"$dir/text-$kind.mp4",'-t','2','-vn','-af','volumedetect','-f','null','-']);
+            check(preg_match('/mean_volume:\\s*(-?[\d.]+) dB/',$sound,$m)===1 && (float)$m[1]>-40,'Audio must resume after curtain');
+        }
         echo "OK text $kind\n";
     }
     check($hashes===array_map(static fn(string $p): string => hash_file('sha256',$p),$files),'Originals unchanged');

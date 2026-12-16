@@ -104,7 +104,7 @@ class ArcadeCloudImageEditor {
     this.zoomValue.textContent = (this.zoom * 100).toFixed(this.zoom < 0.1 ? 1 : 0) + '%';
   }
   fit() {
-    if (!this.engine.width) return;
+    if (!this.engine.width || !this.engine.height || this.workspace.clientWidth < 2 || this.workspace.clientHeight < 2) return;
     this.setZoom(Math.min(1, this.workspace.clientWidth / this.engine.width, this.workspace.clientHeight / this.engine.height), true);
   }
   syncGeometry() {
@@ -288,6 +288,9 @@ class ArcadeCloudImageEditor {
     });
     for (const event of ['pointerup','pointercancel','lostpointercapture']) this.workspace.addEventListener(event, e => this.finishPointer(e));
     this.window.addEventListener('resize', () => { if (this.fitting) this.fit(); });
+    const observer = this.window.ResizeObserver ? new this.window.ResizeObserver(() => { if (this.fitting) this.fit(); }) : null;
+    observer?.observe(this.workspace);
+    this.window.addEventListener('pagehide', e => { if (!e.persisted) observer?.disconnect(); });
     this.window.addEventListener('pagehide', e => { if (!e.persisted) {this.releaseSourceUrl();this.drawing.end();this.history.clear();this.engine.release();} });
     this.image.addEventListener('load', () => {
       try {

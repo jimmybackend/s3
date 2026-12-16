@@ -249,6 +249,8 @@ final class MediaProcessingWorkerCommand
             }
             $this->diagnosticStage = 'Preparar filtros FFmpeg';
             $render = \ArcadeCloud\Drive\Media\VideoStudioPlan::filters($durations, $plan['transition'], $plan['seconds'], $width, $height, $fps, $audio, $plan['edits']);
+            $this->diagnosticStage = 'Preparar cortinas y textos animados';
+            $render = \ArcadeCloud\Drive\Media\VideoStudioTextRenderer::apply($render,$plan['texts'],$width,$height,$fps,$workDir);
             $out = $workDir . '/joined.mp4';
             $mode = 'transcode';
             $this->jobs->progress($jobId, 10);
@@ -262,7 +264,7 @@ final class MediaProcessingWorkerCommand
                 $this->runProcess(['ffmpeg','-hide_banner','-loglevel','error','-nostdin','-y','-f','concat','-safe','1','-i',$list,'-map','0:v:0','-map','0:a:0','-c','copy','-movflags','+faststart','-fs',(string)($total*2),'-nostats','-progress','pipe:1',$out],false,$jobId,$render['duration']);
                 $mode = 'copy';
             } else {
-                $audioMap = '[aout]';
+                $audioMap = $render['audioMap'];
                 if ($musicSource !== null) {
                     $this->assertNotCancelled($jobId);
                     $this->diagnosticStage = 'Descargar pista musical';
@@ -273,7 +275,7 @@ final class MediaProcessingWorkerCommand
                     $musicProbe = json_decode($this->runProcess(['ffprobe','-v','error','-select_streams','a:0','-show_streams','-of','json',$musicPath],true),true,32,JSON_THROW_ON_ERROR);
                     if (($musicProbe['streams'][0]['codec_type']??'')!=='audio') throw new RuntimeException('La pista no contiene audio válido.');
                     array_push($command,'-threads','2','-i',$musicPath);
-                    $render['graph'] .= \ArcadeCloud\Drive\Media\VideoStudioPlan::musicFilter(count($sources),$render['duration'],$plan['music']['volume']);
+                    $render['graph'] .= str_replace('[aout]',$audioMap,\ArcadeCloud\Drive\Media\VideoStudioPlan::musicFilter(count($sources),$render['duration'],$plan['music']['volume']));
                     $audioMap = '[mixed]';
                 }
                 $this->diagnosticStage = 'Renderizado FFmpeg';
@@ -281,7 +283,7 @@ final class MediaProcessingWorkerCommand
                 if (!$this->ffmpegHasEncoder('libx264')) throw new RuntimeException('[DEPENDENCY_MISSING] Video Studio requiere libx264.');
                 $encoder = ['-c:v','libx264','-preset','fast','-crf',$profile['crf']];
                 if (!$this->ffmpegHasEncoder($encoder[1]) || !$this->ffmpegHasEncoder('aac')) throw new RuntimeException('[DEPENDENCY_MISSING] Faltan codificadores de video o AAC.');
-                array_push($command, '-filter_complex',$render['graph'],'-map','[vout]','-map',$audioMap, ...$encoder);
+                array_push($command, '-filter_complex',$render['graph'],'-map',$render['videoMap'],'-map',$audioMap, ...$encoder);
                 array_push($command, '-threads','2','-pix_fmt','yuv420p','-c:a','aac','-b:a',$profile['audio'],'-movflags','+faststart',
                     '-fs',(string)($total * 2),'-nostats','-progress','pipe:1',$out);
                 $this->runProcess($command, false, $jobId, $render['duration']);

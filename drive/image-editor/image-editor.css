@@ -62,3 +62,13 @@ footer #status{flex:1}
 footer #zoom-value{font-variant-numeric:tabular-nums}
 .editor-info{max-width:65%}
 @media(max-width:520px){.editor-toolbar .editor-tool{min-width:50px;height:50px;font-size:11px}.editor-toolbar .editor-tool svg{width:19px;height:19px}.editor-toolbar{padding:5px}.editor-panels{padding:4px}}
+
+#editor-confirm{box-sizing:border-box;width:min(430px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;margin:auto;padding:0;border:1px solid #b9c8d4;border-radius:12px;background:#fff;color:#243442;box-shadow:0 16px 50px #0005}
+#editor-confirm::backdrop{background:rgba(12,27,40,.58)}
+.editor-dialog-content{padding:20px}
+#editor-confirm h2{font-size:17px;margin:0 0 12px;color:#112b40}
+#editor-confirm-message{font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.editor-dialog-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:22px}
+.editor-dialog-actions button{font:inherit;padding:8px 16px;border:1px solid #cbd5df;border-radius:7px;background:#fff;color:#243442;cursor:pointer}
+.editor-dialog-actions .editor-dialog-primary{background:#1769a4;border-color:#1769a4;color:#fff}
+.editor-dialog-actions button:focus-visible{outline:2px solid #1769a4;outline-offset:3px}

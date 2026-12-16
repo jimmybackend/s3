@@ -38,6 +38,11 @@ const email = { fileId: '42', name: 'Correo.eml', key: 'Data/Email/Correo.eml', 
 assert(service.openFile(email).app === 'mail-file', 'un archivo EML guardado como binario abre Mail Cloud');
 assert(service.openFile({ ...email, mime: 'message/rfc822' }).app === 'mail-file', 'el tipo RFC822 abre Mail Cloud');
 assert(service.defaultApplication({ ...email, locked: true }) === null, 'un EML protegido sigue bloqueado');
+assert(service.applicationsFor(image1).some(app => app.appId === 'image-editor'), 'editor is available as an alternative');
+assert(service.defaultApplication(image1).appId === 'image', 'existing viewer remains default');
+assert(!service.applicationsFor({...image1, key: ''}).some(app => app.appId === 'image-editor'), 'editor requires storage key');
+assert(!service.applicationsFor({...image1, mime: 'image/svg+xml'}).some(app => app.appId === 'image-editor'), 'active SVG excluded from initial editor');
+assert(service.openFile(image1, {appId: 'image-editor'}).app === 'image-editor', 'editor has independent application identity');
 const i1 = service.openFile(image1), i2 = service.openFile(image2), p1 = service.openFile(pdf1), p2 = service.openFile(pdf2);
 assert(new Set([i1.id, i2.id, p1.id, p2.id]).size === 4, 'imágenes y PDF diferentes crean ventanas independientes');
 assert(service.openFile(image1).id === i1.id && focused === i1.id, 'reabrir mismo FileId y aplicación enfoca la instancia existente');

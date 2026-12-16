@@ -12,6 +12,7 @@ class ArcadeCloudFileApplicationService {
   registerApplications() {
     const definitions = [
       ['image', 'Visor de imágenes', 'fa-file-image', ['image/*'], ['jpg','jpeg','png','gif','webp','bmp','avif','tif','tiff','svg']],
+      ['image-editor', 'ArcadeCloud Image Editor', 'fa-file-image', ['image/jpeg','image/png','image/webp','image/gif','image/bmp','image/avif'], ['jpg','jpeg','png','webp','gif','bmp','avif']],
       ['mail-file', 'Esforzados Mail Cloud', 'fa-envelope', ['message/rfc822'], ['eml']],
       ['pdf', 'Visor PDF', 'fa-file-pdf', ['application/pdf'], ['pdf']],
       ['text', 'Editor de texto', 'fa-file-lines', ['text/*','application/json','application/xml','application/javascript','application/x-javascript','application/yaml','application/x-yaml'], ['txt','md','markdown','html','htm','css','js','json','csv','sql','php','py','srt','vtt','log','xml','yaml','yml']],
@@ -46,6 +47,7 @@ class ArcadeCloudFileApplicationService {
 
   supports(definition, file) {
     if (!definition || !file || file.locked) return false;
+    if (definition.appId === 'image-editor' && !file.key) return false;
     if (definition.appId === 'office' && !file.officeUrl) return false;
     if (definition.appId === 'text' && !file.editUrl) return false;
     if (definition.appId === 'text-preview' && !file.openUrl) return false;
@@ -132,6 +134,7 @@ class ArcadeCloudFileApplicationService {
     let viewer;
     const source = application === 'pdf' && file.key
       ? 'ver_pdf.php?archivo=' + encodeURIComponent(file.key)
+      : application === 'image-editor' ? 'image-editor/index.php?key=' + encodeURIComponent(file.key)
       : application === 'mail-file' ? 'mail/index.php?archivo=' + encodeURIComponent(file.fileId)
       : application === 'text' && file.editUrl ? file.editUrl : file.openUrl;
     let imagePreviewUrl = '';
@@ -152,12 +155,32 @@ class ArcadeCloudFileApplicationService {
     viewer.addEventListener('load', loaded);
     if (application === 'audio' || application === 'video') viewer.addEventListener('loadedmetadata', loaded, { once: true });
     viewer.addEventListener('error', failed);
+    if (application === 'image-editor') {
+      viewer.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+      viewer.setAttribute('referrerpolicy', 'no-referrer');
+      const onEditorState = event => {
+        if (event.origin !== this.window.location.origin || event.source !== viewer.contentWindow) return;
+        const message = event.data;
+        if (!message || message.type !== 'arcadecloud:image-editor:state' || message.version !== 1 || !['ready','error'].includes(message.state)) return;
+        const status = record.element.querySelector('.os-statusbar span:last-child');
+        if (status) status.textContent = message.state === 'ready' ? 'Imagen original cargada' : 'Imagen no disponible';
+      };
+      this.window.addEventListener('message', onEditorState);
+      this.manager.addCleanup(record.id, () => this.window.removeEventListener('message', onEditorState));
+    }
     viewer.src = application === 'image' ? imagePreviewUrl : source; content.append(viewer); body.replaceChildren(content); body.classList.add('is-loading');
     const toolbar = this.document.createElement('div'); toolbar.className = 'os-viewer-toolbar';
     if (application === 'pdf' && file.key) {
       toolbar.append(this.actionLink(source, 'fa-arrow-up-right-from-square', 'Abrir en pestaña nueva', false));
     }
     if (file.downloadUrl) toolbar.append(this.actionLink(file.downloadUrl, 'fa-download', 'Descargar', true));
+    if (application === 'image' && this.applicationsFor(file).some(app => app.appId === 'image-editor')) {
+      const edit = this.document.createElement('button');
+      edit.type = 'button';
+      edit.textContent = 'Abrir editor de imágenes';
+      edit.addEventListener('click', () => this.openFile(file, { appId: 'image-editor' }));
+      toolbar.append(edit);
+    }
     if (application === 'image' && file.openUrl) {
       const full = this.document.createElement('button');
       full.type = 'button';

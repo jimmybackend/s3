@@ -8,7 +8,7 @@ class ArcadeCloudVideoStudio {
   const video = $('preview');
   let page = 1, more = false, query = '', catalogRequest = 0, previewRequest = 0, sequence = null, node = null, busy = false, checking = false, revision = 0;
   const bytes = n => (Number(n) / 1048576).toFixed(2) + ' MB';
-  const total = () => clips.reduce((sum, clip) => sum + clip.bytes, 0) + (music?.bytes || 0);
+  const total = () => clips.reduce((sum, clip) => sum + clip.bytes, 0) + (music?.bytes || 0) + window.videoStudioVisualEditor.totalBytes();
   const status = message => { $('status').textContent = message; };
   const button = (label, fn) => {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.addEventListener('click', fn); return b;
@@ -205,7 +205,7 @@ class ArcadeCloudVideoStudio {
     busy = true; draw(); status('Enviando proyecto…');
     try {
       const data = await request('../media_processing.php', {method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','X-Drive-CSRF':document.body.dataset.csrf},body:new URLSearchParams({
-        operation:'join_video', texts:JSON.stringify(window.videoStudioTextEditor.getLayers()), clips:JSON.stringify(clips.map(c=>c.key)),edits:JSON.stringify(edits()),music:JSON.stringify(musicSpec()),quality:$('quality').value,transition:$('transition').value,transition_seconds:$('seconds').value,authorize_node_start:$('consent').checked?'1':'0'
+        operation:'join_video', visuals:JSON.stringify(window.videoStudioVisualEditor.getLayers()), texts:JSON.stringify(window.videoStudioTextEditor.getLayers()), clips:JSON.stringify(clips.map(c=>c.key)),edits:JSON.stringify(edits()),music:JSON.stringify(musicSpec()),quality:$('quality').value,transition:$('transition').value,transition_seconds:$('seconds').value,authorize_node_start:$('consent').checked?'1':'0'
       })});
       if (data.ok !== true || !data.job?.job_id) throw new Error('No se confirmó la creación de la tarea.');
       status('Tarea creada: ' + data.job.job_id + '. Consulta el Centro de Tareas de ArcadeCloud.');

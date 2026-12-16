@@ -1,7 +1,7 @@
 'use strict';
 /** Bounded in-memory raster history. Snapshots are owned by the history. */
 class ArcadeCloudImageHistory {
-  constructor(engine, budget=96*1024*1024, maxEntries=20){
+  constructor(engine, budget=192*1024*1024, maxEntries=20){
     this.engine=engine;this.budget=budget;this.maxEntries=maxEntries;
     this.past=[];this.future=[];this.pending=null;
   }

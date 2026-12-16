@@ -21,7 +21,7 @@ final class ZipManagerCatalog
         }
         $row = $this->app->fileRecordLocator()->requireReadableByKey($userId, $key);
         $file = NativeDrivePolicy::file($row);
-        if ($mode === 'extract' && strtolower(pathinfo($file['name'], PATHINFO_EXTENSION)) !== 'zip') throw new \InvalidArgumentException('No es ZIP.');
+        if ($mode === 'extract' && !ArchiveFormat::recognized($file['name'])) throw new \InvalidArgumentException('No es ZIP.');
         return ['kind'=>'file','id'=>'file:'.$file['id']] + array_intersect_key($file, array_flip(['name','key','route','bytes','locked','protected']));
     }
 
@@ -39,7 +39,7 @@ final class ZipManagerCatalog
         }
         $mode = $query['mode'] ?? 'compress';
         if (!in_array($mode, ['compress','extract','browse','destination'], true)) throw new \InvalidArgumentException('Modo inválido.');
-        $clean['type'] = in_array($mode, ['extract','browse'], true) ? 'zip' : '';
+        $clean['type'] = $mode === 'browse' ? 'zip' : '';
         $data = (new NativeDriveService($this->app))->browse($userId, $clean);
         $data['files'] = $mode === 'destination' ? [] : array_map(static fn(array $f): array =>
             array_intersect_key($f, array_flip(['id','name','key','route','bytes','locked','protected'])), $data['files']);

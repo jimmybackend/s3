@@ -10,5 +10,5 @@ check($rows['PSD']['gd']==='unknown');
 $unknown = array_column(NodeImageCapabilityService::summarize(null,null), null, 'format');
 check($unknown['JPEG']['imagick']==='unknown' && $unknown['JPEG']['gd']==='unknown');
 $snapshot = (new NodeImageCapabilityService())->snapshot();
-check($snapshot['scope']==='local_php_runtime' && count($snapshot['formats'])===24);
+check($snapshot['scope']==='local_php_runtime' && array_column($snapshot['formats'], 'format') === ['JPEG','PNG','WEBP','GIF','BMP','TIFF','ICO','SVG','AVIF','HEIC','HEIF','JP2','JXL','APNG','TGA','PSD','DNG','CR2','CR3','NEF','ARW','PCX','PPM','PGM','PBM']);
 echo "Image capability smoke passed.\n";

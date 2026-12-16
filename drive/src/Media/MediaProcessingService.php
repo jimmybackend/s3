@@ -129,7 +129,16 @@ final class MediaProcessingService
             $total += $bytes;
             $music['key'] = (string)$record['_key'];
         }
-        $parameters = ['texts'=>$plan['texts'],'quality'=>$plan['quality'],'music'=>$music,'keys' => $keys, 'edits' => $plan['edits'], 'transition' => $plan['transition'], 'seconds' => $plan['seconds']];
+        $visuals=$plan['visuals'];
+        foreach($visuals as &$layer){
+            $record=$this->locator->requireReadableByKey($userId,$layer['key']);
+            $bytes=VideoStudioVisualPlan::validateSource($layer,$record);
+            if($bytes>VideoStudioPlan::MAX_BYTES-$total)throw new RuntimeException('El proyecto con capas supera 1 GB.');
+            $total+=$bytes;
+            $layer['key']=(string)$record['_key'];
+        }
+        unset($layer);
+        $parameters = ['visuals'=>$visuals,'texts'=>$plan['texts'],'quality'=>$plan['quality'],'music'=>$music,'keys' => $keys, 'edits' => $plan['edits'], 'transition' => $plan['transition'], 'seconds' => $plan['seconds']];
         $admitted = $this->node->admitWork(
             $userId,
             $this->boolValue($input['authorize_node_start'] ?? false),

@@ -601,7 +601,7 @@ class BackgroundTaskCenter {
       const counters = [];
       if (['queued', 'pending', 'running', 'stopping'].includes(status)) counters.push('active');
       const counter = {queued:'queued', pending:'queued', running:'running', stopping:'stopping',
-        failed:'failed', completed:'completed_recent', cancelled:'cancelled_recent'}[status];
+        recovery_required:'failed', failed:'failed', completed:'completed_recent', cancelled:'cancelled_recent'}[status];
       if (counter) counters.push(counter);
       counters.forEach((name) => {
         this.summary[name] = Math.max(0, Number(this.summary[name] || 0) + delta);
@@ -971,6 +971,8 @@ class BackgroundTaskCenter {
       if (now === 'completed') {
         this.notify(`Tarea terminada: ${task.title || task.category || 'Tarea'}.`, 'success', 6500);
         this.refreshDriveIfRelevant(task);
+      } else if (now === 'recovery_required') {
+        this.notify('Trabajo ZIP requiere recuperación; no reintentar automáticamente.', 'danger', 8500);
       } else if (now === 'failed') {
         this.notify(`Tarea con error: ${task.title || task.category || 'Tarea'}.`, 'danger', 8500);
       } else if (now === 'cancelled') {
@@ -1160,7 +1162,7 @@ class BackgroundTaskCenter {
     if (this.filter === 'queued') return ['queued', 'pending'].includes(status);
     if (this.filter === 'running') return ['running', 'stopping'].includes(status);
     if (this.filter === 'completed') return status === 'completed';
-    if (this.filter === 'failed') return status === 'failed';
+    if (this.filter === 'failed') return ['failed','recovery_required'].includes(status);
     if (this.filter === 'cancelled') return status === 'cancelled';
     return true;
   }
@@ -1209,7 +1211,7 @@ class BackgroundTaskCenter {
     }
 
     const progress = this.progressInfo(task, status, meta);
-    const numericProgress = Number(task.progress);
+    const numericProgress = task.progress == null ? NaN : Number(task.progress);
     const progressLabel = Number.isFinite(numericProgress)
       ? Math.max(0, Math.min(100, Math.round(numericProgress))) + '%'
       : this.statusLabel(status);
@@ -1310,6 +1312,12 @@ class BackgroundTaskCenter {
       if (Number(meta.files || 0) > 0) details.push(`Archivos: ${Number(meta.files)}`);
       if (Number(meta.folders || 0) > 0) details.push(`Carpetas: ${Number(meta.folders)}`);
     }
+    if (task.kind === 'zip') {
+      if (task.progress == null) return { cssClass: 'indeterminate', widthStyle: '' };
+      const pct = Math.max(0, Math.min(99, Number(task.progress) || 0));
+      return { cssClass: 'determinate', widthStyle: `width:${pct}%` };
+    }
+
     if (task.kind === 'move') {
       if (Number(meta.items || 0) > 0) details.push(`Elementos: ${Number(meta.items)}`);
       if (Number(meta.processed_items || 0) > 0) details.push(`Procesados: ${Number(meta.processed_items)}`);
@@ -1406,6 +1414,7 @@ class BackgroundTaskCenter {
 
   progressInfo(task, status, meta) {
     if (status === 'completed') return { cssClass: 'completed', widthStyle: 'width:100%' };
+    if (status === 'recovery_required') return { cssClass: 'failed', widthStyle: 'width:0%' };
     if (status === 'failed') return { cssClass: 'failed', widthStyle: 'width:100%' };
     if (status === 'cancelled') return { cssClass: 'cancelled', widthStyle: 'width:100%' };
     if (status === 'stopping') return { cssClass: 'stopping', widthStyle: '' };
@@ -1434,7 +1443,7 @@ class BackgroundTaskCenter {
       return { cssClass: 'determinate', widthStyle: `width:${pct}%` };
     }
 
-    const numericProgress = Number(task.progress);
+    const numericProgress = task.progress == null ? NaN : Number(task.progress);
     if (Number.isFinite(numericProgress)) {
       const pct = Math.max(1, Math.min(99, Math.round(numericProgress)));
       return { cssClass: 'determinate', widthStyle: `width:${pct}%` };
@@ -1445,7 +1454,7 @@ class BackgroundTaskCenter {
 
   normalizeStatus(value) {
     const status = String(value || '').toLowerCase();
-    return ['queued', 'running', 'completed', 'failed', 'pending', 'stopping', 'cancelled'].includes(status)
+    return ['queued', 'running', 'completed', 'failed', 'pending', 'stopping', 'cancelled','recovery_required'].includes(status)
       ? status
       : 'pending';
   }
@@ -1456,6 +1465,7 @@ class BackgroundTaskCenter {
       running: 'PROCESANDO',
       completed: 'TERMINADA',
       failed: 'FALLÓ',
+      recovery_required: 'REQUIERE RECUPERACIÓN',
       pending: 'PENDIENTE',
       stopping: 'DETENIENDO',
       cancelled: 'CANCELADA'

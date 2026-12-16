@@ -15,6 +15,7 @@ class VideoStudioVisualEditor {
     this.canvas.addEventListener('pointerdown',e=>this.startDrag(e));
     this.canvas.addEventListener('pointermove',e=>this.moveDrag(e));
     for(const event of ['pointerup','pointercancel','lostpointercapture'])this.canvas.addEventListener(event,()=>{this.drag=null;});
+    for(const [id,x,w] of [['left',0,50],['right',50,50],['full',0,100]])this.$(id).addEventListener('click',()=>{this.fields.x.value=x;this.fields.y.value=0;this.fields.width.value=w;this.fields.height.value=100;this.fields.fit.value='cover';this.draw();});
     this.list();this.draw();
   }
   status(text){this.$('status').textContent=text;}
@@ -50,6 +51,7 @@ class VideoStudioVisualEditor {
     const f=this.fields;const n=k=>Math.round(Number(f[k].value)*1000)/1000;
     return {key:this.asset?.key||'',type:this.asset?.type||'image',mode:f.mode.value,start:n('start'),end:n('end'),x:n('x'),y:n('y'),width:n('width'),height:n('height'),fit:f.fit.value,opacity:n('opacity'),entry:f.entry.value,exit:f.exit.value,animationSeconds:n('animationSeconds'),sourceStart:this.asset?.type==='video'?n('sourceStart'):0,volume:this.asset?.type==='video'?n('volume'):0,background:f.background.value};
   }
+  totalBytes(){return this.layers.reduce((sum,l)=>sum+(Number(l.bytes)||0),0);}
   getLayers(){return this.layers.map(({name,bytes,...layer})=>({...layer}));}
   setLayers(layers){this.layers=Array.isArray(layers)?layers.map(l=>({...l})):[];this.reset();}
   reset(){this.selected=-1;this.asset=null;this.image=null;this.$('selected').textContent='Selecciona un recurso.';this.list();this.draw();}

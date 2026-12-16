@@ -2,10 +2,12 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const clips = [];
+  let music = null, musicPage = 1, musicMore = false, musicQuery = '', musicRequest = 0;
+  const musicSpec = () => music ? {key:music.key,volume:music.volume} : null;
   const video = $('preview');
   let page = 1, more = false, query = '', catalogRequest = 0, previewRequest = 0, sequence = null, node = null, busy = false, checking = false, revision = 0;
   const bytes = n => (Number(n) / 1048576).toFixed(2) + ' MB';
-  const total = () => clips.reduce((sum, clip) => sum + clip.bytes, 0);
+  const total = () => clips.reduce((sum, clip) => sum + clip.bytes, 0) + (music?.bytes || 0);
   const status = message => { $('status').textContent = message; };
   const button = (label, fn) => {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.addEventListener('click', fn); return b;
@@ -24,6 +26,8 @@
       (!['running','pending'].includes(node.state) && !authorized);
     $('check').disabled = checking || busy;
     projectControls();
+    $('music-volume').disabled = busy || !music;
+    $('music-clear').disabled = busy || !music;
   }
   function invalidateNode() {
     revision++; node = null; $('consent').checked = false; $('consent-wrap').hidden = true;
@@ -72,7 +76,37 @@
     card.append(handle);
   }
 
+  function drawMusic() {
+    $('music-label').textContent = music ? music.name + ' · ' + bytes(music.bytes) : 'Sin música de fondo';
+    $('music-volume').value = String(music?.volume ?? 15);
+    $('music-percent').textContent = $('music-volume').value + '%';
+    $('music-volume').disabled = busy || !music;
+    $('music-clear').disabled = busy || !music;
+  }
+  async function loadMusic() {
+    const token = ++musicRequest;
+    const host = $('music-catalog'); host.hidden = false; host.textContent = 'Consultando archivos de audio…';
+    try {
+      const result = await request('catalog.php?' + new URLSearchParams({type:'audio',q:musicQuery,page:String(musicPage)}));
+      if (token !== musicRequest) return;
+      if (result.ok !== true || !Array.isArray(result.items)) throw new Error('Catálogo inválido.');
+      host.replaceChildren(); musicMore = result.more === true;
+      for (const item of result.items) {
+        host.append(button('+ ' + item.name + ' · ' + bytes(item.bytes), () => {
+          if (busy) return;
+          if (!Number.isFinite(item.bytes) || item.bytes <= 0 || item.bytes > 52428800 || total() - (music?.bytes || 0) + item.bytes > 1073741824) { status('La pista excede el límite de 50 MB o el presupuesto del proyecto.'); return; }
+          music = {key:item.key,name:item.name,bytes:item.bytes,volume:15};
+          host.hidden = true; $('music-pages').hidden = true;
+          invalidateNode(); draw(); changed(); status('Música agregada.');
+        }));
+      }
+      if (!result.items.length) host.textContent = 'No hay pistas en esta página.';
+      $('music-pages').hidden = false; $('music-page').textContent = 'Página ' + musicPage;
+      $('music-prev').disabled = musicPage <= 1; $('music-next').disabled = !musicMore || musicPage >= 1000;
+    } catch(e) { if (token === musicRequest) {host.textContent=e.message;$('music-pages').hidden=true;} }
+  }
   function draw() {
+    drawMusic();
     const host = $('timeline'); host.replaceChildren();
     clips.forEach((clip, i) => {
       const card = document.createElement('article'); card.className = 'scene';
@@ -170,7 +204,7 @@
     busy = true; draw(); status('Enviando proyecto…');
     try {
       const data = await request('../media_processing.php', {method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','X-Drive-CSRF':document.body.dataset.csrf},body:new URLSearchParams({
-        operation:'join_video', clips:JSON.stringify(clips.map(c=>c.key)),edits:JSON.stringify(edits()),transition:$('transition').value,transition_seconds:$('seconds').value,authorize_node_start:$('consent').checked?'1':'0'
+        operation:'join_video', clips:JSON.stringify(clips.map(c=>c.key)),edits:JSON.stringify(edits()),music:JSON.stringify(musicSpec()),transition:$('transition').value,transition_seconds:$('seconds').value,authorize_node_start:$('consent').checked?'1':'0'
       })});
       if (data.ok !== true || !data.job?.job_id) throw new Error('No se confirmó la creación de la tarea.');
       status('Tarea creada: ' + data.job.job_id + '. Consulta el Centro de Tareas de ArcadeCloud.');
@@ -181,7 +215,7 @@
 
   let projectId = '', projectEtag = '', savedSnapshot = '', projectTimer = null, projectSaving = null, projectSwitching = false, autoBlocked = false;
   const projectStatus = message => { $('project-status').textContent = message; };
-  const snapshot = () => JSON.stringify({name:$('project-name').value.trim(),keys:clips.map(c=>c.key),edits:edits(),transition:$('transition').value,seconds:Number($('seconds').value)});
+  const snapshot = () => JSON.stringify({name:$('project-name').value.trim(),keys:clips.map(c=>c.key),edits:edits(),music:musicSpec(),transition:$('transition').value,seconds:Number($('seconds').value)});
   const dirty = () => snapshot() !== savedSnapshot;
   function projectControls() {
     const locked = projectSwitching || busy || !!projectSaving;
@@ -219,7 +253,7 @@
         if (result.ok !== true || !result.project?.id || !result.etag) throw new Error('El servidor no confirmó el guardado.');
         projectId = result.project.id; projectEtag = result.etag;
         if (copy && snapshot() === before) $('project-name').value = result.project.name;
-        savedSnapshot = JSON.stringify({name:result.project.name,keys:result.project.keys,edits:(result.project.edits||result.project.keys.map(()=>({}))).map(sceneEdit),transition:result.project.transition,seconds:Number(result.project.seconds)});
+        savedSnapshot = JSON.stringify({name:result.project.name,keys:result.project.keys,edits:(result.project.edits||result.project.keys.map(()=>({}))).map(sceneEdit),music:result.project.music??null,transition:result.project.transition,seconds:Number(result.project.seconds)});
         autoBlocked = false; success = true;
         projectStatus(dirty() ? 'Guardado; hay modificaciones más recientes pendientes.' : 'Guardado en S3.');
         return true;
@@ -241,6 +275,8 @@
     stopPreview(); clearTimeout(projectTimer);
     projectId = p?.id || ''; projectEtag = etag || '';
     clips.splice(0, clips.length, ...(p?.clips || []));
+    music = p?.music_info ? {...p.music_info} : null;
+    musicRequest++; $('music-catalog').hidden=true; $('music-pages').hidden=true;
     $('project-name').value = p?.name || 'Sin título'; $('transition').value = p?.transition || 'none';
     $('seconds').value = String(p?.seconds ?? 0.5);
     savedSnapshot = snapshot(); autoBlocked = false; $('project-picker').hidden = true;
@@ -290,6 +326,12 @@
   window.addEventListener('beforeunload', event => { if (dirty() || projectSaving) { event.preventDefault(); event.returnValue = ''; } });
   savedSnapshot = snapshot();
 
+  $('music-find').addEventListener('click',()=>{musicPage=1;musicQuery=$('music-search').value.trim();loadMusic();});
+  $('music-search').addEventListener('keydown',e=>{if(e.key==='Enter')$('music-find').click();});
+  $('music-prev').addEventListener('click',()=>{if(musicPage>1){musicPage--;loadMusic();}});
+  $('music-next').addEventListener('click',()=>{if(musicMore&&musicPage<1000){musicPage++;loadMusic();}});
+  $('music-clear').addEventListener('click',()=>{if(!busy){music=null;invalidateNode();draw();changed();}});
+  $('music-volume').addEventListener('input',()=>{if(music&&!busy){music.volume=Number($('music-volume').value);$('music-percent').textContent=music.volume+'%';changed();}});
   $('find').addEventListener('click', () => { query = $('search').value.trim(); page = 1; loadCatalog(); });
   $('search').addEventListener('keydown', e => { if(e.key === 'Enter') $('find').click(); });
   $('previous').addEventListener('click', () => { if(page>1){page--;loadCatalog();} });

@@ -25,6 +25,7 @@ class BackgroundTaskCenter {
     this.selected = new Set();
     this.bulkBusy = false;
     this.pendingSegments = new Set();
+    this.uploadChecks = new Map();
   }
 
   init() {
@@ -409,6 +410,8 @@ class BackgroundTaskCenter {
             <option value="completed">Terminadas</option>
             <option value="failed">Fallidas</option>
             <option value="cancelled">Canceladas</option>
+            <option value="server-json">Registros JSON del servidor</option>
+            <option value="stale">Subidas sin actividad</option>
           </select>
           <button class="bg-task-refresh" type="button" data-bg-task-refresh title="Actualizar">↻</button>
         </div>
@@ -569,17 +572,26 @@ class BackgroundTaskCenter {
       const id = String(task && task.id || '');
       if (!id) return;
       const server = merged.get(id) || {};
+      if (['completed', 'cancelled'].includes(server.status)) return;
+      const localActive = ['queued', 'pending', 'running'].includes(this.normalizeStatus(task.status));
+      const serverActions = (server.actions || []).filter(action =>
+        !localActive || !['remove_blocked', 'verify_upload'].includes(action.id));
+      const actions = new Map(serverActions.map(action => [action.id, action]));
+      (task.actions || []).forEach(action => {
+        if (action.id !== 'dismiss' || !server.control_id) actions.set(action.id, action);
+      });
       merged.set(id, {
         ...server,
         ...task,
         control_id: server.control_id || task.control_id || '',
-        actions: Array.isArray(task.actions) && task.actions.length
-          ? task.actions
-          : (Array.isArray(server.actions) ? server.actions : [])
+        record: server.record || { type: 'browser' },
+        stale: Boolean(server.stale && !localActive && !this.isTerminalTask(task)),
+        actions: [...actions.values()]
       });
     });
 
     this.tasks = Array.from(merged.values());
+    this.uploadChecks.forEach((_, id) => { if (!this.tasks.some(task => task.control_id === id)) this.uploadChecks.delete(id); });
     this.pruneSelection();
 
     const base = this.serverSummary || {
@@ -609,9 +621,9 @@ class BackgroundTaskCenter {
     };
     const persisted = new Map(this.serverTasks.map((task) => [String(task.id || ''), task]));
     const snapshots = new Map(client.filter((task) => task && task.id).map((task) => [String(task.id), task]));
-    snapshots.forEach((task, id) => {
+    snapshots.forEach((_, id) => {
       if (persisted.has(id)) contribute(persisted.get(id), -1);
-      contribute(task, 1);
+      contribute(merged.get(id), 1);
     });
   }
 
@@ -677,7 +689,9 @@ class BackgroundTaskCenter {
 
     const needsConfirm = button.dataset.confirm === '1';
     if (needsConfirm) {
-      const question = action === 'cancel_upload' || (action === 'cancel' && taskId.startsWith('upload-task:'))
+      const question = action === 'remove_blocked'
+        ? '¿Eliminar el JSON del intento bloqueado? Los archivos de Drive y Amazon S3 se conservarán.'
+        : action === 'cancel_upload' || (action === 'cancel' && taskId.startsWith('upload-task:'))
         ? '¿Cancelar la subida ahora? Se interrumpirá la transferencia y no se reintentará automáticamente.'
         : action === 'cancel'
         ? '¿Detener esta tarea? El servidor la detendrá en un punto seguro para no dejar una operación a medias.'
@@ -717,19 +731,17 @@ class BackgroundTaskCenter {
           this.notify('Subida puesta en cola. Se retiró el intento fallido.', 'success');
           await this.refresh();
         }
-      } else if (task && String(task.kind || '') === 'upload' && action === 'dismiss') {
+      } else if (task?.kind === 'upload' && ['dismiss', 'delete', 'remove_blocked'].includes(action)) {
+        const removal = this.removalAction(task);
+        if (!removal) throw new Error('La subida aún no se puede eliminar.');
+        if (removal.action !== 'dismiss') await this.requestTaskAction(removal.controlId, removal.action);
         this.dismissClientUpload(task);
-        const controlId = String(task.control_id || '');
-        if (controlId.startsWith('upload-task:')) {
-          await this.requestTaskAction(controlId, 'delete');
-          await this.refresh();
-        } else {
-          this.mergeClientTasks();
-          this.render();
-        }
+        this.notify('Registro eliminado.', 'success');
+        await this.refresh();
       } else {
         const json = await this.requestTaskAction(taskId, action);
-        this.notify(json.message || `${label} solicitada.`, 'success', 6000);
+        if (action === 'verify_upload') this.uploadChecks.set(taskId, json.message);
+        this.notify(json.message || `${label} solicitada.`, action === 'verify_upload' ? 'info' : 'success', 6000);
         await this.refresh();
       }
     } catch (error) {
@@ -774,17 +786,18 @@ class BackgroundTaskCenter {
   }
 
   removalAction(task) {
-    if (!task || !this.isTerminalTask(task)) return null;
-
-    if (String(task.kind || '') === 'upload') {
-      const controlId = String(task.control_id || '');
-      return {
-        controlId: controlId.startsWith('upload-task:') ? controlId : String(task.id || ''),
-        action: controlId.startsWith('upload-task:') ? 'delete' : 'dismiss'
-      };
-    }
+    if (!task) return null;
+    if (this.isBlockedUpload(task)) return { controlId: task.control_id, action: 'remove_blocked' };
+    if (!this.isTerminalTask(task)) return null;
 
     const actions = Array.isArray(task.actions) ? task.actions : [];
+    if (task.kind === 'upload') {
+      const controlId = String(task.control_id || '');
+      if (!controlId.startsWith('upload-task:')) return { controlId: String(task.id || ''), action: 'dismiss' };
+      if (!actions.some(action => action.id === 'delete')) return null;
+      return { controlId, action: 'delete' };
+    }
+
     const action = actions.find((item) => ['delete', 'dismiss'].includes(String(item && item.id || '')));
     if (!action) return null;
 
@@ -838,7 +851,7 @@ class BackgroundTaskCenter {
 
     const cleanButton = panel.querySelector('[data-bg-task-clean-terminal]');
     if (cleanButton) {
-      cleanButton.disabled = this.bulkBusy || !this.tasks.some((task) => this.removalAction(task));
+      cleanButton.disabled = this.bulkBusy || !this.tasks.some((task) => this.isTerminalTask(task) && this.removalAction(task));
       cleanButton.textContent = this.bulkBusy ? 'Limpiando…' : 'Limpiar tareas finalizadas';
     }
 
@@ -857,7 +870,7 @@ class BackgroundTaskCenter {
   async removeSelectedTasks() {
     const tasks = this.selectedTasks();
     if (!tasks.length || this.bulkBusy) return;
-    if (!await this.confirmInOs(`¿Eliminar ${tasks.length} tarea(s) seleccionada(s) de la lista?`)) return;
+    if (!await this.confirmInOs(`¿Eliminar ${tasks.length} registro(s) de tareas? Los archivos almacenados se conservarán.`)) return;
     await this.bulkRemoveTasks(tasks);
   }
 
@@ -872,29 +885,12 @@ class BackgroundTaskCenter {
     if (!tasks.length) return;
     if (!await this.confirmInOs(`¿Eliminar ${tasks.length} registro(s) de subida bloqueada del servidor? Se conservarán los archivos almacenados.`)) return;
     if (this.bulkBusy) return;
-    this.bulkBusy = true;
-    this.renderBulkControls();
-    let removed = 0;
-    let failed = 0;
-    try {
-      for (const task of tasks) {
-        try {
-          await this.requestTaskAction(task.control_id, 'remove_blocked');
-          this.dismissClientUpload(task);
-          removed++;
-        } catch (_) { failed++; }
-      }
-      this.notify(`Registros eliminados: ${removed}. No eliminados: ${failed}.`, failed ? 'danger' : 'success');
-      await this.refresh();
-    } finally {
-      this.bulkBusy = false;
-      this.render();
-    }
+    await this.bulkRemoveTasks(tasks);
   }
 
   async cleanupTerminalTasks() {
     if (this.bulkBusy) return;
-    const tasks = this.tasks.filter((task) => this.removalAction(task));
+    const tasks = this.tasks.filter((task) => this.isTerminalTask(task) && this.removalAction(task));
     if (!tasks.length) {
       this.notify('No hay tareas terminadas o fallidas para limpiar.', 'info', 4500);
       return;
@@ -920,8 +916,8 @@ class BackgroundTaskCenter {
         if (String(task.kind || '') === 'upload') {
           // El registro del servidor debe eliminarse también: si solo se
           // descarta el snapshot local, reaparece en la siguiente consulta.
-          if (removal.action === 'delete') {
-            await this.requestTaskAction(removal.controlId, 'delete');
+          if (removal.action !== 'dismiss') {
+            await this.requestTaskAction(removal.controlId, removal.action);
             this.dismissClientUpload(task);
           } else if (!this.dismissClientUpload(task)) {
             throw new Error('No se pudo quitar la subida del centro.');
@@ -1110,7 +1106,8 @@ class BackgroundTaskCenter {
     });
     const list = panel.querySelector('.bg-task-list');
     if (list) {
-      list.innerHTML = this.taskListHtml(visibleTasks);
+      const pinnedVisible = activeHost && !activeHost.hidden;
+      list.innerHTML = pinnedVisible && !visibleTasks.length ? '' : this.taskListHtml(visibleTasks);
     }
 
     const warning = panel.querySelector('.bg-task-warning');
@@ -1158,6 +1155,8 @@ class BackgroundTaskCenter {
   matchesFilter(task) {
     const status = this.normalizeStatus(task.status);
     if (this.filter === 'all') return true;
+    if (this.filter === 'server-json') return task.record?.type === 'server_json';
+    if (this.filter === 'stale') return task.kind === 'upload' && Boolean(task.stale);
     if (this.filter === 'active') return ['queued', 'pending', 'running', 'stopping'].includes(status);
     if (this.filter === 'queued') return ['queued', 'pending'].includes(status);
     if (this.filter === 'running') return ['running', 'stopping'].includes(status);
@@ -1171,7 +1170,7 @@ class BackgroundTaskCenter {
     const count = tasks.length;
     return `
       <div class="bg-task-active-title">
-        <span>En ejecución ahora</span>
+        <span>${tasks.some(task => task.stale) ? 'Tareas activas registradas' : 'En ejecución ahora'}</span>
         <span>${count} tarea${count === 1 ? '' : 's'} activa${count === 1 ? '' : 's'}</span>
       </div>
       ${tasks.map((task) => this.activeTaskHtml(task)).join('')}
@@ -1216,7 +1215,6 @@ class BackgroundTaskCenter {
       ? Math.max(0, Math.min(100, Math.round(numericProgress))) + '%'
       : this.statusLabel(status);
 
-    const uploadCancel = this.uploadCancelAction(task);
     return `
       <article class="bg-task-active-card">
         <div class="bg-task-active-head">
@@ -1229,7 +1227,8 @@ class BackgroundTaskCenter {
         <div class="bg-task-active-detail">${this.escapeHtml(task.detail || 'Procesando…')}</div>
         <div class="bg-task-active-meta">${pieces.map((item) => `<span>${this.escapeHtml(item)}</span>`).join('')}</div>
         <div class="bg-task-progress ${progress.cssClass}"><span style="${progress.widthStyle}"></span></div>
-        ${uploadCancel ? `<div class="bg-task-actions">${this.actionHtml(task, uploadCancel)}</div>` : ''}
+        ${this.recordHtml(task)}
+        ${this.taskActionsHtml(task)}
       </article>
     `;
   }
@@ -1361,14 +1360,6 @@ class BackgroundTaskCenter {
     }
 
     const progress = this.progressInfo(task, status, meta);
-    const actions = Array.isArray(task.actions) ? [...task.actions] : [];
-    const uploadCancel = this.uploadCancelAction(task);
-    if (uploadCancel && !actions.some((action) => action.id === uploadCancel.id)) {
-      actions.push(uploadCancel);
-    }
-    const actionHtml = actions.length
-      ? `<div class="bg-task-actions">${actions.map((action) => this.actionHtml(task, action)).join('')}</div>`
-      : '';
     const selectable = Boolean(this.removalAction(task));
     const taskId = String(task.id || '');
     const checked = selectable && this.selected.has(taskId) ? ' checked' : '';
@@ -1393,9 +1384,40 @@ class BackgroundTaskCenter {
         ${status === 'failed' && task.kind === 'media' ? '<button type="button" class="bg-task-action muted" data-bg-copy-diagnostic>Copiar diagnóstico</button>' : ''}
         <div class="bg-task-meta">${details.map((item) => `<span>${this.escapeHtml(item)}</span>`).join('')}</div>
         <div class="bg-task-progress ${progress.cssClass}"><span style="${progress.widthStyle}"></span></div>
-        ${actionHtml}
+        ${this.recordHtml(task)}
+        ${this.taskActionsHtml(task)}
       </article>
     `;
+  }
+
+  recordHtml(task) {
+    const record = task.record || {};
+    const pieces = [];
+    if (record.type === 'server_json') {
+      const kind = ['transfer_status', 'upload_status'].includes(record.role) ? 'JSON de seguimiento de subida' : 'JSON del servidor';
+      pieces.push(kind + ' · ' + record.file);
+      if (record.directory) pieces.push('Directorio: ' + record.directory);
+      if (record.role === 'transfer_status') pieces.push('La transferencia depende del navegador.');
+    } else if (record.type === 'database') {
+      pieces.push('Registro en base de datos del servidor');
+    } else if (record.type === 'browser') {
+      pieces.push('Estado del navegador · sin JSON confirmado');
+    }
+    if (task.stale && task.updated_at) pieces.push('Última señal: ' + this.formatDate(task.updated_at));
+    const result = this.uploadChecks.get(task.control_id);
+    if (result) pieces.push(result);
+    return pieces.length
+      ? `<div class="bg-task-meta">${pieces.map(item => `<span style="overflow-wrap:anywhere">${this.escapeHtml(item)}</span>`).join('')}</div>`
+      : '';
+  }
+
+  taskActionsHtml(task) {
+    const actions = Array.isArray(task.actions) ? [...task.actions] : [];
+    const cancel = this.uploadCancelAction(task);
+    if (cancel && !actions.some(action => action.id === cancel.id)) actions.push(cancel);
+    return actions.length
+      ? `<div class="bg-task-actions">${actions.map(action => this.actionHtml(task, action)).join('')}</div>`
+      : '';
   }
 
   actionHtml(task, action) {

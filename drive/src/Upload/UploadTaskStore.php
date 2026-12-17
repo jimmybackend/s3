@@ -14,6 +14,7 @@ use RuntimeException;
 final class UploadTaskStore
 {
     private const RETENTION_SECONDS = 604800; // 7 días
+    public const DIRECT_PUT_TOKEN_TTL_SECONDS = 7200;
 
     public function __construct(private string $directory)
     {
@@ -85,16 +86,55 @@ final class UploadTaskStore
             && $updated !== false && $updated <= time() - 900;
     }
 
+    public static function canRemoveBlocked(array $job): bool
+    {
+        if (self::isBlockedPreparation($job)) return true;
+
+        // A direct PUT is performed by the browser. After its confirmation
+        // token expires, this JSON is only a record of the attempt.
+        $updated = strtotime((string)($job['updated_at'] ?? ''));
+        return ($job['upload_mode'] ?? '') === 'local_put'
+            && self::isPossiblyAbandoned($job)
+            && $updated !== false
+            && $updated <= time() - self::DIRECT_PUT_TOKEN_TTL_SECONDS;
+    }
+
     public function removeBlockedPreparation(int $userId, string $id): void
     {
         $id = $this->normalizeId($id);
         $this->withTaskLease($id, function () use ($userId, $id): void {
             $job = $this->findForUser($userId, $id);
-            if (!$job || !self::isBlockedPreparation($job)) {
-                throw new RuntimeException('La tarea no pertenece al usuario o no es una preparación bloqueada segura.');
+            if (!$job || !self::canRemoveBlocked($job)) {
+                throw new RuntimeException('La tarea no pertenece al usuario o sigue activa o no es una subida directa bloqueada.');
             }
             $this->removeWithMarker($id);
         });
+    }
+
+    public function confirmIfUnchanged(array $job, int $bytes): bool
+    {
+        $id = $this->normalizeId((string)$job['id']);
+        $userId = (int)$job['user_id'];
+        return $this->withTaskLease($id, function () use ($job, $userId, $id, $bytes): bool {
+            if ($this->findForUser($userId, $id) !== $job
+                || in_array($job['status'] ?? '', ['completed', 'cancelled'], true)) {
+                return false;
+            }
+            $this->writeTask($userId, $id, [
+                'status' => 'completed',
+                'progress' => 100,
+                'detail' => 'Archivo confirmado en Amazon S3 y FileS3.',
+                'bytes_total' => $bytes,
+                'bytes_uploaded' => $bytes,
+                'eta_seconds' => 0,
+            ], true);
+            return true;
+        });
+    }
+
+    public function recordPath(string $id): string
+    {
+        return $this->path($this->normalizeId($id));
     }
 
     private function writeTask(int $userId, string $id, array $changes, bool $existingOnly): array

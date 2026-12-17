@@ -41,6 +41,18 @@ const context={URL,CustomEvent:class {constructor(type, options){this.type=type;
  assert.match(center.activeTaskHtml(publicUpload),/data-bg-task-action="cancel"/,'server-only upload can be cancelled from the active card');
  assert.match(center.taskListHtml([publicUpload]),/Cancelar subida/,'server-only upload can be cancelled from filtered rows');
  assert.equal(center.removalAction(publicUpload),null,'active upload cannot be removed');
+ const zombie={...publicUpload,id:'upload:stuck',control_id:'upload-task:upload:stuck',stale:true,
+  record:{type:'server_json',file:'fixture.json',role:'transfer_status'},
+  actions:[{id:'remove_blocked',label:'Eliminar registro bloqueado'},{id:'verify_upload',label:'Verificar archivo'}]};
+ assert.match(center.activeTaskHtml(zombie),/fixture\.json/,'active card shows its real server record');
+ assert.match(center.activeTaskHtml(zombie),/data-bg-task-action="remove_blocked"/,'blocked records can be removed without expanding another view');
+ assert.match(center.activeTaskHtml(zombie),/data-bg-task-action="verify_upload"/,'object verification is offered on the active card');
+ assert.equal(center.removalAction(zombie).action,'remove_blocked','bulk selection uses the protected cleanup action');
+ center.filter='server-json';
+ assert.equal(center.matchesFilter(zombie),true,'JSON inventory includes persisted records');
+ assert.equal(center.matchesFilter({...zombie,record:{type:'browser'}}),false,'JSON inventory excludes browser-only snapshots');
+ center.filter='all';
+ assert.equal(center.removalAction({...publicUpload,status:'failed'}),null,'failed public multipart upload must cancel before deletion');
  const cancelled={...publicUpload,status:'cancelled',actions:[{id:'delete',label:'Eliminar de Tareas'}]};
  assert.match(center.taskListHtml([cancelled]),/data-bg-task-action="delete"/,'cancelled upload can be removed');
  assert.equal(center.removalAction(cancelled).controlId,publicUpload.control_id,'bulk removal uses the persisted identity');

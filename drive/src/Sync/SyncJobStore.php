@@ -230,6 +230,11 @@ final class SyncJobStore
         }
     }
 
+    public function recordPath(int $userId, string $jobId): string
+    {
+        return $this->path($userId, $jobId);
+    }
+
     private function path(int $userId, string $jobId): string
     {
         return $this->dir . '/' . $userId . '-' . $jobId . '.json';

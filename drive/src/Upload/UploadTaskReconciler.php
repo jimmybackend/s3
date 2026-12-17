@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace ArcadeCloud\Drive\Upload;
 
+use Aws\Exception\AwsException;
 use Aws\S3\S3Client;
 use mysqli;
 use Throwable;
@@ -26,52 +27,80 @@ final class UploadTaskReconciler
         $stats = ['checked' => 0, 'completed' => 0, 'unverified' => 0, 'errors' => 0];
         foreach ($this->store->staleLocalUploads(180, $limit) as $job) {
             ++$stats['checked'];
-            $key = (string)$job['object_key'];
-            $user = (int)$job['user_id'];
-            $id = (string)$job['id'];
             try {
-                $stmt = $this->db->prepare(
-                    'SELECT id_, Tamano FROM FileS3 WHERE user_id_ = ? AND Encriptado = ? LIMIT 1'
-                );
-                if (!$stmt) throw new \RuntimeException('FileS3 query could not be prepared');
-                try {
-                    $stmt->bind_param('is', $user, $key);
-                    $stmt->execute();
-                    $stmt->bind_result($fileId, $fileSize);
-                    $found = $stmt->fetch();
-                } finally {
-                    $stmt->close();
-                }
-
-                // An S3 object without the matching FileS3 row is NOT enough.
-                // This also prevents completing unfinished or blocked uploads.
-                if (!$found || (int)$fileId <= 0) {
+                $result = $this->inspect($job, false);
+                if ($result['state'] === 'confirmed' && $this->store->confirmIfUnchanged($job, $result['bytes'])) {
+                    ++$stats['completed'];
+                } else {
                     ++$stats['unverified'];
-                    continue;
                 }
-                $head = $this->s3->headObject(['Bucket' => $this->bucket, 'Key' => $key]);
-                $actual = (int)($head['ContentLength'] ?? -1);
-                $registered = (int)$fileSize;
-                $expected = (int)($job['bytes_total'] ?? 0);
-                if ($actual < 0 || $actual !== $registered
-                    || ($expected > 0 && $actual !== $expected)) {
-                    ++$stats['unverified'];
-                    continue;
-                }
-                $saved = $this->store->put($user, $id, [
-                    'status' => 'completed',
-                    'progress' => 100,
-                    'detail' => 'Archivo confirmado en Amazon S3 y FileS3 por reconciliación.',
-                    'bytes_total' => $actual,
-                    'bytes_uploaded' => $actual,
-                    'eta_seconds' => 0,
-                ]);
-                if (($saved['status'] ?? '') === 'completed') ++$stats['completed'];
             } catch (Throwable $e) {
                 ++$stats['errors'];
                 error_log('[ArcadeCloud upload reconcile] ' . $e::class . ': ' . $e->getMessage());
             }
         }
         return $stats;
+    }
+
+    public function verifyForUser(int $userId, string $id): string
+    {
+        $job = $this->store->findForUser($userId, $id);
+        if (!$job || ($job['upload_mode'] ?? '') !== 'local_put') {
+            throw new \RuntimeException('Subida directa no encontrada.');
+        }
+        if (trim((string)($job['object_key'] ?? '')) === '') {
+            return 'El servidor conserva el JSON de la tarea, pero no registró una clave de S3 para verificar el archivo.';
+        }
+
+        $result = $this->inspect($job, true);
+        if ($result['state'] === 'confirmed') {
+            $this->store->confirmIfUnchanged($job, $result['bytes']);
+            return 'Archivo confirmado en Amazon S3 y en el catálogo de Drive.';
+        }
+
+        return match ($result['state']) {
+            'missing' => 'No se encontró el objeto de esta subida en Amazon S3.',
+            'unregistered' => 'El objeto existe en Amazon S3, pero no figura como archivo de tu Drive.',
+            'different_size' => 'El objeto existe en Amazon S3, pero su tamaño no coincide con el registro de la subida.',
+            default => 'No se pudo comprobar si el objeto existe en Amazon S3.',
+        };
+    }
+
+    private function inspect(array $job, bool $checkUnregistered): array
+    {
+        $userId = (int)$job['user_id'];
+        $key = (string)$job['object_key'];
+        $stmt = $this->db->prepare(
+            'SELECT id_, Tamano FROM FileS3 WHERE user_id_ = ? AND Encriptado = ? AND Found = 1 LIMIT 1'
+        );
+        if (!$stmt) throw new \RuntimeException('No se pudo consultar el catálogo de archivos.');
+        try {
+            $stmt->bind_param('is', $userId, $key);
+            $stmt->execute();
+            $stmt->bind_result($fileId, $fileSize);
+            $registered = $stmt->fetch() && (int)$fileId > 0;
+        } finally {
+            $stmt->close();
+        }
+        if (!$registered && !$checkUnregistered) return ['state' => 'unregistered'];
+
+        try {
+            $head = $this->s3->headObject(['Bucket' => $this->bucket, 'Key' => $key]);
+        } catch (AwsException $e) {
+            if ($e->getStatusCode() === 404) return ['state' => 'missing'];
+            if ($checkUnregistered) {
+                // A 403 or transport error does not establish that an object is missing.
+                return ['state' => 'unknown'];
+            }
+            throw $e;
+        }
+        if (!$registered) return ['state' => 'unregistered'];
+
+        $bytes = (int)($head['ContentLength'] ?? -1);
+        $expected = (int)($job['bytes_total'] ?? 0);
+        if ($bytes < 0 || $bytes !== (int)$fileSize || ($expected > 0 && $bytes !== $expected)) {
+            return ['state' => 'different_size'];
+        }
+        return ['state' => 'confirmed', 'bytes' => $bytes];
     }
 }

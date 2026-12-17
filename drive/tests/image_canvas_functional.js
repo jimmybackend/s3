@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { ArcadeCloudImageCanvas } = require('../image-editor/image-canvas.js');
 class FakeCanvas {
   constructor() { this.width=1; this.height=1; this.draws=[]; this.ops=[]; this.ownerDocument={createElement:()=>new FakeCanvas()}; }
-  getContext() { return { drawImage: (...args) => this.draws.push(args), translate: (...args)=>this.ops.push(['translate',...args]), rotate: (...args)=>this.ops.push(['rotate',...args]), scale: (...args)=>this.ops.push(['scale',...args]) }; }
+  getContext() { return { fillRect: (...args)=>this.ops.push(['fillRect',...args]), drawImage: (...args) => this.draws.push(args), translate: (...args)=>this.ops.push(['translate',...args]), rotate: (...args)=>this.ops.push(['rotate',...args]), scale: (...args)=>this.ops.push(['scale',...args]) }; }
   getBoundingClientRect() { return {left:10,top:20,width:200,height:150}; }
 }
 const base=new FakeCanvas(), overlay=new FakeCanvas(), engine=new ArcadeCloudImageCanvas(base,overlay);
@@ -34,4 +34,5 @@ assert.throws(()=>engine.resize(8193,1));
 assert.equal(engine.width,200);
 engine.release();
 assert.equal(base.width,1); assert.equal(overlay.height,1); assert.equal(engine.point(10,20),null);
+engine.blank(1024,768);assert.equal(engine.width,1024);assert.equal(engine.height,768);assert.deepEqual(base.ops.at(-1),['fillRect',0,0,1024,768]);assert.throws(()=>engine.blank(9000,1));
 console.log('Image Canvas functional test passed.');

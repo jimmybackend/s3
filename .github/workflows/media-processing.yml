@@ -67,6 +67,7 @@ jobs:
       - name: JavaScript syntax
         run: |
           node --check drive/js/media-processing.js
+          node --check drive/video-studio/js/workspace.js
           node --check drive/video-studio/js/studio.js
           node --check drive/video-studio/js/visual-editor.js
           node --check drive/video-studio/js/text-editor.js

@@ -9,7 +9,7 @@ class ArcadeCloudVideoStudio {
   let page = 1, more = false, query = '', catalogRequest = 0, previewRequest = 0, sequence = null, node = null, busy = false, checking = false, revision = 0;
   const bytes = n => (Number(n) / 1048576).toFixed(2) + ' MB';
   const total = () => clips.reduce((sum, clip) => sum + clip.bytes, 0) + (music?.bytes || 0) + window.videoStudioVisualEditor.totalBytes();
-  const status = message => { $('status').textContent = message; };
+  const status = message => { $('status').textContent = message; $('export-status').textContent = message; };
   const button = (label, fn) => {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.addEventListener('click', fn); return b;
   };
@@ -26,6 +26,8 @@ class ArcadeCloudVideoStudio {
       !Number.isFinite(seconds) || seconds < 0.1 || seconds > 2 || !node || node.configured !== true ||
       (!['running','pending'].includes(node.state) && !authorized);
     $('check').disabled = checking || busy;
+    $('start-export').disabled = busy || checking;
+    $('play').disabled = clips.length === 0;
     projectControls();
     $('music-volume').disabled = busy || !music;
     $('music-clear').disabled = busy || !music;
@@ -125,6 +127,7 @@ class ArcadeCloudVideoStudio {
     const overlap = $('transition').value === 'none' ? 0 : Math.max(0, clips.length - 1) * Number($('seconds').value);
     const duration = known ? ' · ' + Math.max(0, clips.reduce((s,c) => s + Math.max(0,(c.end ?? c.duration)-(c.start ?? 0)),0) - overlap).toFixed(1) + ' s estimados' : '';
     $('summary').textContent = clips.length + '/40 escenas · ' + bytes(total()) + duration;
+    $('workspace-layers').textContent = window.videoStudioTextEditor.getLayers().length + ' capas de texto · ' + window.videoStudioVisualEditor.getLayers().length + ' capas visuales · ' + (music ? 'Audio agregado' : 'Sin música');
     updateAvailability();
   }
   function move(i, delta) {
@@ -134,7 +137,7 @@ class ArcadeCloudVideoStudio {
   function add(item) {
     if (busy) return;
     if (clips.length >= 40 || !Number.isFinite(item.bytes) || item.bytes <= 0 || total() + item.bytes > 1073741824) { status('Límite de 40 escenas y 1 GB con tamaño conocido.'); return; }
-    clips.push({key:item.key,name:item.name,bytes:item.bytes}); invalidateNode(); draw(); changed(); status('Escena agregada.');
+    clips.push({key:item.key,name:item.name,bytes:item.bytes}); invalidateNode(); draw(); changed(); status('Escena agregada. ' + (clips.length >= 2 ? 'Ya puedes unir y generar MP4.' : 'Agrega otro video.'));
   }
   async function loadCatalog() {
     const token = ++catalogRequest; $('catalog').textContent = 'Consultando catálogo…';
@@ -337,7 +340,7 @@ class ArcadeCloudVideoStudio {
   $('music-clear').addEventListener('click',()=>{if(!busy){music=null;invalidateNode();draw();changed();}});
   $('music-volume').addEventListener('input',()=>{if(music&&!busy){music.volume=Number($('music-volume').value);$('music-percent').textContent=music.volume+'%';changed();}});
   $('quality').addEventListener('change',changed);
-  document.addEventListener('video-studio:texts-changed',()=>{invalidateNode();changed();});
+  document.addEventListener('video-studio:texts-changed',()=>{invalidateNode();draw();changed();});
   document.addEventListener('video-studio:visuals-changed',()=>{invalidateNode();changed();});
   $('find').addEventListener('click', () => { query = $('search').value.trim(); page = 1; loadCatalog(); });
   $('search').addEventListener('keydown', e => { if(e.key === 'Enter') $('find').click(); });
@@ -345,6 +348,15 @@ class ArcadeCloudVideoStudio {
   $('next').addEventListener('click', () => { if(more && page<1000){page++;loadCatalog();} });
   $('play').addEventListener('click', () => { if(clips.length){sequence={clips:[...clips],index:0};preview(sequence.clips[0],true);} });
   $('transition').addEventListener('change', () => {draw();changed();}); $('seconds').addEventListener('input', () => {draw();changed();});
+  $('start-export').addEventListener('click', async () => {
+    if (clips.length < 2) { status('Selecciona al menos dos videos para unirlos.'); window.videoStudioWorkspace.open('videos'); return; }
+    if (total() > 1073741824) { status('El proyecto excede 1 GB.'); return; }
+    window.videoStudioWorkspace.open('export');
+    await checkNode();
+    if (!$('render').disabled) status('FastDrive disponible. Pulsa Iniciar unión y generar MP4.');
+    else if (!$('consent-wrap').hidden) status('Autoriza el encendido de FastDrive y pulsa Iniciar unión.');
+    else status('Revisa el estado de FastDrive y los límites del proyecto.');
+  });
   $('consent').addEventListener('change', updateAvailability); $('check').addEventListener('click', checkNode); $('render').addEventListener('click', render);
   invalidateNode(); draw(); loadCatalog();
   }

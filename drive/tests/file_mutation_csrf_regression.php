@@ -14,6 +14,7 @@ use ArcadeCloud\Drive\Http\Controller\AbstractJsonController;
 use ArcadeCloud\Drive\Http\Controller\FileMutationController;
 use ArcadeCloud\Drive\Http\Controller\FolderMutationController;
 use ArcadeCloud\Drive\Http\Controller\MoveJobController;
+use ArcadeCloud\Drive\Http\Controller\RecycleBinController;
 use ArcadeCloud\Drive\Http\Controller\BackgroundTaskController;
 use ArcadeCloud\Drive\Http\Controller\FileSecurityController;
 use ArcadeCloud\Drive\Http\Controller\FileKeyRotationController;
@@ -43,6 +44,7 @@ final class CsrfGuardFixture extends AbstractJsonController {
 
 if (($argv[1] ?? '') === '--case') {
     $case = json_decode($argv[2], true, 512, JSON_THROW_ON_ERROR);
+    if ($case['class'] === RecycleBinController::class) putenv('ARCADECLOUD_RECYCLE_BIN_ENABLED=1');
     $app = DriveApplication::boot(new mysqli()); // Deliberately not connected.
     $app->session()->start();
     $_SESSION = ['usuario' => 'fixture', 'user_id' => 2, 'upload_csrf' => 'fixture-token'];
@@ -74,6 +76,7 @@ function csrfCase(string $class, string $method, array $case, int $status): void
 }
 foreach ([FileMutationController::class => ['deleteOne','deleteMany','move','moveMany','rename'],
     FolderMutationController::class => ['create','delete','move','rename'],
+    RecycleBinController::class => ['handle'],
     MoveJobController::class => ['start'], BackgroundTaskController::class => ['action'],
     FileSecurityController::class => ['setMode','unlock','relock'],
     FileKeyRotationController::class => ['rotate'], SyncController::class => ['run'],
@@ -86,7 +89,8 @@ foreach ([FileMutationController::class => ['deleteOne','deleteMany','move','mov
             csrfCase($class, $method, $case, 403);
         }
         csrfCase($class, $method, ['session' => []], 401);
-        csrfCase($class, $method, ['server' => ['REQUEST_METHOD' => 'GET']], 405);
+        $unsupportedMethod = $class === RecycleBinController::class ? 'PUT' : 'GET';
+        csrfCase($class, $method, ['server' => ['REQUEST_METHOD' => $unsupportedMethod]], 405);
         echo "OK: $class::$method rejects missing/wrong/array/query/empty-session tokens before storage; authentication/method enforced\n";
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace ArcadeCloud\Drive\Storage;
 
 use ArcadeCloud\Drive\Security\SessionManager;
+use ArcadeCloud\Drive\RecycleBin\RecycleBinService;
 use mysqli;
 use RuntimeException;
 
@@ -29,10 +30,13 @@ final class StorageUsageService
             $allCached = [];
         }
 
+        $revision = RecycleBinService::enabled() ? $this->recycleRevision($userId) : null;
         $cached = $allCached[$userId] ?? null;
         if (!$forceRefresh && is_array($cached)) {
             $cachedAt = (int)($cached['cached_at'] ?? 0);
-            if ($cachedAt > 0 && (time() - $cachedAt) < $this->ttlSeconds) {
+            if ($cachedAt > 0 && (time() - $cachedAt) < $this->ttlSeconds
+                && ($cached['_recycle_revision'] ?? null) === $revision) {
+                unset($cached['_recycle_revision']);
                 return $cached;
             }
         }
@@ -56,7 +60,7 @@ final class StorageUsageService
         $stmt->close();
 
         $payload = $this->payload((int)$bytes);
-        $allCached[$userId] = $payload;
+        $allCached[$userId] = $payload + ['_recycle_revision' => $revision];
         $this->session->set(self::SESSION_KEY, $allCached);
 
         return $payload;
@@ -71,6 +75,18 @@ final class StorageUsageService
 
         unset($allCached[$userId]);
         $this->session->set(self::SESSION_KEY, $allCached);
+    }
+
+    private function recycleRevision(int $userId): string
+    {
+        $stmt = $this->db->prepare('SELECT changed_at FROM DriveRecycleOperations WHERE owner_id = ?
+            ORDER BY changed_at DESC LIMIT 1');
+        $stmt->bind_param('i', $userId);
+        $stmt->execute();
+        $stmt->bind_result($revision);
+        $stmt->fetch();
+        $stmt->close();
+        return (string)$revision;
     }
 
     private function payload(int $bytes): array

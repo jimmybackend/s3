@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace ArcadeCloud\Drive\Http\Controller;
 
 use ArcadeCloud\Drive\Activity\ActivityCostRecorder;
+use ArcadeCloud\Drive\Application\BackgroundWorkerLauncher;
+use ArcadeCloud\Drive\RecycleBin\RecycleBinException;
 use ArcadeCloud\Drive\Http\JsonResponse;
 use RuntimeException;
 
@@ -21,6 +23,7 @@ final class FileMutationController extends AbstractJsonController
             if ($ref === '' || $ref === 0) throw new RuntimeException('Falta la referencia del archivo');
 
             $result = $this->app->fileMutationService()->delete($userId, $ref);
+            $this->reportRecycle($userId, $result);
             $this->activity()->success($userId, 'delete', 'S3', (int)($result['id'] ?? 0), [
                 's3.delete_request' => 1,
             ], $started);
@@ -28,7 +31,7 @@ final class FileMutationController extends AbstractJsonController
             JsonResponse::send(['ok'=>true,'estado'=>'ok','mensaje'=>'Archivo eliminado correctamente','data'=>$result]);
         } catch (\Throwable $error) {
             if ($userId > 0) $this->activity()->failure($userId, 'delete', 'S3', $started);
-            $this->fail($error);
+            $this->fail($error, $error instanceof RecycleBinException ? 409 : 500);
         }
     }
 
@@ -43,6 +46,7 @@ final class FileMutationController extends AbstractJsonController
             if (!$keys) throw new RuntimeException('No hay archivos seleccionados');
 
             $result = $this->app->fileMutationService()->deleteMany($userId, $keys);
+            $this->reportRecycle($userId, $result);
             $total = (int)($result['total'] ?? count($keys));
             $this->activity()->success($userId, 'delete', 'S3', null, [
                 's3.delete_request' => $total,
@@ -51,7 +55,7 @@ final class FileMutationController extends AbstractJsonController
             JsonResponse::send(['ok'=>true,'estado'=>'ok','mensaje'=>'Archivos eliminados correctamente','data'=>$result]);
         } catch (\Throwable $error) {
             if ($userId > 0) $this->activity()->failure($userId, 'delete', 'S3', $started);
-            $this->fail($error);
+            $this->fail($error, $error instanceof RecycleBinException ? 409 : 500);
         }
     }
 
@@ -117,6 +121,24 @@ final class FileMutationController extends AbstractJsonController
         } catch (\Throwable $error) {
             if ($userId > 0) $this->activity()->failure($userId, 'rename', 'Drive', $started);
             $this->fail($error);
+        }
+    }
+
+    private function reportRecycle(int $userId, array $result): void
+    {
+        if (!isset($result['operation_id'])) return;
+        $this->app->storageUsageService()->invalidate($userId);
+        if ($result['state'] === 'review') {
+            throw new RecycleBinException('La eliminación requiere revisión. Consulta la papelera.');
+        }
+        if ($result['state'] === 'deleting') {
+            try {
+                (new BackgroundWorkerLauncher(dirname(__DIR__, 3)))->launchRecycleBin($userId, $result['operation_id']);
+            } catch (\Throwable $error) {
+                error_log('[RecycleBin] ' . $error->getMessage());
+            }
+            JsonResponse::send(['ok' => true, 'estado' => 'ok', 'mensaje' => 'Eliminación en cola. Consulta la papelera.',
+                'data' => $result], 202);
         }
     }
 

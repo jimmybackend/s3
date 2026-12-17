@@ -59,6 +59,14 @@ final class BackgroundWorkerLauncher
         $this->launch('zip_job_worker.php',[$jobId]);
     }
 
+    public function launchRecycleBin(int $owner, string $operation): void
+    {
+        if ($owner <= 0 || !preg_match('/\A[a-f0-9]{32}\z/', $operation)) {
+            throw new RuntimeException('Operación de papelera inválida.');
+        }
+        $this->launch('recycle_bin_worker.php', [(string)$owner, $operation]);
+    }
+
     public function launchMaintenance(string $jobId): void
     {
         if (!preg_match('/^[a-f0-9]{32}$/', $jobId)) {

@@ -125,7 +125,7 @@ final class FederationPublicImportService
         } catch (Throwable $e) {
             if ($createdFileId > 0) {
                 try {
-                    $this->app->fileMutationService()->delete($userId, $createdFileId);
+                    $this->app->fileMutationService()->discard($userId, $createdFileId);
                 } catch (Throwable $cleanupError) {
                     error_log('[FederationCloud public import cleanup] ' . $cleanupError->getMessage());
                 }

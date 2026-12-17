@@ -18,12 +18,22 @@ final class FileMutationService
         private FileRecordRepository $files,
         private S3Client $s3,
         private string $bucket,
-        ?StorageObjectNameCodec $codec = null
+        ?StorageObjectNameCodec $codec = null,
+        private ?\Closure $recycleBin = null
     ) {
         $this->codec = $codec ?? new StorageObjectNameCodec();
     }
 
     public function delete(int $userId, int|string $ref): array
+    {
+        if ($this->recycleBin !== null) {
+            return ($this->recycleBin)()->deleteFiles($userId, [$ref]);
+        }
+        return $this->discard($userId, $ref);
+    }
+
+    /** Rollback of an internal import or legacy behavior when the rollout is disabled. */
+    public function discard(int $userId, int|string $ref): array
     {
         $file = $this->files->requireByRef($userId, $ref, false);
         $key = (string)$file['_key'];
@@ -37,6 +47,9 @@ final class FileMutationService
 
     public function deleteMany(int $userId, array $refs): array
     {
+        if ($this->recycleBin !== null) {
+            return ($this->recycleBin)()->deleteFiles($userId, $refs);
+        }
         if ($refs === []) throw new RuntimeException('No hay archivos seleccionados.');
         $total = 0;
         foreach ($refs as $ref) {

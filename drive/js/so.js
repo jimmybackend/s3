@@ -76,6 +76,8 @@ class ArcadeCloudOsShell {
       manager.register(win, this.window.ArcadeCloudDesktop?.appFor?.(win) || id.replace(/Window$/, ''));
       this.window.ArcadeCloudDesktop?.bindWindowChrome?.(win);
     }
+    const recycleFrame = win.querySelector('iframe[data-recycle-src]');
+    if (recycleFrame && !recycleFrame.hasAttribute('src')) recycleFrame.src = recycleFrame.dataset.recycleSrc;
     manager.open(win);
     this.closeLauncher();
   }

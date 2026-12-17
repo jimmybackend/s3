@@ -225,6 +225,10 @@ if ($session->isSuperAdmin()) {
             <i class="fas fa-desktop"></i> ArcadeCloud OS
           </a>
 
+          <?php if (\ArcadeCloud\Drive\RecycleBin\RecycleBinService::enabled()): ?>
+          <a class="dropdown-item" href="recycle-bin.php"><i class="fas fa-trash-can" aria-hidden="true"></i> Papelera de reciclaje</a>
+          <?php endif; ?>
+
           <?php if ($canViewRealAws): ?>
           <button class="dropdown-item" data-toggle="modal" data-target="#modalCostosAws">
               <i class="fas fa-chart-line"></i> Costos AWS

@@ -164,7 +164,7 @@ final class FederationShareDriveService
             // reintento no duplique archivos personales sin vínculo Share.
             if ($createdFileId > 0) {
                 try {
-                    $this->app->fileMutationService()->delete($userId, $createdFileId);
+                    $this->app->fileMutationService()->discard($userId, $createdFileId);
                 } catch (Throwable $cleanupError) {
                     error_log('[FederationCloud Share import cleanup] ' . $cleanupError->getMessage());
                 }

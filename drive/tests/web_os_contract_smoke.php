@@ -242,7 +242,10 @@ webOsContract(str_contains($paths['css'], '.os-document-window'), 'ventanas de d
 // Escritorio simplificado y controles de ventanas.
 webOsContract(!str_contains($paths['shell'], 'class="os-topbar"'), 'Web OS ya no usa barra superior');
 webOsContract(str_contains($paths['shell'], 'data-node-local-label'), 'escritorio incluye etiqueta clicable del nodo local');
-webOsContract(str_contains($paths['shell'], '<span>Mis datos</span>'), 'escritorio incluye Mis datos');
+webOsContract(str_contains($paths['shell'], '<span>Datos</span>'), 'escritorio incluye Datos');
+webOsContract(preg_match('~class="os-desktop-icon"[^>]+data-window-open="recycleBinWindow">[^<]*<span[^>]*><i[^>]*></i></span>\s*<span>Papelera</span>~s', $paths['shell']) === 1, 'escritorio incluye Papelera');
+webOsContract(str_contains($paths['shell'], 'data-app-open="explorer"><i class="fas fa-folder-open"></i> Datos</button>'), 'Inicio incluye Datos');
+webOsContract(str_contains($paths['shell'], 'data-window-open="recycleBinWindow"><i class="fas fa-trash-can" aria-hidden="true"></i> Papelera</button>'), 'Inicio incluye Papelera');
 webOsContract(str_contains($paths['shell'], '<span>Aplicaciones</span>'), 'escritorio incluye Aplicaciones');
 webOsContract(str_contains($paths['shell'], 'data-window-open="notebookWindow"') && str_contains($paths['shell'], '<strong>Libreta</strong>'), 'Aplicaciones incluye acceso a Libreta');
 webOsContract(str_contains($paths['shell'], 'id="notebookWindow"') && str_contains($paths['shell'], 'src="notebook.php"'), 'Libreta abre en su iframe del SO');
@@ -258,12 +261,12 @@ webOsContract(str_contains($paths['appearance_js'], 'portableWallpaper(') && str
 webOsContract(!str_contains($paths['shell'], 'href="https://drive.esforzados.com/up.php"'), 'subida local conserva el prefijo de instalación');
 webOsContract(str_contains($paths['preferences_node_resolver'], 'NodeIdentityService') && str_contains($paths['preferences_node_resolver'], "return 'host:'"), 'nodo de preferencias se resuelve por FederationCloud con fallback local');
 $desktopNode = strpos($paths['shell'], 'data-node-local-label');
-$desktopData = strpos($paths['shell'], '<span>Mis datos</span>');
+$desktopData = strpos($paths['shell'], '<span>Datos</span>');
 $desktopApps = strpos($paths['shell'], '<span>Aplicaciones</span>');
 webOsContract(
     $desktopNode !== false && $desktopData !== false && $desktopApps !== false
     && $desktopNode < $desktopData && $desktopData < $desktopApps,
-    'accesos del escritorio respetan Nodo local -> Mis datos -> Aplicaciones'
+    'accesos del escritorio respetan Nodo local -> Datos -> Aplicaciones'
 );
 webOsContract(str_contains($paths['shell'], 'class="fas fa-gear"'), 'botón inferior izquierdo usa engranaje');
 webOsContract(str_contains($paths['shell'], 'os-launcher-profile'), 'perfil del usuario vive dentro del lanzador');
@@ -621,7 +624,7 @@ webOsContract(!str_contains($paths['shell'], '>Mis documentos<'), 'Web OS ya no 
 webOsContract(!str_contains($paths['shell'], '> Mis archivos</button>'), 'Web OS ya no muestra Mis archivos');
 webOsContract(!str_contains($paths['shell'], '>Explorador<'), 'Web OS ya no muestra Explorador como nombre visible');
 webOsContract(str_contains($paths['shell'], 'data-window-title="Mis datos"'), 'ventana de archivos se llama Mis datos');
-webOsContract(str_contains($paths['shell'], '<span>Mis datos</span>'), 'Mis datos permanece disponible en escritorio');
+webOsContract(str_contains($paths['shell'], '<span>Datos</span>'), 'Datos permanece disponible en escritorio');
 webOsContract(str_contains($paths['shell'], 'id="terminalWindow"'), 'SO incluye ventana Terminal para superadmin');
 webOsContract(str_contains($paths['shell'], "if (\$isSuperAdmin): ?>\n    <section class=\"os-window os-terminal-window\""), 'Terminal se renderiza sólo dentro del guard superadmin');
 webOsContract(str_contains($paths['shell'], 'data-open-terminal'), 'Aplicaciones puede abrir Terminal');

@@ -16,29 +16,54 @@ $session->start();
 $user=$session->isAuthenticated()?$session->userId():0;
 $session->closeWrite();
 if($user<=0){http_response_code(401);exit('Sesión no disponible.');}
+use ArcadeCloud\Drive\Application\NativeDrivePolicy;
+$root=$app->userStoragePath()->rootForUser($user);
+$route=$root;$crumbs=[];$folders=[];$rows=[];$error=false;$next=null;$moreFolders=false;$labels=[];
 $q=is_string($_GET['q']??null)?mb_substr(trim($_GET['q']),0,120,'UTF-8'):'';
-$before=filter_var($_GET['before']??PHP_INT_MAX,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
-if($before===false)$before=PHP_INT_MAX;
-$rows=[];$error=false;$next=null;
+$global=$q!==''&&($_GET['scope']??'')==='all';
+$before=filter_var($_GET['before']??PHP_INT_MAX,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]])?:PHP_INT_MAX;
+$fp=filter_var($_GET['folder_page']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>10000]])?:1;
 try{
-    $stmt=$app->db()->prepare("SELECT id_,Nombre,Ruta,Encriptado,AccessType FROM FileS3 WHERE user_id_=? AND Found=1 AND id_<? AND COALESCE(AccessType,'normal')<>'secure' AND LOWER(SUBSTRING_INDEX(Nombre,'.',-1)) IN ('jpg','jpeg','png','webp','gif','bmp','avif') AND LOCATE(?,Nombre)>0 ORDER BY id_ DESC LIMIT 51");
+    $requested=$_GET['route']??'';
+    if(!is_string($requested)||strlen($requested)>1024)throw new RuntimeException('Ruta inválida');
+    $route=NativeDrivePolicy::route($app->userStoragePath(),$user,$requested);
+    $route=$app->uploadDestinationService()->resolve($user,$route);
+    $crumbs=$app->folderQueryService()->breadcrumbsForUser($user,$route);
+    if(!$global){
+        $folders=$app->folderRepository()->listChildrenPage($user,$route,31,($fp-1)*30);
+        if(count($folders)>30){array_pop($folders);$moreFolders=true;}
+    }
+    $sql="SELECT id_,Nombre,Ruta,Encriptado,AccessType,PasswordHash,Tamano,Fecha FROM FileS3 WHERE user_id_=? AND Found=1 AND id_<? AND COALESCE(AccessType,'normal')<>'secure' AND LOWER(SUBSTRING_INDEX(Nombre,'.',-1)) IN ('jpg','jpeg','png','webp','gif','bmp','avif') AND LOCATE(?,Nombre)>0";
+    $sql.=$global?" AND LEFT(Ruta,CHAR_LENGTH(?))=?":" AND Ruta=?";
+    $stmt=$app->db()->prepare($sql." ORDER BY id_ DESC LIMIT 51");
     if(!$stmt)throw new RuntimeException('Consulta no disponible');
     try{
-        $stmt->bind_param('iis',$user,$before,$q);
+        if($global)$stmt->bind_param('iisss',$user,$before,$q,$root,$root);
+        else $stmt->bind_param('iiss',$user,$before,$q,$route);
         if(!$stmt->execute())throw new RuntimeException('Consulta no disponible');
-        $result=$stmt->get_result();
-        $rows=$result->fetch_all(MYSQLI_ASSOC);
+        $rows=$stmt->get_result()->fetch_all(MYSQLI_ASSOC);
         if(count($rows)>50){array_pop($rows);$next=(int)end($rows)['id_'];}
     }finally{$stmt->close();}
+    $rows=array_values(array_filter($rows,static fn($row)=>!FileViewHelper::isLocked($row)&&!FileViewHelper::hasSecurity($row)));
+    if($global)$labels=$app->folderQueryService()->displayPathsForUser($user,array_column($rows,'Ruta'));
 }catch(Throwable $e){$error=true;error_log('[ImageEditor picker] '.get_class($e));}
-$e=static fn($v)=>FileViewHelper::escape($v);
+$e=static fn($v)=>FileViewHelper::escape((string)$v);
+$link=static fn(array $params)=>'picker.php?'.http_build_query($params,'','&',PHP_QUERY_RFC3986);
+$current=['route'=>$route,'q'=>$q,'scope'=>$global?'all':'folder','folder_page'=>$fp];
+$parent=count($crumbs)>1?$crumbs[count($crumbs)-2]['route']:null;
 ?><!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Editor de imágenes</title><link rel="stylesheet" href="picker.css"></head>
-<body><header><h1>ArcadeCloud Image Editor</h1><p>Selecciona una imagen de Mis datos.</p></header>
-<main><form method="get" action="picker.php"><label for="q">Buscar por nombre</label><div class="search"><input id="q" name="q" maxlength="120" value="<?= $e($q) ?>" type="search"><button>Buscar</button><a href="picker.php">Limpiar</a></div></form>
-<?php if($error): ?><p role="alert">No se pudo consultar Mis datos.</p><?php elseif(!$rows): ?><p>No se encontraron imágenes compatibles.</p><?php else: ?>
-<ul><?php foreach($rows as $row): if(FileViewHelper::isLocked($row))continue; $key=FileViewHelper::buildS3Key((string)$row['Ruta'],(string)$row['Encriptado']); if($key===''||strlen($key)>1024)continue; ?>
-<li><a href="index.php?key=<?= $e(rawurlencode($key)) ?>"><strong><?= $e($row['Nombre']) ?></strong><small><?= $e($row['Ruta']) ?></small></a></li>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Abrir imagen</title><link rel="stylesheet" href="picker.css?v=<?= filemtime(__DIR__.'/picker.css') ?>"></head>
+<body><nav class="menu" aria-label="Archivo"><strong>Archivo</strong><a href="picker.php">Abrir imagen</a><span>Editor de imágenes</span></nav>
+<header class="toolbar"><a class="tool" href="picker.php" title="Mis datos">⌂ <span>Mis datos</span></a><?php if($parent!==null): ?><a class="tool" href="<?= $e($link(['route'=>$parent])) ?>">↑ <span>Subir</span></a><?php endif; ?><a class="tool" href="<?= $e($link(['route'=>$route])) ?>">↻ <span>Actualizar</span></a></header>
+<nav class="breadcrumbs" aria-label="Ubicación"><?php foreach($crumbs as $i=>$crumb): ?><?php if($i): ?><span aria-hidden="true">›</span><?php endif; ?><a href="<?= $e($link(['route'=>$crumb['route']])) ?>"><?= $e($i===0?'Mis datos':$crumb['label']) ?></a><?php endforeach; ?></nav>
+<form class="search" method="get" action="picker.php"><input type="hidden" name="route" value="<?= $e($route) ?>"><input aria-label="Buscar imágenes" placeholder="Buscar imágenes por nombre" name="q" maxlength="120" value="<?= $e($q) ?>" type="search"><select name="scope" aria-label="Ámbito de búsqueda"><option value="folder">Esta carpeta</option><option value="all" <?= $global?'selected':'' ?>>Todos mis datos</option></select><button>Buscar</button><?php if($q!==''): ?><a class="tool" href="<?= $e($link(['route'=>$route])) ?>">Limpiar</a><?php endif; ?></form>
+<main><h1><?= $global?'Resultados de búsqueda':'Abrir imagen' ?></h1>
+<?php if($error): ?><p class="empty" role="alert">No se pudo consultar esta ubicación. <a href="picker.php">Volver a Mis datos</a></p><?php else: ?>
+<div class="columns"><span>Nombre</span><span>Tipo / tamaño</span></div><ul class="items">
+<?php foreach($folders as $folder): ?><li><a href="<?= $e($link(['route'=>$folder['Prefix']])) ?>"><span class="symbol folder" aria-hidden="true">▰</span><span class="name"><?= $e($folder['Nombre']) ?></span><span class="meta">Carpeta ›</span></a></li><?php endforeach; ?>
+<?php foreach($rows as $row): $key=FileViewHelper::buildS3Key((string)$row['Ruta'],(string)$row['Encriptado']); if($key===''||strlen($key)>1024)continue; ?>
+<li><a href="index.php?key=<?= $e(rawurlencode($key)) ?>"><span class="symbol image" aria-hidden="true">▧</span><span class="name"><?= $e($row['Nombre']) ?><?php if($global): ?><small><?= $e($labels[$row['Ruta']]??'Mis datos') ?></small><?php endif; ?></span><span class="meta"><?= $e(strtoupper(pathinfo($row['Nombre'],PATHINFO_EXTENSION))) ?> · <?= $e(number_format((int)$row['Tamano']/1024,1)) ?> KB</span></a></li>
 <?php endforeach; ?></ul>
-<?php if($next!==null): ?><a href="picker.php?<?= $e(http_build_query(['q'=>$q,'before'=>$next])) ?>">Más imágenes</a><?php endif; ?>
-<?php endif; ?></main><footer>PNG · JPEG · WebP · GIF · BMP · AVIF. Los formatos animados se editan como una copia estática.</footer></body></html>
+<?php if(!$folders&&!$rows): ?><p class="empty">No hay imágenes compatibles en esta ubicación. Abre otra carpeta o busca en todos tus datos.</p><?php endif; ?>
+<div class="pagination"><?php if($fp>1&&!$global): ?><a class="tool" href="<?= $e($link(array_replace($current,['folder_page'=>$fp-1,'before'=>$before]))) ?>">‹ Carpetas anteriores</a><?php endif; ?><?php if($moreFolders): ?><a class="tool" href="<?= $e($link(array_replace($current,['folder_page'=>$fp+1,'before'=>$before]))) ?>">Más carpetas ›</a><?php endif; ?><?php if($before!==PHP_INT_MAX): ?><a class="tool" href="<?= $e($link($current)) ?>">Primeras imágenes</a><?php endif; ?><?php if($next!==null): ?><a class="tool" href="<?= $e($link(array_replace($current,['before'=>$next]))) ?>">Más imágenes ›</a><?php endif; ?></div>
+<?php endif; ?></main><footer><span>Amazon S3 · Mis datos</span><span>PNG · JPEG · WebP · GIF · BMP · AVIF</span></footer></body></html>

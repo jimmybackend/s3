@@ -68,6 +68,6 @@ $assert(str_contains($page, 'id="terminalWindow"') && str_contains($page, 'serve
 $picker=(string)file_get_contents($root.'/image-editor/picker.php');
 $assert(str_contains($apps,'data-window-open="imageEditorWindow"') && str_contains($apps,'<strong>Editor de imágenes</strong>'), 'editor de imágenes disponible en Aplicaciones');
 $assert(str_contains($page,'id="imageEditorWindow"') && str_contains($page,'src="image-editor/picker.php"'), 'ventana dedicada carga selector de imágenes');
-$assert(str_contains($picker,'user_id_=? AND Found=1') && str_contains($picker,'LIMIT 51') && str_contains($picker,'FileViewHelper::isLocked'), 'selector acotado por propietario y protección de archivo');
+$assert(str_contains($picker,'user_id_=? AND Found=1') && str_contains($picker,'LIMIT 51') && str_contains($picker,'FileViewHelper::isLocked') && str_contains($picker,'NativeDrivePolicy::route') && str_contains($picker,'listChildrenPage') && str_contains($picker,'breadcrumbsForUser') && str_contains($picker,'displayPathsForUser'), 'selector acotado por propietario y protección de archivo');
 $assert(str_contains($picker,'rawurlencode($key)'), 'selector codifica clave antes de abrir editor');
 fwrite(STDOUT, "Web OS remote applications smoke passed.\n");

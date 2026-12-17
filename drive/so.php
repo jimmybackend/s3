@@ -310,12 +310,13 @@ if ($isDrive3dNativeActions) ob_start();
     </button>
     <?php endif; ?>
 
+    <?php require __DIR__ . '/mail/desktop-window.php'; ?>
+
     <button class="os-desktop-icon" type="button" data-window-open="appsWindow">
       <span class="os-icon-tile"><i class="fas fa-shapes"></i></span>
       <span>Aplicaciones</span>
     </button>
 
-    <?php require __DIR__ . '/mail/desktop-window.php'; ?>
     <?php require __DIR__ . '/video-studio/desktop-window.php'; ?>
 
     <?php if ($isExplorerFragment || $isDrive3dActions): ?>

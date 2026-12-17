@@ -331,6 +331,12 @@ final class MediaProcessingWorkerCommand
                 $profile = \ArcadeCloud\Drive\Media\VideoStudioPlan::encoderOptions($plan['quality']);
                 if (!$this->ffmpegHasEncoder('libx264')) throw new RuntimeException('[DEPENDENCY_MISSING] Video Studio requiere libx264.');
                 $encoder = ['-c:v','libx264','-preset','fast','-crf',$profile['crf']];
+                if($plan['quality']==='original'){
+                    $rate=\ArcadeCloud\Drive\Media\VideoStudioPlan::originalBitrate($probes,$durations);
+                    if($rate>0){
+                        $encoder=['-c:v','libx264','-preset','fast','-b:v',(string)$rate,'-maxrate',(string)($rate*2),'-bufsize',(string)($rate*4)];
+                    }
+                }
                 if (!$this->ffmpegHasEncoder($encoder[1]) || !$this->ffmpegHasEncoder('aac')) throw new RuntimeException('[DEPENDENCY_MISSING] Faltan codificadores de video o AAC.');
                 array_push($command, '-filter_complex',$render['graph'],'-map',$render['videoMap'],'-map',$audioMap, ...$encoder);
                 array_push($command, '-threads','2','-pix_fmt','yuv420p','-c:a','aac','-b:a',$profile['audio'],'-movflags','+faststart',

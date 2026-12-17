@@ -295,7 +295,7 @@ if ($isDrive3dNativeActions) ob_start();
 
     <button class="os-desktop-icon" type="button" data-app-open="explorer">
       <span class="os-icon-tile"><i class="fas fa-folder-open"></i></span>
-      <span>Mis datos</span>
+      <span>Datos</span>
     </button>
 
     <button class="os-desktop-icon" type="button" data-window-open="searchWindow" data-open-search>
@@ -306,7 +306,7 @@ if ($isDrive3dNativeActions) ob_start();
     <?php if (\ArcadeCloud\Drive\RecycleBin\RecycleBinService::enabled()): ?>
     <button class="os-desktop-icon" type="button" data-window-open="recycleBinWindow">
       <span class="os-icon-tile"><i class="fas fa-trash-can" aria-hidden="true"></i></span>
-      <span>Papelera de reciclaje</span>
+      <span>Papelera</span>
     </button>
     <?php endif; ?>
 
@@ -2297,10 +2297,10 @@ Escribe help o usa uno de los botones disponibles.</pre>
       </div>
     </div>
     <button type="button" data-window-open="nodeWindow"><i class="fas fa-server"></i> Mi nodo</button>
-    <button type="button" data-app-open="explorer"><i class="fas fa-folder-open"></i> Mis datos</button>
+    <button type="button" data-app-open="explorer"><i class="fas fa-folder-open"></i> Datos</button>
     <button type="button" data-window-open="searchWindow" data-open-search><i class="fas fa-magnifying-glass"></i> Buscar</button>
     <?php if (\ArcadeCloud\Drive\RecycleBin\RecycleBinService::enabled()): ?>
-    <button type="button" data-window-open="recycleBinWindow"><i class="fas fa-trash-can" aria-hidden="true"></i> Papelera de reciclaje</button>
+    <button type="button" data-window-open="recycleBinWindow"><i class="fas fa-trash-can" aria-hidden="true"></i> Papelera</button>
     <?php endif; ?>
     <button type="button" data-window-open="appsWindow"><i class="fas fa-shapes"></i> Aplicaciones</button>
     <button type="button" data-window-open="systemToolsWindow"><i class="fab fa-linux" aria-hidden="true"></i> Sistema</button>

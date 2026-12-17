@@ -225,6 +225,16 @@ class ArcadeCloudVideoStudio {
     }catch(e){$('export-progress-label').textContent='No se pudo consultar: '+e.message+' · Se reintentará.';}
     finally{exportChecking=false;if(exportJob)exportTimer=setTimeout(trackExport,5000);updateAvailability();}
   }
+  async function recoverExport(){
+    try{
+      const data=await request('../media_processing.php?studio_job=latest');
+      if(!data.job?.job_id||exportJob)return;
+      exportJob=data.job.job_id;
+      $('export-progress-panel').hidden=false;
+      $('export-progress-title').textContent='Última exportación';
+      await trackExport();
+    }catch(e){status('No se pudo recuperar el seguimiento: '+e.message);}
+  }
   $('export-refresh').addEventListener('click',()=>{clearTimeout(exportTimer);trackExport();});
   $('export-result-open').addEventListener('click',async()=>{
     if(!exportOutput)return;
@@ -382,7 +392,7 @@ class ArcadeCloudVideoStudio {
   $('music-volume').addEventListener('input',()=>{if(music&&!busy){music.volume=Number($('music-volume').value);$('music-percent').textContent=music.volume+'%';changed();}});
   $('quality').addEventListener('change',changed);
   document.addEventListener('video-studio:texts-changed',()=>{invalidateNode();draw();changed();});
-  document.addEventListener('video-studio:visuals-changed',()=>{invalidateNode();changed();});
+  document.addEventListener('video-studio:visuals-changed',()=>{invalidateNode();draw();changed();});
   $('find').addEventListener('click', () => { query = $('search').value.trim(); page = 1; loadCatalog(); });
   $('search').addEventListener('keydown', e => { if(e.key === 'Enter') $('find').click(); });
   $('previous').addEventListener('click', () => { if(page>1){page--;loadCatalog();} });
@@ -399,7 +409,7 @@ class ArcadeCloudVideoStudio {
     else status('Revisa el estado de FastDrive y los límites del proyecto.');
   });
   $('consent').addEventListener('change', updateAvailability); $('check').addEventListener('click', checkNode); $('render').addEventListener('click', render);
-  invalidateNode(); draw(); loadCatalog();
+  invalidateNode(); draw(); loadCatalog(); recoverExport();
   }
 }
 new ArcadeCloudVideoStudio();

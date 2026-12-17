@@ -742,6 +742,24 @@ if ($isDrive3dNativeActions) ob_start();
           <button type="button" class="os-app-card is-ready" data-window-open="recycleBinWindow"><i class="fas fa-trash-can" aria-hidden="true"></i><strong>Papelera de reciclaje</strong></button>
           <?php endif; ?>
           <button type="button" class="os-app-card is-ready" data-window-open="notebookWindow"><i class="fas fa-book-open"></i><strong>Libreta</strong><span>Notas y documentos</span></button>
+          <button type="button" class="os-app-card is-ready" data-window-open="federationWindow" data-open-federation><i class="fas fa-globe"></i><strong>FederationCloud</strong></button>
+          <a class="os-app-card is-ready" href="federationcloud/" target="_blank" rel="noopener noreferrer"><i class="fas fa-link"></i><strong>ArcadeLink</strong><span>Identidad federada</span></a>
+          <button type="button" class="os-app-card is-ready" data-window-open="linksWindow"><i class="fas fa-link"></i><strong>Enlaces</strong><span>Accesos y servicios</span></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="os-window" id="systemToolsWindow" data-window-title="Sistema">
+      <div class="os-window-titlebar" data-window-drag-handle>
+        <div class="os-window-title"><i class="fab fa-linux" aria-hidden="true"></i><span>Sistema</span></div>
+        <div class="os-window-controls">
+          <button type="button" data-window-minimize aria-label="Minimizar"><i class="fas fa-minus"></i></button>
+          <button type="button" data-window-maximize aria-label="Maximizar"><i class="far fa-square"></i></button>
+          <button type="button" data-window-close aria-label="Cerrar"><i class="fas fa-xmark"></i></button>
+        </div>
+      </div>
+      <div class="os-window-body">
+        <div class="os-app-grid">
           <a class="os-app-card is-ready" href="activity_costs.php" data-os-tool="activity-costs" data-tool-title="Actividad y costos"><i class="fas fa-receipt"></i><strong>Actividad y costos</strong><span>Consumo de tu cuenta</span></a>
           <?php if ($isSuperAdmin): ?>
           <a class="os-app-card is-ready" href="ec2.php?surface=os" data-os-tool="ec2" data-tool-title="Gestión EC2"><i class="fas fa-server"></i><strong>Gestión EC2</strong><span>Instancias y bases AWS</span></a>
@@ -759,9 +777,6 @@ if ($isDrive3dNativeActions) ob_start();
           <a class="os-app-card is-ready" data-launcher-app="guacamole" href="office-launch.php?target=guacamole" target="_blank" rel="noopener" title="Abrir escritorio Linux remoto por Guacamole RDP"><i class="fas fa-headset"></i><strong>Guacamole</strong><span>Audio + micrófono</span></a>
           <a class="os-app-card is-ready" data-launcher-app="office" href="office-launch.php" target="_blank" rel="noopener"><i class="fas fa-file-word"></i><strong>Office</strong><span>Disponible</span></a>
           <a class="os-app-card is-ready" data-launcher-app="office-web" href="https://office.esforzados.com/" target="_blank" rel="noopener" title="Suite ofimática en la nube"><i class="fas fa-file-lines"></i><strong>Office Web</strong><span>Enlace directo</span></a>
-          <button type="button" class="os-app-card is-ready" data-window-open="federationWindow" data-open-federation><i class="fas fa-globe"></i><strong>FederationCloud</strong></button>
-          <a class="os-app-card is-ready" href="federationcloud/" target="_blank" rel="noopener noreferrer"><i class="fas fa-link"></i><strong>ArcadeLink</strong><span>Identidad federada</span></a>
-          <button type="button" class="os-app-card is-ready" data-window-open="linksWindow"><i class="fas fa-link"></i><strong>Enlaces</strong><span>Accesos y servicios</span></button>
         </div>
       </div>
     </section>
@@ -2283,6 +2298,7 @@ Escribe help o usa uno de los botones disponibles.</pre>
     <button type="button" data-window-open="recycleBinWindow"><i class="fas fa-trash-can" aria-hidden="true"></i> Papelera de reciclaje</button>
     <?php endif; ?>
     <button type="button" data-window-open="appsWindow"><i class="fas fa-shapes"></i> Aplicaciones</button>
+    <button type="button" data-window-open="systemToolsWindow"><i class="fab fa-linux" aria-hidden="true"></i> Sistema</button>
     <?php if ($officeViewerReady): ?>
     <button type="button" data-office-viewer-open><i class="fas fa-file-invoice"></i> Office Viewer</button>
     <?php endif; ?>

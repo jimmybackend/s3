@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
-import { inspectArchive } from '../office-viewer/js/archive.js';
+import { OfficeArchive } from '../office-viewer/js/archive.js';
 
 const limits = { entries: 12, expanded: 1024 };
 
@@ -46,18 +46,18 @@ const document = [
     { name: '[Content_Types].xml', text: '<Types/>' },
     { name: 'word/document.xml', text: '<doc/>', method: 8 }
 ];
-assert.equal(await inspectArchive(archive(document), limits), 'docx');
-assert.equal(await inspectArchive(archive([
+assert.equal(await OfficeArchive.inspect(archive(document), limits), 'docx');
+assert.equal(await OfficeArchive.inspect(archive([
     { name: 'mimetype', text: 'application/vnd.oasis.opendocument.spreadsheet' },
     { name: 'content.xml', text: '<content/>' }
 ]), limits), 'ods');
-assert.equal(await inspectArchive(archive([{ name: 'a.txt', text: 'hola' }]), limits), undefined);
-await assert.rejects(() => inspectArchive(archive(document).subarray(0, 35), limits));
-await assert.rejects(() => inspectArchive(archive([...document, document[1]]), limits));
-await assert.rejects(() => inspectArchive(archive([{ name: '../a.xml', text: 'a' }]), limits));
-await assert.rejects(() => inspectArchive(archive(document), { ...limits, entries: 1 }));
-await assert.rejects(() => inspectArchive(archive(document), { ...limits, expanded: 8 }));
-await assert.rejects(() => inspectArchive(archive([
+assert.equal(await OfficeArchive.inspect(archive([{ name: 'a.txt', text: 'hola' }]), limits), undefined);
+await assert.rejects(() => OfficeArchive.inspect(archive(document).subarray(0, 35), limits));
+await assert.rejects(() => OfficeArchive.inspect(archive([...document, document[1]]), limits));
+await assert.rejects(() => OfficeArchive.inspect(archive([{ name: '../a.xml', text: 'a' }]), limits));
+await assert.rejects(() => OfficeArchive.inspect(archive(document), { ...limits, entries: 1 }));
+await assert.rejects(() => OfficeArchive.inspect(archive(document), { ...limits, expanded: 8 }));
+await assert.rejects(() => OfficeArchive.inspect(archive([
     document[0], { ...document[1], declaredBytes: 1 }
 ]), limits));
 

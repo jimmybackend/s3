@@ -1122,7 +1122,7 @@ Escribe help o usa uno de los botones disponibles.</pre>
     <button type="button" data-file-action="zip-compress"><i class="fas fa-file-archive"></i><span>Comprimir archivo</span></button>
     <button type="button" data-file-action="zip-extract"><i class="fas fa-folder-open"></i><span>Descomprimir en S3</span></button>
     <button type="button" data-file-action="explore-zip"><i class="fas fa-folder-open"></i><span>Explorar contenido ZIP</span></button>
-    <button type="button" data-file-action="office"><i class="fas fa-file-word"></i><span>Editar documento en Office</span></button>
+    <button type="button" data-file-action="office"><i class="fas fa-file-word"></i><span>Abrir con Office para editar</span></button>
     <button type="button" data-file-action="edit-image"><i class="fas fa-pen"></i> Editar imagen</button>
     <button type="button" data-file-action="edit"><i class="fas fa-pen"></i>Editar texto</button>
     <button type="button" data-file-action="download"><i class="fas fa-download"></i>Descargar</button>

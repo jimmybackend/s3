@@ -1,4 +1,4 @@
-import { checkDocument, readBytes } from './document.js';
+import { OfficeDocument } from './document.js';
 
 class OfficeViewer {
     constructor(doc) {
@@ -11,6 +11,7 @@ class OfficeViewer {
         this.download = doc.getElementById('download');
         this.release = new URL('../dist/' + doc.body.dataset.release + '/', import.meta.url);
         this.limits = JSON.parse(doc.body.dataset.limits);
+        this.documentPolicy = new OfficeDocument(this.limits);
         this.route = '';
         this.bind();
         new ResizeObserver(() => {
@@ -104,16 +105,16 @@ class OfficeViewer {
                 throw new Error(messages[response.status] ?? 'El documento no está disponible.');
             }
             const name = header('Name');
-            const bytes = await readBytes(response, this.limits.bytes);
+            const bytes = await this.documentPolicy.readBytes(response);
             const size = bytes.byteLength;
             const [shrimp, image, formats] = await Promise.all([
                 import(new URL('shrimp/src/index.js', this.release)),
                 import(new URL('shrimp/src/image.js', this.release)),
                 fetch('formats.json', { signal: request.signal, redirect: 'error' }).then(result => result.json())
             ]);
-            const result = await checkDocument({
+            const result = await this.documentPolicy.check({
                 bytes, name, formats, shrimp, sniffImage: image.sniffImage,
-                mime: header('Mime').split(';')[0].trim().toLowerCase(), signal: request.signal, limits: this.limits
+                mime: header('Mime').split(';')[0].trim().toLowerCase(), signal: request.signal
             });
             request.signal.throwIfAborted();
             this.status.textContent = 'Renderizando ' + name + '…';

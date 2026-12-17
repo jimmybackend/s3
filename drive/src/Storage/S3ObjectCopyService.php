@@ -11,37 +11,57 @@ final class S3ObjectCopyService
 {
     public function __construct(private S3Client $s3, private string $bucket) {}
 
-    public function copy(string $sourceKey, string $destinationKey): void
+    public function copy(string $sourceKey, string $destinationKey, ?string $sourceVersion = null): array
     {
         StorageObjectNameCodec::assertS3KeyLength($destinationKey);
-        $source = $this->s3->headObject(['Bucket' => $this->bucket, 'Key' => $sourceKey]);
+        $head = ['Bucket' => $this->bucket, 'Key' => $sourceKey];
+        if ($sourceVersion !== null) $head['VersionId'] = $sourceVersion;
+        $source = $this->s3->headObject($head);
+        $encryption = [];
+        if ($sourceVersion !== null) {
+            foreach (['ServerSideEncryption', 'SSEKMSKeyId', 'BucketKeyEnabled'] as $field) {
+                if (isset($source[$field])) $encryption[$field] = $source[$field];
+            }
+        }
         if ((int)$source['ContentLength'] <= 5 * 1024 * 1024 * 1024) {
             $params = [
                 'Bucket' => $this->bucket,
                 'Key' => $destinationKey,
-                'CopySource' => rawurlencode($this->bucket . '/' . $sourceKey),
+                'CopySource' => rawurlencode($this->bucket . '/' . $sourceKey)
+                    . ($sourceVersion === null ? '' : '?versionId=' . rawurlencode($sourceVersion)),
                 'ACL' => 'private',
                 'MetadataDirective' => 'COPY',
                 'IfNoneMatch' => '*',
-            ];
+            ] + $encryption;
             if (!empty($source['ETag'])) $params['CopySourceIfMatch'] = (string)$source['ETag'];
-            $this->s3->copyObject($params);
-            return;
+            return $this->s3->copyObject($params)->toArray();
         }
 
-        $copy = new MultipartCopy($this->s3, ['source_bucket' => $this->bucket, 'source_key' => $sourceKey], [
+        $origin = ['source_bucket' => $this->bucket, 'source_key' => $sourceKey];
+        if ($sourceVersion !== null) $origin['source_version_id'] = $sourceVersion;
+        $encodedSource = rawurlencode($this->bucket . '/' . $sourceKey);
+        $copy = new MultipartCopy($this->s3, $origin, [
             'bucket' => $this->bucket,
             'key' => $destinationKey,
             'acl' => 'private',
-            'source_metadata' => $source,
+            // The SDK derives the explicit VersionId when it builds the versioned HEAD request.
+            'source_metadata' => $sourceVersion === null ? $source : null,
             'concurrency' => 2,
             'part_size' => 512 * 1024 * 1024,
+            'before_initiate' => static function (\Aws\CommandInterface $command) use ($encryption): void {
+                foreach ($encryption as $field => $value) $command[$field] = $value;
+            },
+            'before_upload' => static function (\Aws\CommandInterface $command) use ($sourceVersion, $encodedSource): void {
+                if ($sourceVersion !== null) {
+                    $command['CopySource'] = $encodedSource . '?versionId=' . rawurlencode($sourceVersion);
+                }
+            },
             'before_complete' => static function (\Aws\CommandInterface $command): void {
                 $command['IfNoneMatch'] = '*';
             },
         ]);
         try {
-            $copy->copy();
+            return $copy->copy()->toArray();
         } catch (MultipartUploadException $error) {
             $upload = $error->getState()->getId();
             if (!empty($upload['UploadId'])) {

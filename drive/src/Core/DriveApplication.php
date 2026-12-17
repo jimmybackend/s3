@@ -21,6 +21,10 @@ use ArcadeCloud\Drive\Aws\RdsGateway;
 use ArcadeCloud\Drive\Media\MediaPlaylistRepository;
 use ArcadeCloud\Drive\Media\MediaPlaylistService;
 use ArcadeCloud\Drive\Media\ThumbnailService;
+use ArcadeCloud\Drive\RecycleBin\RecycleBinService;
+use ArcadeCloud\Drive\RecycleBin\RecycleCatalog;
+use ArcadeCloud\Drive\RecycleBin\VersionedObjects;
+use PDO;
 use ArcadeCloud\Drive\Security\AuthenticationRepository;
 use ArcadeCloud\Drive\Security\AuthenticationService;
 use ArcadeCloud\Drive\Security\PasswordChangeService;
@@ -73,6 +77,7 @@ final class DriveApplication
     private ?FileRecordLocator $fileRecordLocator = null;
     private ?FileRecordRepository $fileRecordRepository = null;
     private ?FileMutationService $fileMutationService = null;
+    private ?RecycleBinService $recycleBin = null;
     private ?MoveJobStore $moveJobStore = null;
     private ?MoveJobService $moveJobService = null;
     private ?FileKeyRotationService $fileKeyRotationService = null;
@@ -237,8 +242,29 @@ final class DriveApplication
         return $this->fileMutationService ??= new FileMutationService(
             $this->fileRecordRepository(),
             $this->s3,
-            $this->bucket
+            $this->bucket,
+            recycleBin: RecycleBinService::enabled() ? fn() => $this->recycleBin() : null
         );
+    }
+
+    public function recycleBin(): RecycleBinService
+    {
+        if ($this->recycleBin === null) {
+            $db = new PDO(
+                'mysql:host=' . getenv('DB_HOST') . ';port=' . (getenv('DB_PORT') ?: '3306')
+                    . ';dbname=' . getenv('DB_NAME') . ';charset=utf8mb4',
+                (string)getenv('DB_USER'),
+                (string)getenv('DB_PASSWORD'),
+                [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_EMULATE_PREPARES => false,
+                    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_TIMEOUT => 5]
+            );
+            $db->exec("SET time_zone = '+00:00'");
+            $this->recycleBin = new RecycleBinService(
+                new RecycleCatalog($db), new VersionedObjects($this->s3, $this->bucket),
+                $this->fileRecordRepository(), $this->folderMutationRepository(), $this->userStoragePath()
+            );
+        }
+        return $this->recycleBin;
     }
 
     public function moveJobStore(): MoveJobStore
@@ -293,7 +319,8 @@ final class DriveApplication
             $this->userStoragePath(),
             $this->storageObjectNameCodec(),
             $this->s3,
-            $this->bucket
+            $this->bucket,
+            RecycleBinService::enabled() ? fn() => $this->recycleBin() : null
         );
     }
 

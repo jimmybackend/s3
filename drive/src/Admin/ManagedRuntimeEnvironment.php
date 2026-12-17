@@ -17,6 +17,7 @@ final class ManagedRuntimeEnvironment
     public const DEFINITIONS = [
         'ARCADECLOUD_PUBLIC_URL' => ['secret' => false, 'group' => 'FederationCloud'],
         'ARCADECLOUD_FEDERATION_URL' => ['secret' => false, 'group' => 'FederationCloud'],
+        'ARCADECLOUD_RECYCLE_BIN_ENABLED' => ['secret' => false, 'group' => 'Drive'],
         'ARCADECLOUD_FEDERATION_ENABLED' => ['secret' => false, 'group' => 'FederationCloud'],
         'ARCADECLOUD_FEDERATION_SEED_URL' => ['secret' => false, 'group' => 'FederationCloud'],
         'ARCADECLOUD_FEDERATION_REPLICA_ORIGIN_URL' => ['secret' => false, 'group' => 'FederationCloud avanzado'],
@@ -221,7 +222,7 @@ final class ManagedRuntimeEnvironment
             throw new RuntimeException($name . ' no puede quedar vacío.');
         }
 
-        if (in_array($name, ['ARCADECLOUD_FEDERATION_ENABLED', 'ARCADECLOUD_FEDERATION_DYNAMIC_IP', 'ARCADECLOUD_MEDIA_WORKER', 'ARCADECLOUD_DROP_ENABLED', 'ARCADECLOUD_DROP_GOOGLE_ENABLED', 'ARCADECLOUD_SMTP_DEBUG'], true)) {
+        if (in_array($name, ['ARCADECLOUD_RECYCLE_BIN_ENABLED', 'ARCADECLOUD_FEDERATION_ENABLED', 'ARCADECLOUD_FEDERATION_DYNAMIC_IP', 'ARCADECLOUD_MEDIA_WORKER', 'ARCADECLOUD_DROP_ENABLED', 'ARCADECLOUD_DROP_GOOGLE_ENABLED', 'ARCADECLOUD_SMTP_DEBUG'], true)) {
             $lower = strtolower($value);
             if (!in_array($lower, ['true', 'false', '1', '0', 'yes', 'no', 'on', 'off'], true)) {
                 throw new RuntimeException($name . ' debe ser true/false.');

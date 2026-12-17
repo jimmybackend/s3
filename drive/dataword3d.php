@@ -310,6 +310,9 @@ header('Content-Type: text/html; charset=UTF-8');
       <button type="button" id="osTaskCenterButton" title="Tareas" aria-label="Ver tareas">Tareas <span class="os-task-center-count">0</span></button>
       <button type="button" data-dw-fullscreen title="Pantalla completa"><i class="fas fa-expand"></i></button>
       <a href="<?= $e((string)$state['classic_href']) ?>" title="Vista clásica"><i class="fas fa-desktop"></i></a>
+      <?php if (\ArcadeCloud\Drive\RecycleBin\RecycleBinService::enabled()): ?>
+      <a href="recycle-bin.php" title="Papelera de reciclaje" aria-label="Papelera de reciclaje"><i class="fas fa-trash-can" aria-hidden="true"></i></a>
+      <?php endif; ?>
       <a href="so.php" title="Salir de Drive 3D"><i class="fas fa-right-from-bracket"></i></a>
     </div>
   </header>

@@ -17,7 +17,8 @@ final class FolderMutationService
         private UserStoragePath $paths,
         private StorageObjectNameCodec $codec,
         private S3Client $s3,
-        private string $bucket
+        private string $bucket,
+        private ?\Closure $recycleBin = null
     ) {
     }
 
@@ -242,6 +243,9 @@ final class FolderMutationService
         $base = $this->paths->rootForUser($userId);
         $route = $this->paths->normalizeForUser($route, $userId);
         if ($route === $base) throw new RuntimeException('No puedes eliminar la carpeta raíz del usuario.');
+        if ($this->recycleBin !== null) {
+            return ($this->recycleBin)()->deleteFolder($userId, $route);
+        }
         $this->folders->requireActive($userId, $route);
 
         $deletedS3 = 0;

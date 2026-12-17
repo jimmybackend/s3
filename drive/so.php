@@ -306,6 +306,13 @@ if ($isDrive3dNativeActions) ob_start();
       <span>Aplicaciones</span>
     </button>
 
+    <?php if (\ArcadeCloud\Drive\RecycleBin\RecycleBinService::enabled()): ?>
+    <button class="os-desktop-icon" type="button" data-window-open="recycleBinWindow">
+      <span class="os-icon-tile"><i class="fas fa-trash-can" aria-hidden="true"></i></span>
+      <span>Papelera de reciclaje</span>
+    </button>
+    <?php endif; ?>
+
     <?php require __DIR__ . '/mail/desktop-window.php'; ?>
     <?php require __DIR__ . '/video-studio/desktop-window.php'; ?>
 
@@ -736,6 +743,9 @@ if ($isDrive3dNativeActions) ob_start();
           <button type="button" class="os-app-card is-ready" data-zip-manager-open><i class="fas fa-file-archive"></i><strong>Archive Manager</strong><span>Comprimir y descomprimir en S3</span></button>
           <button type="button" class="os-app-card is-ready" data-window-open="videoStudioWindow"><i class="fas fa-film"></i><strong>Video Studio</strong><span>Edición de video</span></button>
           <button type="button" class="os-app-card is-ready" data-window-open="imageEditorWindow"><i class="fas fa-image"></i><strong>Editor de imágenes</strong><span>Editar imágenes de Mis datos</span></button>
+          <?php if (\ArcadeCloud\Drive\RecycleBin\RecycleBinService::enabled()): ?>
+          <button type="button" class="os-app-card is-ready" data-window-open="recycleBinWindow"><i class="fas fa-trash-can" aria-hidden="true"></i><strong>Papelera de reciclaje</strong></button>
+          <?php endif; ?>
           <button type="button" class="os-app-card is-ready" data-window-open="notebookWindow"><i class="fas fa-book-open"></i><strong>Libreta</strong><span>Notas y documentos</span></button>
           <a class="os-app-card is-ready" href="activity_costs.php" data-os-tool="activity-costs" data-tool-title="Actividad y costos"><i class="fas fa-receipt"></i><strong>Actividad y costos</strong><span>Consumo de tu cuenta</span></a>
           <?php if ($isSuperAdmin): ?>
@@ -758,6 +768,22 @@ if ($isDrive3dNativeActions) ob_start();
         </div>
       </div>
     </section>
+
+    <?php if (\ArcadeCloud\Drive\RecycleBin\RecycleBinService::enabled()): ?>
+    <section class="os-window os-notebook-window" id="recycleBinWindow" data-window-title="Papelera de reciclaje">
+      <div class="os-window-titlebar" data-window-drag-handle>
+        <div class="os-window-title"><i class="fas fa-trash-can" aria-hidden="true"></i><span>Papelera de reciclaje</span></div>
+        <div class="os-window-controls">
+          <button type="button" data-window-minimize aria-label="Minimizar"><i class="fas fa-minus"></i></button>
+          <button type="button" data-window-maximize aria-label="Maximizar"><i class="far fa-square"></i></button>
+          <button type="button" data-window-close aria-label="Cerrar"><i class="fas fa-xmark"></i></button>
+        </div>
+      </div>
+      <div class="os-window-body os-notebook-body">
+        <iframe data-recycle-src="recycle-bin.php" title="Papelera de reciclaje"></iframe>
+      </div>
+    </section>
+    <?php endif; ?>
 
     <section class="os-window os-notebook-window" id="imageEditorWindow" data-window-title="Editor de imágenes">
       <div class="os-window-titlebar" data-window-drag-handle>
@@ -2254,6 +2280,9 @@ Escribe help o usa uno de los botones disponibles.</pre>
     </div>
     <button type="button" data-window-open="nodeWindow"><i class="fas fa-server"></i> Mi nodo</button>
     <button type="button" data-app-open="explorer"><i class="fas fa-folder-open"></i> Mis datos</button>
+    <?php if (\ArcadeCloud\Drive\RecycleBin\RecycleBinService::enabled()): ?>
+    <button type="button" data-window-open="recycleBinWindow"><i class="fas fa-trash-can" aria-hidden="true"></i> Papelera de reciclaje</button>
+    <?php endif; ?>
     <button type="button" data-window-open="searchWindow" data-open-search><i class="fas fa-magnifying-glass"></i> Buscar</button>
     <button type="button" data-window-open="appsWindow"><i class="fas fa-shapes"></i> Aplicaciones</button>
     <button type="button" data-window-open="linksWindow"><i class="fas fa-link"></i> Enlaces</button>

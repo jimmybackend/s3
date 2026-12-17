@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace ArcadeCloud\Drive\Http\Controller;
 
 use ArcadeCloud\Drive\Activity\ActivityCostRecorder;
+use ArcadeCloud\Drive\Application\BackgroundWorkerLauncher;
+use ArcadeCloud\Drive\RecycleBin\RecycleBinException;
 use ArcadeCloud\Drive\Http\JsonResponse;
 use RuntimeException;
 
@@ -68,6 +70,16 @@ final class FolderMutationController extends AbstractJsonController
                 $current = $paths->normalizeForUser((string)($result['parent'] ?? $root), $userId);
                 $session->set('ruta_actual', $current);
             }
+            if (isset($result['operation_id'])) {
+                $this->app->storageUsageService()->invalidate($userId);
+                try {
+                    (new BackgroundWorkerLauncher(dirname(__DIR__, 3)))->launchRecycleBin($userId, $result['operation_id']);
+                } catch (\Throwable $error) {
+                    error_log('[RecycleBin] ' . $error->getMessage());
+                }
+                JsonResponse::send(['ok' => true, 'message' => 'Eliminación en cola. Consulta la papelera.',
+                    'ruta' => $route, 'ruta_actual' => $current, 'data' => $result], 202);
+            }
             $this->record($userId, 'folder_delete', 'S3', [
                 's3.list_request' => (int)($result['s3_list_requests'] ?? 0),
                 's3.delete_request' => (int)($result['s3_delete_requests'] ?? 0),
@@ -81,7 +93,7 @@ final class FolderMutationController extends AbstractJsonController
             ]);
         } catch (\Throwable $error) {
             $this->recordFailure($userId, 'folder_delete', 'S3', $started);
-            JsonResponse::error($error->getMessage(), 400);
+            $this->fail($error, $error instanceof RecycleBinException ? 409 : 500);
         }
     }
 

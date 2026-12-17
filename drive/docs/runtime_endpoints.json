@@ -20,9 +20,10 @@
     "drive/federationcloud/portal.php",
     "drive/federationdrop/d.php",
     "drive/federationdrop/index.php",
-    "drive/guardar_bloques_texto.php",
+    "drive/image-editor/index.php",
+    "drive/image-editor/picker.php",
+    "drive/image-editor/source.php",
     "drive/index.php",
-    "drive/leer_texto.php",
     "drive/login-error.php",
     "drive/login.php",
     "drive/logout.php",
@@ -38,9 +39,11 @@
     "drive/node-status.php",
     "drive/notebook.php",
     "drive/office-launch.php",
+    "drive/office-viewer/index.php",
     "drive/os-preferences.php",
     "drive/personal_aws_bootstrap.php",
     "drive/psesion.php",
+    "drive/recycle-bin.php",
     "drive/s3.php",
     "drive/server-console.php",
     "drive/setup/index.php",
@@ -52,10 +55,10 @@
     "drive/src/Security/SessionManager.php",
     "drive/src/Setup/BootstrapSetupAuth.php",
     "drive/src/Setup/SetupEntryGuard.php",
+    "drive/text-editor/index.php",
     "drive/thumb.php",
     "drive/up.php",
     "drive/upload.php",
-    "drive/validar_php.php",
     "drive/ver_archivo.php",
     "drive/video-studio/desktop-window.php",
     "drive/video-studio/index.php",
@@ -151,6 +154,9 @@
         "drive/bin/move_job_worker.php",
         "drive/bin/polly_reconcile.php",
         "drive/bin/production_preflight.php",
+        "drive/bin/recycle_bin_expiry.php",
+        "drive/bin/recycle_bin_preflight.php",
+        "drive/bin/recycle_bin_worker.php",
         "drive/bin/server_maintenance_worker.php",
         "drive/bin/sync_node_worker.php",
         "drive/bin/sync_schema_migrate.php",
@@ -177,6 +183,7 @@
         "drive/download_multiple.php",
         "drive/drive3d-background-upload.php",
         "drive/ec2-cron.php",
+        "drive/editor.php",
         "drive/eliminar_archivo.php",
         "drive/eliminar_carpeta.php",
         "drive/encriptar_archivo.php",
@@ -229,6 +236,11 @@
         "drive/generate_folder_detail.php",
         "drive/guardar_bloques_texto.php",
         "drive/guardar_texto.php",
+        "drive/image-editor/folders.php",
+        "drive/image-editor/index.php",
+        "drive/image-editor/picker.php",
+        "drive/image-editor/save.php",
+        "drive/image-editor/source.php",
         "drive/image-rotate.php",
         "drive/leer_texto.php",
         "drive/listar_carpetas.php",
@@ -256,6 +268,8 @@
         "drive/notebook.php",
         "drive/office-gateway.php",
         "drive/office-launch.php",
+        "drive/office-viewer/api.php",
+        "drive/office-viewer/index.php",
         "drive/os-preferences.php",
         "drive/polly_cargar_texto.php",
         "drive/polly_list_voices.php",
@@ -266,6 +280,8 @@
         "drive/procesar_textract_carpeta.php",
         "drive/profile.php",
         "drive/psesion.php",
+        "drive/recycle-bin-api.php",
+        "drive/recycle-bin.php",
         "drive/rekognition_labels.php",
         "drive/relock_file.php",
         "drive/renombrar_archivo.php",
@@ -281,6 +297,8 @@
         "drive/sync_status.php",
         "drive/tests/index_federation_drop_smoke.php",
         "drive/tests/installer_service_reconcile_contract_smoke.php",
+        "drive/text-editor/api.php",
+        "drive/text-editor/index.php",
         "drive/three-lab/drive3d-lab.php",
         "drive/thumb.php",
         "drive/token_audio.php",
@@ -544,6 +562,26 @@
       ]
     },
     {
+      "path": "drive/bin/recycle_bin_expiry.php",
+      "size": 473,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/bin/recycle_bin_preflight.php",
+      "size": 3194,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/bin/recycle_bin_worker.php",
+      "size": 1138,
+      "active": false,
+      "references": [
+        "drive/src/Application/BackgroundWorkerLauncher.php"
+      ]
+    },
+    {
       "path": "drive/bin/server_maintenance_worker.php",
       "size": 199,
       "active": false,
@@ -618,7 +656,7 @@
     },
     {
       "path": "drive/bloque_archivos.php",
-      "size": 26532,
+      "size": 27863,
       "active": true,
       "references": [
         "drive/s3.php",
@@ -711,7 +749,7 @@
     },
     {
       "path": "drive/dataword3d.php",
-      "size": 28742,
+      "size": 29226,
       "active": true,
       "references": [
         "drive/so.php",
@@ -750,7 +788,9 @@
         "drive/bloque_archivos.php",
         "drive/dataword3d.php",
         "drive/so.php",
-        "drive/tests/arcadelink_bulk_contract_regression.php"
+        "drive/tests/arcadelink_bulk_contract_regression.php",
+        "drive/office-viewer/js/viewer.js",
+        "drive/text-editor/js/editor.js"
       ]
     },
     {
@@ -810,8 +850,14 @@
       ]
     },
     {
+      "path": "drive/editor-legacy.php",
+      "size": 26119,
+      "active": false,
+      "references": []
+    },
+    {
       "path": "drive/editor.php",
-      "size": 25974,
+      "size": 198,
       "active": true,
       "references": [
         "drive/bloque_archivos.php",
@@ -939,6 +985,8 @@
         "drive/dataword3d.php",
         "drive/fastdrive-control.php",
         "drive/folder-suggestions.php",
+        "drive/image-editor/index.php",
+        "drive/image-editor/picker.php",
         "drive/mobile_capture.php",
         "drive/notebook-api.php",
         "drive/notebook.php",
@@ -950,6 +998,7 @@
         "drive/src/Http/Controller/FederationModerationController.php",
         "drive/src/Http/Controller/FederationOsAdminController.php",
         "drive/src/Http/Controller/LoginErrorController.php",
+        "drive/src/Http/Controller/TextEditorController.php",
         "drive/src/Security/SessionManager.php",
         "drive/src/View/FederationReportPageRenderer.php",
         "drive/tests/dataword3d_contract_smoke.php",
@@ -958,12 +1007,15 @@
         "drive/tests/office_dedicated_launcher_smoke.php",
         "drive/tests/office_gateway_contract_smoke.php",
         "drive/tests/web_os_contract_smoke.php",
+        "drive/tests/web_os_remote_applications_smoke.php",
         "drive/three-lab/drive3d-lab.php",
         "drive/zipmanager/index.php",
         "drive/js/file-applications.js",
         "drive/js/os-window-manager.js",
         "drive/mail/js/desktop.js",
         "drive/mail/js/mail.js",
+        "drive/tests/image_editor_layout_functional.js",
+        "drive/tests/image_original_ui_functional.js",
         "drive/tests/mail_cloud_phase5_desktop.js",
         "drive/tests/mail_cloud_phase5_preview.js",
         "drive/video-studio/js/desktop.js"
@@ -1254,7 +1306,11 @@
         "drive/js/federation-footer.js",
         "drive/js/federation-os-admin.js",
         "drive/js/notebook.js",
+        "drive/js/recycle-bin.js",
         "drive/js/setup.js",
+        "drive/office-viewer/js/viewer.js",
+        "drive/text-editor/js/api.js",
+        "drive/text-editor/js/editor.js",
         "drive/zipmanager/zipmanager.js"
       ]
     },
@@ -1299,6 +1355,7 @@
         "drive/tests/mobile_capture_contract_smoke.php",
         "drive/tests/office_conditional_save_regression.php",
         "drive/tests/public_upload_rollback_regression.php",
+        "drive/tests/recycle_bin_sdk_contract.php",
         "drive/tests/setup_entry_guard_smoke.php",
         "drive/tests/web_os_contract_smoke.php",
         "drive/three-lab/drive3d-lab.php",
@@ -1354,6 +1411,8 @@
         "drive/dataword3d.php",
         "drive/fastdrive-control.php",
         "drive/folder-suggestions.php",
+        "drive/image-editor/index.php",
+        "drive/image-editor/picker.php",
         "drive/mobile_capture.php",
         "drive/notebook-api.php",
         "drive/notebook.php",
@@ -1365,6 +1424,7 @@
         "drive/src/Http/Controller/FederationModerationController.php",
         "drive/src/Http/Controller/FederationOsAdminController.php",
         "drive/src/Http/Controller/LoginErrorController.php",
+        "drive/src/Http/Controller/TextEditorController.php",
         "drive/src/Security/SessionManager.php",
         "drive/src/View/FederationReportPageRenderer.php",
         "drive/tests/dataword3d_contract_smoke.php",
@@ -1373,12 +1433,15 @@
         "drive/tests/office_dedicated_launcher_smoke.php",
         "drive/tests/office_gateway_contract_smoke.php",
         "drive/tests/web_os_contract_smoke.php",
+        "drive/tests/web_os_remote_applications_smoke.php",
         "drive/three-lab/drive3d-lab.php",
         "drive/zipmanager/index.php",
         "drive/js/file-applications.js",
         "drive/js/os-window-manager.js",
         "drive/mail/js/desktop.js",
         "drive/mail/js/mail.js",
+        "drive/tests/image_editor_layout_functional.js",
+        "drive/tests/image_original_ui_functional.js",
         "drive/tests/mail_cloud_phase5_desktop.js",
         "drive/tests/mail_cloud_phase5_preview.js",
         "drive/video-studio/js/desktop.js"
@@ -1416,9 +1479,10 @@
     {
       "path": "drive/guardar_bloques_texto.php",
       "size": 262,
-      "active": true,
+      "active": false,
       "references": [
-        "drive/editor.php"
+        "drive/editor-legacy.php",
+        "drive/text-editor/js/api.js"
       ]
     },
     {
@@ -1426,6 +1490,86 @@
       "size": 255,
       "active": false,
       "references": []
+    },
+    {
+      "path": "drive/image-editor/folders.php",
+      "size": 1487,
+      "active": false,
+      "references": [
+        "drive/image-editor/image-editor.js"
+      ]
+    },
+    {
+      "path": "drive/image-editor/index.php",
+      "size": 17352,
+      "active": true,
+      "references": [
+        "drive/bloque_archivos.php",
+        "drive/bloque_carpetas.php",
+        "drive/dataword3d.php",
+        "drive/fastdrive-control.php",
+        "drive/folder-suggestions.php",
+        "drive/image-editor/picker.php",
+        "drive/mobile_capture.php",
+        "drive/notebook-api.php",
+        "drive/notebook.php",
+        "drive/office-launch.php",
+        "drive/s3.php",
+        "drive/so.php",
+        "drive/src/Http/Controller/ActivityCostController.php",
+        "drive/src/Http/Controller/AuthController.php",
+        "drive/src/Http/Controller/FederationModerationController.php",
+        "drive/src/Http/Controller/FederationOsAdminController.php",
+        "drive/src/Http/Controller/LoginErrorController.php",
+        "drive/src/Http/Controller/TextEditorController.php",
+        "drive/src/Security/SessionManager.php",
+        "drive/src/View/FederationReportPageRenderer.php",
+        "drive/tests/dataword3d_contract_smoke.php",
+        "drive/tests/index_federation_drop_smoke.php",
+        "drive/tests/mobile_capture_contract_smoke.php",
+        "drive/tests/office_dedicated_launcher_smoke.php",
+        "drive/tests/office_gateway_contract_smoke.php",
+        "drive/tests/web_os_contract_smoke.php",
+        "drive/tests/web_os_remote_applications_smoke.php",
+        "drive/three-lab/drive3d-lab.php",
+        "drive/zipmanager/index.php",
+        "drive/js/file-applications.js",
+        "drive/js/os-window-manager.js",
+        "drive/mail/js/desktop.js",
+        "drive/mail/js/mail.js",
+        "drive/tests/image_editor_layout_functional.js",
+        "drive/tests/image_original_ui_functional.js",
+        "drive/tests/mail_cloud_phase5_desktop.js",
+        "drive/tests/mail_cloud_phase5_preview.js",
+        "drive/video-studio/js/desktop.js"
+      ]
+    },
+    {
+      "path": "drive/image-editor/picker.php",
+      "size": 7276,
+      "active": true,
+      "references": [
+        "drive/image-editor/index.php",
+        "drive/tests/web_os_remote_applications_smoke.php"
+      ]
+    },
+    {
+      "path": "drive/image-editor/save.php",
+      "size": 267,
+      "active": false,
+      "references": [
+        "drive/image-editor/image-editor.js"
+      ]
+    },
+    {
+      "path": "drive/image-editor/source.php",
+      "size": 271,
+      "active": true,
+      "references": [
+        "drive/image-editor/index.php",
+        "drive/src/Admin/ProductionPreflightService.php",
+        "drive/tests/image_original_ui_functional.js"
+      ]
     },
     {
       "path": "drive/image-rotate.php",
@@ -1445,6 +1589,8 @@
         "drive/dataword3d.php",
         "drive/fastdrive-control.php",
         "drive/folder-suggestions.php",
+        "drive/image-editor/index.php",
+        "drive/image-editor/picker.php",
         "drive/mobile_capture.php",
         "drive/notebook-api.php",
         "drive/notebook.php",
@@ -1456,6 +1602,7 @@
         "drive/src/Http/Controller/FederationModerationController.php",
         "drive/src/Http/Controller/FederationOsAdminController.php",
         "drive/src/Http/Controller/LoginErrorController.php",
+        "drive/src/Http/Controller/TextEditorController.php",
         "drive/src/Security/SessionManager.php",
         "drive/src/View/FederationReportPageRenderer.php",
         "drive/tests/dataword3d_contract_smoke.php",
@@ -1464,12 +1611,15 @@
         "drive/tests/office_dedicated_launcher_smoke.php",
         "drive/tests/office_gateway_contract_smoke.php",
         "drive/tests/web_os_contract_smoke.php",
+        "drive/tests/web_os_remote_applications_smoke.php",
         "drive/three-lab/drive3d-lab.php",
         "drive/zipmanager/index.php",
         "drive/js/file-applications.js",
         "drive/js/os-window-manager.js",
         "drive/mail/js/desktop.js",
         "drive/mail/js/mail.js",
+        "drive/tests/image_editor_layout_functional.js",
+        "drive/tests/image_original_ui_functional.js",
         "drive/tests/mail_cloud_phase5_desktop.js",
         "drive/tests/mail_cloud_phase5_preview.js",
         "drive/video-studio/js/desktop.js"
@@ -1478,9 +1628,10 @@
     {
       "path": "drive/leer_texto.php",
       "size": 255,
-      "active": true,
+      "active": false,
       "references": [
-        "drive/editor.php"
+        "drive/editor-legacy.php",
+        "drive/text-editor/js/api.js"
       ]
     },
     {
@@ -1603,6 +1754,8 @@
         "drive/dataword3d.php",
         "drive/fastdrive-control.php",
         "drive/folder-suggestions.php",
+        "drive/image-editor/index.php",
+        "drive/image-editor/picker.php",
         "drive/mobile_capture.php",
         "drive/notebook-api.php",
         "drive/notebook.php",
@@ -1614,6 +1767,7 @@
         "drive/src/Http/Controller/FederationModerationController.php",
         "drive/src/Http/Controller/FederationOsAdminController.php",
         "drive/src/Http/Controller/LoginErrorController.php",
+        "drive/src/Http/Controller/TextEditorController.php",
         "drive/src/Security/SessionManager.php",
         "drive/src/View/FederationReportPageRenderer.php",
         "drive/tests/dataword3d_contract_smoke.php",
@@ -1622,12 +1776,15 @@
         "drive/tests/office_dedicated_launcher_smoke.php",
         "drive/tests/office_gateway_contract_smoke.php",
         "drive/tests/web_os_contract_smoke.php",
+        "drive/tests/web_os_remote_applications_smoke.php",
         "drive/three-lab/drive3d-lab.php",
         "drive/zipmanager/index.php",
         "drive/js/file-applications.js",
         "drive/js/os-window-manager.js",
         "drive/mail/js/desktop.js",
         "drive/mail/js/mail.js",
+        "drive/tests/image_editor_layout_functional.js",
+        "drive/tests/image_original_ui_functional.js",
         "drive/tests/mail_cloud_phase5_desktop.js",
         "drive/tests/mail_cloud_phase5_preview.js",
         "drive/video-studio/js/desktop.js"
@@ -1840,6 +1997,86 @@
       ]
     },
     {
+      "path": "drive/office-viewer/api.php",
+      "size": 270,
+      "active": false,
+      "references": [
+        "drive/src/View/FederationModerationPageRenderer.php",
+        "drive/src/View/FederationReportPageRenderer.php",
+        "drive/tests/federation_drop_contract_smoke.php",
+        "drive/tests/fresh_install_contract_smoke.php",
+        "drive/tests/notebook_contract_smoke.php",
+        "drive/tests/web_os_contract_smoke.php",
+        "drive/js/federation-drop.js",
+        "drive/js/federation-footer.js",
+        "drive/js/federation-os-admin.js",
+        "drive/js/notebook.js",
+        "drive/js/recycle-bin.js",
+        "drive/js/setup.js",
+        "drive/office-viewer/js/viewer.js",
+        "drive/text-editor/js/api.js",
+        "drive/text-editor/js/editor.js",
+        "drive/zipmanager/zipmanager.js"
+      ]
+    },
+    {
+      "path": "drive/office-viewer/index.php",
+      "size": 4511,
+      "active": true,
+      "references": [
+        "drive/bloque_archivos.php",
+        "drive/bloque_carpetas.php",
+        "drive/dataword3d.php",
+        "drive/fastdrive-control.php",
+        "drive/folder-suggestions.php",
+        "drive/image-editor/index.php",
+        "drive/image-editor/picker.php",
+        "drive/mobile_capture.php",
+        "drive/notebook-api.php",
+        "drive/notebook.php",
+        "drive/office-launch.php",
+        "drive/s3.php",
+        "drive/so.php",
+        "drive/src/Http/Controller/ActivityCostController.php",
+        "drive/src/Http/Controller/AuthController.php",
+        "drive/src/Http/Controller/FederationModerationController.php",
+        "drive/src/Http/Controller/FederationOsAdminController.php",
+        "drive/src/Http/Controller/LoginErrorController.php",
+        "drive/src/Http/Controller/TextEditorController.php",
+        "drive/src/Security/SessionManager.php",
+        "drive/src/View/FederationReportPageRenderer.php",
+        "drive/tests/dataword3d_contract_smoke.php",
+        "drive/tests/index_federation_drop_smoke.php",
+        "drive/tests/mobile_capture_contract_smoke.php",
+        "drive/tests/office_dedicated_launcher_smoke.php",
+        "drive/tests/office_gateway_contract_smoke.php",
+        "drive/tests/web_os_contract_smoke.php",
+        "drive/tests/web_os_remote_applications_smoke.php",
+        "drive/three-lab/drive3d-lab.php",
+        "drive/zipmanager/index.php",
+        "drive/js/file-applications.js",
+        "drive/js/os-window-manager.js",
+        "drive/mail/js/desktop.js",
+        "drive/mail/js/mail.js",
+        "drive/tests/image_editor_layout_functional.js",
+        "drive/tests/image_original_ui_functional.js",
+        "drive/tests/mail_cloud_phase5_desktop.js",
+        "drive/tests/mail_cloud_phase5_preview.js",
+        "drive/video-studio/js/desktop.js"
+      ]
+    },
+    {
+      "path": "drive/office-viewer/worker.php",
+      "size": 392,
+      "active": false,
+      "references": [
+        "drive/bin/mail_cloud_archive_worker.php",
+        "drive/src/Application/BackgroundWorkerLauncher.php",
+        "drive/tests/folder_textract_background_task_contract.php",
+        "drive/office-viewer/js/document.js"
+      ]
+    },
+    {
       "path": "drive/os-preferences.php",
       "size": 158,
       "active": true,
@@ -1933,6 +2170,24 @@
       ]
     },
     {
+      "path": "drive/recycle-bin-api.php",
+      "size": 259,
+      "active": false,
+      "references": [
+        "drive/js/recycle-bin.js"
+      ]
+    },
+    {
+      "path": "drive/recycle-bin.php",
+      "size": 5965,
+      "active": true,
+      "references": [
+        "drive/dataword3d.php",
+        "drive/s3.php",
+        "drive/so.php"
+      ]
+    },
+    {
       "path": "drive/rekognition_labels.php",
       "size": 259,
       "active": false,
@@ -1969,7 +2224,7 @@
     },
     {
       "path": "drive/s3.php",
-      "size": 97207,
+      "size": 97454,
       "active": true,
       "references": [
         "drive/app_bootstrap.php",
@@ -2044,7 +2299,11 @@
         "drive/js/federation-footer.js",
         "drive/js/federation-os-admin.js",
         "drive/js/notebook.js",
+        "drive/js/recycle-bin.js",
         "drive/js/setup.js",
+        "drive/office-viewer/js/viewer.js",
+        "drive/text-editor/js/api.js",
+        "drive/text-editor/js/editor.js",
         "drive/zipmanager/zipmanager.js"
       ]
     },
@@ -2058,6 +2317,8 @@
         "drive/dataword3d.php",
         "drive/fastdrive-control.php",
         "drive/folder-suggestions.php",
+        "drive/image-editor/index.php",
+        "drive/image-editor/picker.php",
         "drive/mobile_capture.php",
         "drive/notebook-api.php",
         "drive/notebook.php",
@@ -2069,6 +2330,7 @@
         "drive/src/Http/Controller/FederationModerationController.php",
         "drive/src/Http/Controller/FederationOsAdminController.php",
         "drive/src/Http/Controller/LoginErrorController.php",
+        "drive/src/Http/Controller/TextEditorController.php",
         "drive/src/Security/SessionManager.php",
         "drive/src/View/FederationReportPageRenderer.php",
         "drive/tests/dataword3d_contract_smoke.php",
@@ -2077,12 +2339,15 @@
         "drive/tests/office_dedicated_launcher_smoke.php",
         "drive/tests/office_gateway_contract_smoke.php",
         "drive/tests/web_os_contract_smoke.php",
+        "drive/tests/web_os_remote_applications_smoke.php",
         "drive/three-lab/drive3d-lab.php",
         "drive/zipmanager/index.php",
         "drive/js/file-applications.js",
         "drive/js/os-window-manager.js",
         "drive/mail/js/desktop.js",
         "drive/mail/js/mail.js",
+        "drive/tests/image_editor_layout_functional.js",
+        "drive/tests/image_original_ui_functional.js",
         "drive/tests/mail_cloud_phase5_desktop.js",
         "drive/tests/mail_cloud_phase5_preview.js",
         "drive/video-studio/js/desktop.js"
@@ -2090,11 +2355,13 @@
     },
     {
       "path": "drive/so.php",
-      "size": 140978,
+      "size": 146628,
       "active": true,
       "references": [
+        "drive/bloque_archivos.php",
         "drive/dataword3d.php",
         "drive/mobile_capture.php",
+        "drive/recycle-bin.php",
         "drive/s3.php",
         "drive/src/Admin/ProductionPreflightService.php",
         "drive/src/Http/Controller/AbstractJsonController.php",
@@ -2126,7 +2393,8 @@
         "drive/js/os-window-manager.js",
         "drive/js/so-appearance.js",
         "drive/js/so.js",
-        "drive/tests/background_tasks_refresh_functional.js"
+        "drive/tests/background_tasks_refresh_functional.js",
+        "drive/text-editor/js/editor.js"
       ]
     },
     {
@@ -2249,7 +2517,7 @@
     },
     {
       "path": "drive/src/Admin/ManagedRuntimeEnvironment.php",
-      "size": 20619,
+      "size": 21249,
       "active": true,
       "references": [
         "drive/app_bootstrap.php",
@@ -2298,7 +2566,7 @@
     },
     {
       "path": "drive/src/Admin/ServerMaintenanceJobStore.php",
-      "size": 6747,
+      "size": 6844,
       "active": false,
       "references": [
         "drive/tests/web_os_contract_smoke.php"
@@ -2347,7 +2615,7 @@
     },
     {
       "path": "drive/src/Application/BackgroundWorkerLauncher.php",
-      "size": 3978,
+      "size": 4307,
       "active": false,
       "references": [
         "drive/tests/folder_textract_background_task_contract.php",
@@ -2376,7 +2644,7 @@
     },
     {
       "path": "drive/src/Application/FileAccessService.php",
-      "size": 4814,
+      "size": 5366,
       "active": false,
       "references": [
         "drive/tests/arcadelink_bulk_contract_regression.php"
@@ -2399,7 +2667,7 @@
     },
     {
       "path": "drive/src/Application/FileMutationService.php",
-      "size": 7904,
+      "size": 8412,
       "active": false,
       "references": [
         "drive/tests/storage_object_name_codec_regression.php",
@@ -2432,7 +2700,7 @@
     },
     {
       "path": "drive/src/Application/FolderMutationService.php",
-      "size": 14753,
+      "size": 14924,
       "active": false,
       "references": [
         "drive/tests/storage_object_name_codec_regression.php",
@@ -2471,10 +2739,20 @@
       "references": []
     },
     {
-      "path": "drive/src/Application/PhpLintService.php",
-      "size": 2577,
+      "path": "drive/src/Application/OfficeViewerPolicy.php",
+      "size": 1762,
       "active": false,
-      "references": []
+      "references": [
+        "drive/office-viewer/worker.php"
+      ]
+    },
+    {
+      "path": "drive/src/Application/PhpLintService.php",
+      "size": 2950,
+      "active": false,
+      "references": [
+        "drive/tests/text_editor_range_regression.php"
+      ]
     },
     {
       "path": "drive/src/Application/TemporaryZip.php",
@@ -2484,7 +2762,15 @@
     },
     {
       "path": "drive/src/Application/TextBlockDecoder.php",
-      "size": 4366,
+      "size": 4381,
+      "active": false,
+      "references": [
+        "drive/tests/text_editor_range_regression.php"
+      ]
+    },
+    {
+      "path": "drive/src/Application/TextFileReconstruction.php",
+      "size": 3552,
       "active": false,
       "references": [
         "drive/tests/text_editor_range_regression.php"
@@ -2492,7 +2778,7 @@
     },
     {
       "path": "drive/src/Application/TextFileService.php",
-      "size": 16026,
+      "size": 22044,
       "active": false,
       "references": [
         "drive/tests/text_editor_range_regression.php"
@@ -2698,7 +2984,7 @@
     },
     {
       "path": "drive/src/Aws/FileRecordLocator.php",
-      "size": 2872,
+      "size": 5593,
       "active": false,
       "references": [
         "drive/tests/media_processing_contract_smoke.php"
@@ -2706,7 +2992,7 @@
     },
     {
       "path": "drive/src/Aws/FolderTextractJobStore.php",
-      "size": 5506,
+      "size": 5603,
       "active": false,
       "references": [
         "drive/tests/folder_textract_background_task_contract.php"
@@ -2829,7 +3115,7 @@
     },
     {
       "path": "drive/src/Console/MediaProcessingWorkerCommand.php",
-      "size": 56952,
+      "size": 57514,
       "active": false,
       "references": [
         "drive/tests/fresh_install_contract_smoke.php",
@@ -2878,7 +3164,7 @@
     },
     {
       "path": "drive/src/Core/DriveApplication.php",
-      "size": 17884,
+      "size": 19227,
       "active": false,
       "references": []
     },
@@ -3340,7 +3626,7 @@
     },
     {
       "path": "drive/src/Federation/FederationPublicImportService.php",
-      "size": 7928,
+      "size": 7929,
       "active": false,
       "references": []
     },
@@ -3461,7 +3747,7 @@
     },
     {
       "path": "drive/src/Federation/FederationShareDriveService.php",
-      "size": 10955,
+      "size": 10956,
       "active": false,
       "references": []
     },
@@ -3589,7 +3875,7 @@
     },
     {
       "path": "drive/src/Http/Controller/BackgroundTaskController.php",
-      "size": 54614,
+      "size": 56280,
       "active": false,
       "references": [
         "drive/tests/folder_textract_background_task_contract.php",
@@ -3752,7 +4038,7 @@
     },
     {
       "path": "drive/src/Http/Controller/FileMutationController.php",
-      "size": 5545,
+      "size": 6708,
       "active": false,
       "references": []
     },
@@ -3784,13 +4070,27 @@
     },
     {
       "path": "drive/src/Http/Controller/FolderMutationController.php",
-      "size": 8092,
+      "size": 8849,
       "active": false,
       "references": []
     },
     {
       "path": "drive/src/Http/Controller/FolderQueryController.php",
       "size": 920,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Http/Controller/ImageEditorSaveController.php",
+      "size": 5752,
+      "active": false,
+      "references": [
+        "drive/tests/image_export_policy_smoke.php"
+      ]
+    },
+    {
+      "path": "drive/src/Http/Controller/ImageEditorSourceController.php",
+      "size": 3173,
       "active": false,
       "references": []
     },
@@ -3834,7 +4134,7 @@
     },
     {
       "path": "drive/src/Http/Controller/MediaProcessingController.php",
-      "size": 4217,
+      "size": 5021,
       "active": false,
       "references": [
         "drive/tests/media_processing_contract_smoke.php",
@@ -3887,6 +4187,20 @@
       ]
     },
     {
+      "path": "drive/src/Http/Controller/OfficeViewerController.php",
+      "size": 5015,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Http/Controller/OfficeViewerWorkerController.php",
+      "size": 994,
+      "active": false,
+      "references": [
+        "drive/office-viewer/worker.php"
+      ]
+    },
+    {
       "path": "drive/src/Http/Controller/OsPreferencesController.php",
       "size": 6372,
       "active": false,
@@ -3928,6 +4242,12 @@
       "references": []
     },
     {
+      "path": "drive/src/Http/Controller/RecycleBinController.php",
+      "size": 4679,
+      "active": false,
+      "references": []
+    },
+    {
       "path": "drive/src/Http/Controller/ServerConsoleController.php",
       "size": 2573,
       "active": false,
@@ -3962,7 +4282,7 @@
     },
     {
       "path": "drive/src/Http/Controller/TextEditorController.php",
-      "size": 4932,
+      "size": 11321,
       "active": false,
       "references": []
     },
@@ -4701,6 +5021,52 @@
       ]
     },
     {
+      "path": "drive/src/Media/ImageEditor/ImageContainerPolicy.php",
+      "size": 2438,
+      "active": false,
+      "references": [
+        "drive/tests/image_container_policy_smoke.php",
+        "drive/tests/image_export_policy_smoke.php"
+      ]
+    },
+    {
+      "path": "drive/src/Media/ImageEditor/ImageExportPolicy.php",
+      "size": 3591,
+      "active": false,
+      "references": [
+        "drive/tests/image_export_policy_smoke.php"
+      ]
+    },
+    {
+      "path": "drive/src/Media/ImageEditor/ImageFormatRegistry.php",
+      "size": 3366,
+      "active": false,
+      "references": [
+        "drive/tests/image_container_policy_smoke.php",
+        "drive/tests/image_export_policy_smoke.php",
+        "drive/tests/image_format_registry_smoke.php",
+        "drive/tests/node_image_capabilities_smoke.php"
+      ]
+    },
+    {
+      "path": "drive/src/Media/ImageEditor/ImageRecoveryRepository.php",
+      "size": 3978,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Media/ImageEditor/ImageReplacementCoordinator.php",
+      "size": 9977,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/Media/ImageEditor/ImageVersionedReplacement.php",
+      "size": 5255,
+      "active": false,
+      "references": []
+    },
+    {
       "path": "drive/src/Media/MediaPlaylistRepository.php",
       "size": 1206,
       "active": false,
@@ -4716,7 +5082,7 @@
     },
     {
       "path": "drive/src/Media/MediaProcessingJobRepository.php",
-      "size": 18063,
+      "size": 18601,
       "active": false,
       "references": [
         "drive/tests/media_processing_contract_smoke.php"
@@ -4780,7 +5146,7 @@
     },
     {
       "path": "drive/src/Media/VideoStudioPlan.php",
-      "size": 10526,
+      "size": 11876,
       "active": false,
       "references": [
         "drive/tests/video_studio_ffmpeg_smoke.php"
@@ -4920,6 +5286,32 @@
       "active": false,
       "references": [
         "drive/tests/office_gateway_contract_smoke.php"
+      ]
+    },
+    {
+      "path": "drive/src/RecycleBin/RecycleBinException.php",
+      "size": 135,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/RecycleBin/RecycleBinService.php",
+      "size": 31739,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/RecycleBin/RecycleCatalog.php",
+      "size": 8399,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/src/RecycleBin/VersionedObjects.php",
+      "size": 6898,
+      "active": false,
+      "references": [
+        "drive/tests/recycle_bin_sdk_contract.php"
       ]
     },
     {
@@ -5191,7 +5583,7 @@
     },
     {
       "path": "drive/src/Storage/MoveJobStore.php",
-      "size": 10581,
+      "size": 10678,
       "active": false,
       "references": [
         "drive/tests/web_os_contract_smoke.php"
@@ -5199,27 +5591,29 @@
     },
     {
       "path": "drive/src/Storage/S3ObjectCopyService.php",
-      "size": 2002,
+      "size": 3362,
       "active": false,
       "references": [
+        "drive/tests/recycle_bin_sdk_contract.php",
         "drive/tests/storage_object_name_codec_regression.php"
       ]
     },
     {
       "path": "drive/src/Storage/StorageObjectNameCodec.php",
-      "size": 3919,
+      "size": 4191,
       "active": false,
       "references": [
         "drive/tests/chunked_upload_cleanup_regression.php",
         "drive/tests/mail_cloud_phase4_database.php",
         "drive/tests/public_upload_invitation_regression.php",
+        "drive/tests/recycle_bin_sdk_contract.php",
         "drive/tests/storage_object_name_codec_regression.php",
         "drive/tests/zip_extraction_publication_plan_smoke.php"
       ]
     },
     {
       "path": "drive/src/Storage/StorageUsageService.php",
-      "size": 2737,
+      "size": 3450,
       "active": false,
       "references": []
     },
@@ -5253,7 +5647,7 @@
     },
     {
       "path": "drive/src/Sync/SyncJobStore.php",
-      "size": 8294,
+      "size": 8419,
       "active": false,
       "references": [
         "drive/tests/web_os_contract_smoke.php"
@@ -5335,6 +5729,14 @@
       ]
     },
     {
+      "path": "drive/src/System/NodeImageCapabilityService.php",
+      "size": 2340,
+      "active": false,
+      "references": [
+        "drive/tests/node_image_capabilities_smoke.php"
+      ]
+    },
+    {
       "path": "drive/src/System/NodeOperationCounts.php",
       "size": 5661,
       "active": false,
@@ -5368,7 +5770,7 @@
     },
     {
       "path": "drive/src/System/NodeRuntimeStatusService.php",
-      "size": 34352,
+      "size": 34457,
       "active": false,
       "references": [
         "drive/tests/local_disk_admission_test.php",
@@ -5455,7 +5857,7 @@
     },
     {
       "path": "drive/src/Upload/SingleUploadService.php",
-      "size": 5369,
+      "size": 5911,
       "active": false,
       "references": [
         "drive/tests/federation_moderation_contract_smoke.php",
@@ -5482,13 +5884,13 @@
     },
     {
       "path": "drive/src/Upload/UploadTaskReconciler.php",
-      "size": 3002,
+      "size": 4171,
       "active": false,
       "references": []
     },
     {
       "path": "drive/src/Upload/UploadTaskStore.php",
-      "size": 15374,
+      "size": 16942,
       "active": false,
       "references": [
         "drive/tests/upload_task_center_contract.php",
@@ -5940,7 +6342,7 @@
     },
     {
       "path": "drive/tests/file_mutation_csrf_regression.php",
-      "size": 5992,
+      "size": 6298,
       "active": false,
       "references": []
     },
@@ -5983,6 +6385,30 @@
     {
       "path": "drive/tests/idle_stop_office_regression.php",
       "size": 20886,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/image_container_policy_smoke.php",
+      "size": 1571,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/image_export_policy_smoke.php",
+      "size": 1836,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/image_format_registry_smoke.php",
+      "size": 1406,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/image_versioned_replacement_smoke.php",
+      "size": 4489,
       "active": false,
       "references": []
     },
@@ -6269,6 +6695,12 @@
       "references": []
     },
     {
+      "path": "drive/tests/node_image_capabilities_smoke.php",
+      "size": 1243,
+      "active": false,
+      "references": []
+    },
+    {
       "path": "drive/tests/node_mysql_monitor_contract_smoke.php",
       "size": 2809,
       "active": false,
@@ -6371,6 +6803,18 @@
       "references": []
     },
     {
+      "path": "drive/tests/recycle_bin_integration.php",
+      "size": 18313,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/recycle_bin_sdk_contract.php",
+      "size": 3473,
+      "active": false,
+      "references": []
+    },
+    {
       "path": "drive/tests/scoped_sync_repository_regression.php",
       "size": 3900,
       "active": false,
@@ -6450,7 +6894,13 @@
     },
     {
       "path": "drive/tests/text_editor_range_regression.php",
-      "size": 8875,
+      "size": 11987,
+      "active": false,
+      "references": []
+    },
+    {
+      "path": "drive/tests/text_editor_stream_memory.php",
+      "size": 6155,
       "active": false,
       "references": []
     },
@@ -6474,7 +6924,7 @@
     },
     {
       "path": "drive/tests/upload_task_center_contract.php",
-      "size": 6652,
+      "size": 8814,
       "active": false,
       "references": []
     },
@@ -6510,7 +6960,7 @@
     },
     {
       "path": "drive/tests/video_studio_ffmpeg_smoke.php",
-      "size": 8316,
+      "size": 8770,
       "active": false,
       "references": []
     },
@@ -6522,7 +6972,7 @@
     },
     {
       "path": "drive/tests/web_os_contract_smoke.php",
-      "size": 93294,
+      "size": 94713,
       "active": false,
       "references": []
     },
@@ -6546,7 +6996,7 @@
     },
     {
       "path": "drive/tests/web_os_multiwindow_smoke.php",
-      "size": 7189,
+      "size": 7440,
       "active": false,
       "references": []
     },
@@ -6558,7 +7008,7 @@
     },
     {
       "path": "drive/tests/web_os_remote_applications_smoke.php",
-      "size": 4636,
+      "size": 5536,
       "active": false,
       "references": []
     },
@@ -6629,6 +7079,75 @@
       "references": []
     },
     {
+      "path": "drive/text-editor/api.php",
+      "size": 553,
+      "active": false,
+      "references": [
+        "drive/src/View/FederationModerationPageRenderer.php",
+        "drive/src/View/FederationReportPageRenderer.php",
+        "drive/tests/federation_drop_contract_smoke.php",
+        "drive/tests/fresh_install_contract_smoke.php",
+        "drive/tests/notebook_contract_smoke.php",
+        "drive/tests/web_os_contract_smoke.php",
+        "drive/js/federation-drop.js",
+        "drive/js/federation-footer.js",
+        "drive/js/federation-os-admin.js",
+        "drive/js/notebook.js",
+        "drive/js/recycle-bin.js",
+        "drive/js/setup.js",
+        "drive/office-viewer/js/viewer.js",
+        "drive/text-editor/js/api.js",
+        "drive/text-editor/js/editor.js",
+        "drive/zipmanager/zipmanager.js"
+      ]
+    },
+    {
+      "path": "drive/text-editor/index.php",
+      "size": 5155,
+      "active": true,
+      "references": [
+        "drive/bloque_archivos.php",
+        "drive/bloque_carpetas.php",
+        "drive/dataword3d.php",
+        "drive/fastdrive-control.php",
+        "drive/folder-suggestions.php",
+        "drive/image-editor/index.php",
+        "drive/image-editor/picker.php",
+        "drive/mobile_capture.php",
+        "drive/notebook-api.php",
+        "drive/notebook.php",
+        "drive/office-launch.php",
+        "drive/s3.php",
+        "drive/so.php",
+        "drive/src/Http/Controller/ActivityCostController.php",
+        "drive/src/Http/Controller/AuthController.php",
+        "drive/src/Http/Controller/FederationModerationController.php",
+        "drive/src/Http/Controller/FederationOsAdminController.php",
+        "drive/src/Http/Controller/LoginErrorController.php",
+        "drive/src/Http/Controller/TextEditorController.php",
+        "drive/src/Security/SessionManager.php",
+        "drive/src/View/FederationReportPageRenderer.php",
+        "drive/tests/dataword3d_contract_smoke.php",
+        "drive/tests/index_federation_drop_smoke.php",
+        "drive/tests/mobile_capture_contract_smoke.php",
+        "drive/tests/office_dedicated_launcher_smoke.php",
+        "drive/tests/office_gateway_contract_smoke.php",
+        "drive/tests/web_os_contract_smoke.php",
+        "drive/tests/web_os_remote_applications_smoke.php",
+        "drive/three-lab/drive3d-lab.php",
+        "drive/zipmanager/index.php",
+        "drive/js/file-applications.js",
+        "drive/js/os-window-manager.js",
+        "drive/mail/js/desktop.js",
+        "drive/mail/js/mail.js",
+        "drive/tests/image_editor_layout_functional.js",
+        "drive/tests/image_original_ui_functional.js",
+        "drive/tests/mail_cloud_phase5_desktop.js",
+        "drive/tests/mail_cloud_phase5_preview.js",
+        "drive/video-studio/js/desktop.js"
+      ]
+    },
+    {
       "path": "drive/three-lab/drive3d-lab.php",
       "size": 2350,
       "active": false,
@@ -6641,6 +7160,7 @@
       "references": [
         "drive/bloque_archivos.php",
         "drive/dataword3d.php",
+        "drive/image-editor/picker.php",
         "drive/so.php",
         "drive/src/Http/Controller/Drive3dBackgroundUploadController.php",
         "drive/tests/dataword3d_contract_smoke.php",
@@ -6818,7 +7338,7 @@
     },
     {
       "path": "drive/upload/drivers/LocalPresignedPutUploader.php",
-      "size": 11004,
+      "size": 11040,
       "active": false,
       "references": [
         "drive/tests/federation_moderation_contract_smoke.php",
@@ -6895,9 +7415,10 @@
     {
       "path": "drive/validar_php.php",
       "size": 258,
-      "active": true,
+      "active": false,
       "references": [
-        "drive/editor.php"
+        "drive/editor-legacy.php",
+        "drive/text-editor/js/editor.js"
       ]
     },
     {
@@ -6961,7 +7482,7 @@
     },
     {
       "path": "drive/video-studio/index.php",
-      "size": 12066,
+      "size": 18633,
       "active": true,
       "references": [
         "drive/bloque_archivos.php",
@@ -6969,6 +7490,8 @@
         "drive/dataword3d.php",
         "drive/fastdrive-control.php",
         "drive/folder-suggestions.php",
+        "drive/image-editor/index.php",
+        "drive/image-editor/picker.php",
         "drive/mobile_capture.php",
         "drive/notebook-api.php",
         "drive/notebook.php",
@@ -6980,6 +7503,7 @@
         "drive/src/Http/Controller/FederationModerationController.php",
         "drive/src/Http/Controller/FederationOsAdminController.php",
         "drive/src/Http/Controller/LoginErrorController.php",
+        "drive/src/Http/Controller/TextEditorController.php",
         "drive/src/Security/SessionManager.php",
         "drive/src/View/FederationReportPageRenderer.php",
         "drive/tests/dataword3d_contract_smoke.php",
@@ -6988,12 +7512,15 @@
         "drive/tests/office_dedicated_launcher_smoke.php",
         "drive/tests/office_gateway_contract_smoke.php",
         "drive/tests/web_os_contract_smoke.php",
+        "drive/tests/web_os_remote_applications_smoke.php",
         "drive/three-lab/drive3d-lab.php",
         "drive/zipmanager/index.php",
         "drive/js/file-applications.js",
         "drive/js/os-window-manager.js",
         "drive/mail/js/desktop.js",
         "drive/mail/js/mail.js",
+        "drive/tests/image_editor_layout_functional.js",
+        "drive/tests/image_original_ui_functional.js",
         "drive/tests/mail_cloud_phase5_desktop.js",
         "drive/tests/mail_cloud_phase5_preview.js",
         "drive/video-studio/js/desktop.js"
@@ -7048,13 +7575,17 @@
         "drive/js/federation-footer.js",
         "drive/js/federation-os-admin.js",
         "drive/js/notebook.js",
+        "drive/js/recycle-bin.js",
         "drive/js/setup.js",
+        "drive/office-viewer/js/viewer.js",
+        "drive/text-editor/js/api.js",
+        "drive/text-editor/js/editor.js",
         "drive/zipmanager/zipmanager.js"
       ]
     },
     {
       "path": "drive/zipmanager/index.php",
-      "size": 3102,
+      "size": 3108,
       "active": true,
       "references": [
         "drive/bloque_archivos.php",
@@ -7062,6 +7593,8 @@
         "drive/dataword3d.php",
         "drive/fastdrive-control.php",
         "drive/folder-suggestions.php",
+        "drive/image-editor/index.php",
+        "drive/image-editor/picker.php",
         "drive/mobile_capture.php",
         "drive/notebook-api.php",
         "drive/notebook.php",
@@ -7073,6 +7606,7 @@
         "drive/src/Http/Controller/FederationModerationController.php",
         "drive/src/Http/Controller/FederationOsAdminController.php",
         "drive/src/Http/Controller/LoginErrorController.php",
+        "drive/src/Http/Controller/TextEditorController.php",
         "drive/src/Security/SessionManager.php",
         "drive/src/View/FederationReportPageRenderer.php",
         "drive/tests/dataword3d_contract_smoke.php",
@@ -7081,11 +7615,14 @@
         "drive/tests/office_dedicated_launcher_smoke.php",
         "drive/tests/office_gateway_contract_smoke.php",
         "drive/tests/web_os_contract_smoke.php",
+        "drive/tests/web_os_remote_applications_smoke.php",
         "drive/three-lab/drive3d-lab.php",
         "drive/js/file-applications.js",
         "drive/js/os-window-manager.js",
         "drive/mail/js/desktop.js",
         "drive/mail/js/mail.js",
+        "drive/tests/image_editor_layout_functional.js",
+        "drive/tests/image_original_ui_functional.js",
         "drive/tests/mail_cloud_phase5_desktop.js",
         "drive/tests/mail_cloud_phase5_preview.js",
         "drive/video-studio/js/desktop.js"

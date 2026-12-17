@@ -1,11 +1,11 @@
-import { MiB, byteLength, readBlock, saveDocument } from './api.js';
+import { EditorApi, MiB, byteLength } from './api.js';
 
 const MAX_TABS = 6;
 const DRAFT_BYTES = 4 * MiB;
 const HISTORY_BYTES = 2 * MiB;
 const textSize = patches => patches.length ? byteLength(JSON.stringify(patches)) : 0;
 
-export class EditorDocuments {
+class EditorDocuments {
     constructor(editor, change, status) {
         this.editor = editor;
         this.change = change;
@@ -45,7 +45,7 @@ export class EditorDocuments {
         this.status('Cargando bloque…');
         try {
             const identity = reload ? null : doc.page;
-            const data = await readBlock({ key: doc.key, page: identity, encoding,
+            const data = await EditorApi.readBlock({ key: doc.key, page: identity, encoding,
                 detected: encoding === doc.encoding && !reload ? doc.detected : '' }, block, controller.signal);
             if (this.loading !== controller) return;
             const info = data.paginacion;
@@ -173,7 +173,7 @@ export class EditorDocuments {
         this.change();
         this.status('Guardando…');
         try {
-            const result = await saveDocument(doc, patches || (doc ? this.allPatches(doc) : []), alternate || {});
+            const result = await EditorApi.saveDocument(doc, patches || (doc ? this.allPatches(doc) : []), alternate || {});
             if (!result.id || !result.key_s3 || (!alternate && !result.etag)) {
                 throw new Error('El servidor no confirmó el guardado. Verifica la versión antes de repetir la operación.');
             }
@@ -223,3 +223,5 @@ export class EditorDocuments {
         return true;
     }
 }
+
+export { EditorDocuments };

@@ -25,6 +25,7 @@ namespace Aws\S3 {
         public string $content = '';
         public string $etag = '"initial"';
         public string $version = 'v1';
+        public string $versioning = 'Enabled';
         public bool $race = false;
         public bool $raceOnPut = false;
         public ?array $lastPut = null;
@@ -41,6 +42,7 @@ namespace Aws\S3 {
             $body = substr($this->content, (int)$bounds[1], (int)$bounds[2] - (int)$bounds[1] + 1);
             return ['Body' => $body, 'ContentLength' => strlen($body), 'VersionId' => $this->version];
         }
+        public function getBucketVersioning(array $request): array { return ['Status' => $this->versioning]; }
         public function getObjectTagging(array $request): array {
             return ['TagSet' => [['Key' => 'fixture', 'Value' => 'tag value']]];
         }
@@ -169,6 +171,10 @@ namespace {
     errorCode(fn() => $service->savePatches(3, $key, $before, [$patch(4, 6, ''), $patch(5, 7, '')]), 422);
     errorCode(fn() => $service->savePatches(7, $key, $before, [$patch(4, 6, '')]), 403);
     $changes = [$patch(4, 6, '👋'), $patch($unit - 1, $unit + 3, "ñ\n"), $patch(strlen($original), strlen($original), '!')];
+    $s3->versioning = 'Suspended';
+    errorCode(fn() => $service->savePatches(3, $key, $before, $changes), 422);
+    check($s3->content === $original, 'Suspended versioning prevents overwrite');
+    $s3->versioning = 'Enabled';
     $s3->raceOnPut = true;
     errorCode(fn() => $service->savePatches(3, $key, $before, $changes), 409);
     check($s3->content === $original && $locator->size === null, 'Failure retains original and catalog');

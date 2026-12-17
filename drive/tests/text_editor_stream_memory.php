@@ -37,6 +37,7 @@ namespace Aws\S3 {
             return $meta + ['Body' => new FixtureBody($stream)];
         }
 
+        public function getBucketVersioning(array $request): array { return ['Status' => 'Enabled']; }
         public function getObjectTagging(array $args): array { return ['TagSet' => []]; }
         public function putObject(array $args): array
         {

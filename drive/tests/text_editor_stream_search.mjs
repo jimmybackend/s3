@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { literalMatches, scanDocument } from '../text-editor/js/search.js';
+import { DocumentSearch } from '../text-editor/js/search.js';
+
+const { literalMatches, scanDocument } = DocumentSearch;
 
 const blocks = ['\uFEFFZoo\r\nEste texto salta: fó', 'rmula Árbol\r\nFÓRMULA fórmula1 \r\n', 'última línea\n'];
 const whole = { whole: true, caseSensitive: false };

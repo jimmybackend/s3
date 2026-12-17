@@ -174,6 +174,9 @@ final class TextFileService
             throw new RuntimeException('El archivo cambió. Se conservaron tus cambios en esta pestaña.', 409);
         }
 
+        if ($publishCopy === null && ($this->s3->getBucketVersioning(['Bucket' => $this->bucket])['Status'] ?? '') !== 'Enabled') {
+            throw new RuntimeException('El bucket requiere versionado activo para guardar sobre el original. Usa Guardar como.', 422);
+        }
         if (!empty($head['ContentEncoding'])) {
             throw new RuntimeException('El objeto tiene una codificación de transporte. Está disponible para solo lectura.', 422);
         }
@@ -251,8 +254,9 @@ final class TextFileService
             }
             if ($tags !== []) $upload['Tagging'] = http_build_query($tags, '', '&', PHP_QUERY_RFC3986);
             $written = $this->s3->putObject($upload);
-            if (empty($written['ETag']) || ($written['ChecksumSHA256'] ?? null) !== $upload['ChecksumSHA256']) {
-                throw new RuntimeException('S3 no confirmó la huella de la escritura. Revisa la versión actual antes de reintentar.');
+            if (empty($written['ETag']) || empty($written['VersionId']) || $written['VersionId'] === 'null'
+                || ($written['ChecksumSHA256'] ?? null) !== $upload['ChecksumSHA256']) {
+                throw new RuntimeException('S3 no confirmó la huella y la nueva versión. Revisa la versión actual antes de reintentar.');
             }
         } catch (S3Exception $error) {
             if (in_array($error->getStatusCode(), [404, 409, 412], true)) {
@@ -332,7 +336,7 @@ final class TextFileService
     private function validateKey(string $key): string
     {
         if ($key === '' || strlen($key) > 1024 || str_starts_with($key, '/')
-            || str_contains($key, '\\') || preg_match('~(?:^|/)\.{1,2}(?:/|$)|[\x00-\x1f\x7f]~', $key)) {
+            || str_contains($key, '\\') || str_contains($key, '//') || preg_match('~(?:^|/)\.{1,2}(?:/|$)|[\x00-\x1f\x7f]~', $key)) {
             throw new RuntimeException('Clave de archivo inválida.', 400);
         }
         return $key;

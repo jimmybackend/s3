@@ -81,12 +81,16 @@ final class FileRecordLocator
         try {
             return $operation();
         } finally {
-            $stmt = $this->db->prepare('SELECT RELEASE_LOCK(?)');
-            $stmt->bind_param('s', $lock);
             try {
-                $stmt->execute();
-            } finally {
-                $stmt->close();
+                $stmt = $this->db->prepare('SELECT RELEASE_LOCK(?)');
+                $stmt->bind_param('s', $lock);
+                try {
+                    $stmt->execute();
+                } finally {
+                    $stmt->close();
+                }
+            } catch (\Throwable) {
+                error_log('[ArcadeCloud text editor] No se liberó el bloqueo mediante la conexión actual.');
             }
         }
     }

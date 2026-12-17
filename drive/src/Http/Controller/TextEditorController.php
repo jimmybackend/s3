@@ -8,12 +8,25 @@ use ArcadeCloud\Drive\Application\NativeDriveService;
 use ArcadeCloud\Drive\Application\PhpLintService;
 use ArcadeCloud\Drive\Application\TextFileService;
 use ArcadeCloud\Drive\Http\JsonResponse;
+use ArcadeCloud\Drive\Http\Request;
 use RuntimeException;
 use Throwable;
 
 final class TextEditorController extends AbstractJsonController
 {
     public const SESSION_TOKEN = 'text_editor_csrf';
+
+    public static function redirect(Request $request): never
+    {
+        $query = [];
+        foreach (['archivo', 'ventana', 'ruta'] as $parameter) {
+            $value = $request->queryString($parameter);
+            if ($value !== '' && strlen($value) <= 1024) $query[$parameter] = $value;
+        }
+        header('Cache-Control: private, no-store');
+        header('Location: text-editor/index.php' . ($query ? '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986) : ''), true, 302);
+        exit;
+    }
 
     public function read(): never
     {

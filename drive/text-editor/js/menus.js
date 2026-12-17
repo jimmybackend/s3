@@ -51,53 +51,57 @@ const icons = [
     ['fullscreen', 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6']
 ];
 
-export function node(tag, text = '', props = {}) {
-    const element = document.createElement(tag);
-    element.textContent = text;
-    return Object.assign(element, props);
+class EditorMenus {
+    static node(tag, text = '', props = {}) {
+        const element = document.createElement(tag);
+        element.textContent = text;
+        return Object.assign(element, props);
+    }
+
+    static mountMenus(top, toolbar) {
+        const labels = new Map();
+        for (const [label, items] of menus) {
+            const menu = EditorMenus.node('details');
+            const list = EditorMenus.node('div', '', { className: 'menu-items' });
+            for (const [name, text] of items) {
+                const button = EditorMenus.node('button', text, { type: 'button' });
+                button.dataset.action = name;
+                labels.set(name, text);
+                list.append(button);
+            }
+            menu.append(EditorMenus.node('summary', label), list);
+            top.append(menu);
+        }
+        for (const [action, path] of icons) {
+            const title = labels.get(action) || (action === 'theme' ? 'Cambiar tema' : 'Validar sintaxis');
+            const button = EditorMenus.node('button', '', { title, type: 'button' });
+            button.setAttribute('aria-label', title);
+            button.dataset.action = action;
+            if (!['new', 'open', 'save', 'find', 'fullscreen'].includes(action)) button.dataset.secondary = '';
+            // The paths are static icons owned by the application.
+            button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg>';
+            toolbar.append(button);
+        }
+        top.addEventListener('toggle', event => {
+            if (!event.target.open) return;
+            top.querySelectorAll('details[open]').forEach(menu => { if (menu !== event.target) menu.open = false; });
+            const list = event.target.lastElementChild;
+            const overflow = list.getBoundingClientRect().right - window.innerWidth + 6;
+            list.style.transform = overflow > 0 ? `translateX(-${overflow}px)` : '';
+        }, true);
+        document.addEventListener('click', event => {
+            if (event.target.closest('#menus summary')) return;
+            top.querySelectorAll('details[open]').forEach(menu => { menu.open = false; });
+        });
+        top.addEventListener('keydown', event => {
+            if (event.key !== 'Escape') return;
+            const current = event.target.closest('details');
+            if (current) {
+                current.open = false;
+                current.querySelector('summary').focus();
+            }
+        });
+    }
 }
 
-export function mountMenus(top, toolbar) {
-    const labels = new Map();
-    for (const [label, items] of menus) {
-        const menu = node('details');
-        const list = node('div', '', { className: 'menu-items' });
-        for (const [name, text] of items) {
-            const button = node('button', text, { type: 'button' });
-            button.dataset.action = name;
-            labels.set(name, text);
-            list.append(button);
-        }
-        menu.append(node('summary', label), list);
-        top.append(menu);
-    }
-    for (const [action, path] of icons) {
-        const title = labels.get(action) || (action === 'theme' ? 'Cambiar tema' : 'Validar sintaxis');
-        const button = node('button', '', { title, type: 'button' });
-        button.setAttribute('aria-label', title);
-        button.dataset.action = action;
-        if (!['new', 'open', 'save', 'find', 'fullscreen'].includes(action)) button.dataset.secondary = '';
-        // The paths are static icons owned by the application.
-        button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg>';
-        toolbar.append(button);
-    }
-    top.addEventListener('toggle', event => {
-        if (!event.target.open) return;
-        top.querySelectorAll('details[open]').forEach(menu => { if (menu !== event.target) menu.open = false; });
-        const list = event.target.lastElementChild;
-        const overflow = list.getBoundingClientRect().right - window.innerWidth + 6;
-        list.style.transform = overflow > 0 ? `translateX(-${overflow}px)` : '';
-    }, true);
-    document.addEventListener('click', event => {
-        if (event.target.closest('#menus summary')) return;
-        top.querySelectorAll('details[open]').forEach(menu => { menu.open = false; });
-    });
-    top.addEventListener('keydown', event => {
-        if (event.key !== 'Escape') return;
-        const current = event.target.closest('details');
-        if (current) {
-            current.open = false;
-            current.querySelector('summary').focus();
-        }
-    });
-}
+export { EditorMenus };

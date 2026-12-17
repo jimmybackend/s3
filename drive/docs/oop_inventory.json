@@ -1,17 +1,17 @@
 {
   "summary": {
-    "php_total": 837,
-    "php_class_modules": 470,
+    "php_total": 879,
+    "php_class_modules": 488,
     "php_needs_migration": 0,
-    "php_tests": 157,
-    "js_total": 120,
-    "js_class_modules": 107,
+    "php_tests": 165,
+    "js_total": 148,
+    "js_class_modules": 131,
     "js_needs_migration": 0,
-    "js_tests": 19,
+    "js_tests": 27,
     "js_compatibility_facades": 8,
-    "ajax_clients": 74,
-    "ajax_calls": 146,
-    "json_total": 10,
+    "ajax_clients": 78,
+    "ajax_calls": 156,
+    "json_total": 13,
     "json_invalid": 0
   },
   "php": [
@@ -588,6 +588,51 @@
       "issues": []
     },
     {
+      "path": "drive/bin/recycle_bin_expiry.php",
+      "lines": 16,
+      "kind": "thin cli entrypoint",
+      "classes": 0,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": true,
+      "html": false,
+      "namespace": false,
+      "issues": []
+    },
+    {
+      "path": "drive/bin/recycle_bin_preflight.php",
+      "lines": 62,
+      "kind": "thin cli entrypoint",
+      "classes": 0,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": true,
+      "s3": false,
+      "bootstrap": true,
+      "html": false,
+      "namespace": false,
+      "issues": []
+    },
+    {
+      "path": "drive/bin/recycle_bin_worker.php",
+      "lines": 36,
+      "kind": "thin cli entrypoint",
+      "classes": 0,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": true,
+      "html": false,
+      "namespace": false,
+      "issues": []
+    },
+    {
       "path": "drive/bin/server_maintenance_worker.php",
       "lines": 7,
       "kind": "thin cli entrypoint",
@@ -739,7 +784,7 @@
     },
     {
       "path": "drive/bloque_archivos.php",
-      "lines": 727,
+      "lines": 741,
       "kind": "view/entrypoint",
       "classes": 0,
       "functions": [],
@@ -882,7 +927,7 @@
     },
     {
       "path": "drive/dataword3d.php",
-      "lines": 564,
+      "lines": 569,
       "kind": "view/entrypoint",
       "classes": 0,
       "functions": [],
@@ -1037,8 +1082,8 @@
       "issues": []
     },
     {
-      "path": "drive/editor.php",
-      "lines": 755,
+      "path": "drive/editor-legacy.php",
+      "lines": 757,
       "kind": "view/entrypoint",
       "classes": 0,
       "functions": [],
@@ -1050,6 +1095,21 @@
       "s3": false,
       "bootstrap": false,
       "html": true,
+      "namespace": false,
+      "issues": []
+    },
+    {
+      "path": "drive/editor.php",
+      "lines": 8,
+      "kind": "thin endpoint",
+      "classes": 0,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": true,
+      "html": false,
       "namespace": false,
       "issues": []
     },
@@ -1839,6 +1899,87 @@
       "issues": []
     },
     {
+      "path": "drive/image-editor/folders.php",
+      "lines": 22,
+      "kind": "thin endpoint",
+      "classes": 0,
+      "functions": [],
+      "session": false,
+      "superglobals": [
+        "GET"
+      ],
+      "db": false,
+      "s3": false,
+      "bootstrap": true,
+      "html": false,
+      "namespace": false,
+      "issues": []
+    },
+    {
+      "path": "drive/image-editor/index.php",
+      "lines": 29,
+      "kind": "view/entrypoint",
+      "classes": 0,
+      "functions": [],
+      "session": false,
+      "superglobals": [
+        "GET"
+      ],
+      "db": false,
+      "s3": false,
+      "bootstrap": true,
+      "html": true,
+      "namespace": false,
+      "issues": []
+    },
+    {
+      "path": "drive/image-editor/picker.php",
+      "lines": 70,
+      "kind": "view/entrypoint",
+      "classes": 0,
+      "functions": [],
+      "session": false,
+      "superglobals": [
+        "GET"
+      ],
+      "db": true,
+      "s3": false,
+      "bootstrap": true,
+      "html": true,
+      "namespace": false,
+      "issues": []
+    },
+    {
+      "path": "drive/image-editor/save.php",
+      "lines": 8,
+      "kind": "thin endpoint",
+      "classes": 0,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": true,
+      "html": false,
+      "namespace": false,
+      "issues": []
+    },
+    {
+      "path": "drive/image-editor/source.php",
+      "lines": 8,
+      "kind": "thin endpoint",
+      "classes": 0,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": true,
+      "html": false,
+      "namespace": false,
+      "issues": []
+    },
+    {
       "path": "drive/image-rotate.php",
       "lines": 10,
       "kind": "thin endpoint",
@@ -2446,6 +2587,53 @@
       "issues": []
     },
     {
+      "path": "drive/office-viewer/api.php",
+      "lines": 10,
+      "kind": "thin endpoint",
+      "classes": 0,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": true,
+      "html": false,
+      "namespace": false,
+      "issues": []
+    },
+    {
+      "path": "drive/office-viewer/index.php",
+      "lines": 91,
+      "kind": "view/entrypoint",
+      "classes": 0,
+      "functions": [],
+      "session": false,
+      "superglobals": [
+        "GET"
+      ],
+      "db": false,
+      "s3": false,
+      "bootstrap": true,
+      "html": true,
+      "namespace": false,
+      "issues": []
+    },
+    {
+      "path": "drive/office-viewer/worker.php",
+      "lines": 11,
+      "kind": "thin endpoint",
+      "classes": 0,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": false,
+      "issues": []
+    },
+    {
       "path": "drive/os-preferences.php",
       "lines": 7,
       "kind": "thin endpoint",
@@ -2611,6 +2799,36 @@
       "issues": []
     },
     {
+      "path": "drive/recycle-bin-api.php",
+      "lines": 10,
+      "kind": "thin endpoint",
+      "classes": 0,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": true,
+      "html": false,
+      "namespace": false,
+      "issues": []
+    },
+    {
+      "path": "drive/recycle-bin.php",
+      "lines": 114,
+      "kind": "view/entrypoint",
+      "classes": 0,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": true,
+      "html": true,
+      "namespace": false,
+      "issues": []
+    },
+    {
       "path": "drive/rekognition_labels.php",
       "lines": 8,
       "kind": "thin endpoint",
@@ -2672,7 +2890,7 @@
     },
     {
       "path": "drive/s3.php",
-      "lines": 2372,
+      "lines": 2376,
       "kind": "view/entrypoint",
       "classes": 0,
       "functions": [],
@@ -2767,7 +2985,7 @@
     },
     {
       "path": "drive/so.php",
-      "lines": 2434,
+      "lines": 2511,
       "kind": "view/entrypoint",
       "classes": 0,
       "functions": [],
@@ -3014,7 +3232,7 @@
     },
     {
       "path": "drive/src/Admin/ManagedRuntimeEnvironment.php",
-      "lines": 380,
+      "lines": 389,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -3091,7 +3309,7 @@
     },
     {
       "path": "drive/src/Admin/ServerMaintenanceJobStore.php",
-      "lines": 186,
+      "lines": 191,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -3183,7 +3401,7 @@
     },
     {
       "path": "drive/src/Application/BackgroundWorkerLauncher.php",
-      "lines": 125,
+      "lines": 133,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -3243,7 +3461,7 @@
     },
     {
       "path": "drive/src/Application/FileAccessService.php",
-      "lines": 123,
+      "lines": 133,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -3288,7 +3506,7 @@
     },
     {
       "path": "drive/src/Application/FileMutationService.php",
-      "lines": 210,
+      "lines": 223,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -3348,7 +3566,7 @@
     },
     {
       "path": "drive/src/Application/FolderMutationService.php",
-      "lines": 363,
+      "lines": 367,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -3422,8 +3640,23 @@
       "issues": []
     },
     {
+      "path": "drive/src/Application/OfficeViewerPolicy.php",
+      "lines": 52,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
       "path": "drive/src/Application/PhpLintService.php",
-      "lines": 70,
+      "lines": 75,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -3467,8 +3700,23 @@
       "issues": []
     },
     {
+      "path": "drive/src/Application/TextFileReconstruction.php",
+      "lines": 78,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
       "path": "drive/src/Application/TextFileService.php",
-      "lines": 337,
+      "lines": 413,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -3922,7 +4170,7 @@
     },
     {
       "path": "drive/src/Aws/FileRecordLocator.php",
-      "lines": 87,
+      "lines": 150,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -3937,7 +4185,7 @@
     },
     {
       "path": "drive/src/Aws/FolderTextractJobStore.php",
-      "lines": 143,
+      "lines": 148,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -4207,7 +4455,7 @@
     },
     {
       "path": "drive/src/Console/MediaProcessingWorkerCommand.php",
-      "lines": 1272,
+      "lines": 1279,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -4312,7 +4560,7 @@
     },
     {
       "path": "drive/src/Core/DriveApplication.php",
-      "lines": 504,
+      "lines": 531,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -5572,7 +5820,7 @@
     },
     {
       "path": "drive/src/Http/Controller/BackgroundTaskController.php",
-      "lines": 1178,
+      "lines": 1208,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -5889,7 +6137,7 @@
     },
     {
       "path": "drive/src/Http/Controller/FileMutationController.php",
-      "lines": 128,
+      "lines": 150,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -5964,7 +6212,7 @@
     },
     {
       "path": "drive/src/Http/Controller/FolderMutationController.php",
-      "lines": 207,
+      "lines": 219,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -5980,6 +6228,36 @@
     {
       "path": "drive/src/Http/Controller/FolderQueryController.php",
       "lines": 30,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
+      "path": "drive/src/Http/Controller/ImageEditorSaveController.php",
+      "lines": 82,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
+      "path": "drive/src/Http/Controller/ImageEditorSourceController.php",
+      "lines": 66,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -6090,7 +6368,7 @@
     },
     {
       "path": "drive/src/Http/Controller/MediaProcessingController.php",
-      "lines": 98,
+      "lines": 112,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -6172,6 +6450,36 @@
       "session": false,
       "superglobals": [],
       "db": true,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
+      "path": "drive/src/Http/Controller/OfficeViewerController.php",
+      "lines": 118,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
+      "path": "drive/src/Http/Controller/OfficeViewerWorkerController.php",
+      "lines": 30,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
       "s3": false,
       "bootstrap": false,
       "html": false,
@@ -6271,6 +6579,21 @@
       "issues": []
     },
     {
+      "path": "drive/src/Http/Controller/RecycleBinController.php",
+      "lines": 105,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
       "path": "drive/src/Http/Controller/ServerConsoleController.php",
       "lines": 72,
       "kind": "class/module",
@@ -6347,7 +6670,7 @@
     },
     {
       "path": "drive/src/Http/Controller/TextEditorController.php",
-      "lines": 118,
+      "lines": 269,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -7837,6 +8160,96 @@
       "issues": []
     },
     {
+      "path": "drive/src/Media/ImageEditor/ImageContainerPolicy.php",
+      "lines": 57,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
+      "path": "drive/src/Media/ImageEditor/ImageExportPolicy.php",
+      "lines": 65,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
+      "path": "drive/src/Media/ImageEditor/ImageFormatRegistry.php",
+      "lines": 71,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
+      "path": "drive/src/Media/ImageEditor/ImageRecoveryRepository.php",
+      "lines": 64,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": true,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
+      "path": "drive/src/Media/ImageEditor/ImageReplacementCoordinator.php",
+      "lines": 152,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": true,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
+      "path": "drive/src/Media/ImageEditor/ImageVersionedReplacement.php",
+      "lines": 71,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
       "path": "drive/src/Media/MediaPlaylistRepository.php",
       "lines": 49,
       "kind": "class/module",
@@ -7868,7 +8281,7 @@
     },
     {
       "path": "drive/src/Media/MediaProcessingJobRepository.php",
-      "lines": 487,
+      "lines": 498,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -7988,7 +8401,7 @@
     },
     {
       "path": "drive/src/Media/VideoStudioPlan.php",
-      "lines": 173,
+      "lines": 200,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -8244,6 +8657,66 @@
     {
       "path": "drive/src/Office/OfficeWorkstationClient.php",
       "lines": 178,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
+      "path": "drive/src/RecycleBin/RecycleBinException.php",
+      "lines": 9,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
+      "path": "drive/src/RecycleBin/RecycleBinService.php",
+      "lines": 578,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
+      "path": "drive/src/RecycleBin/RecycleCatalog.php",
+      "lines": 171,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": true,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
+      "path": "drive/src/RecycleBin/VersionedObjects.php",
+      "lines": 147,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -8780,7 +9253,7 @@
     },
     {
       "path": "drive/src/Storage/MoveJobStore.php",
-      "lines": 335,
+      "lines": 340,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -8795,7 +9268,7 @@
     },
     {
       "path": "drive/src/Storage/S3ObjectCopyService.php",
-      "lines": 54,
+      "lines": 74,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -8810,7 +9283,7 @@
     },
     {
       "path": "drive/src/Storage/StorageObjectNameCodec.php",
-      "lines": 117,
+      "lines": 123,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -8825,7 +9298,7 @@
     },
     {
       "path": "drive/src/Storage/StorageUsageService.php",
-      "lines": 103,
+      "lines": 119,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -8900,7 +9373,7 @@
     },
     {
       "path": "drive/src/Sync/SyncJobStore.php",
-      "lines": 282,
+      "lines": 287,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -9049,6 +9522,21 @@
       "issues": []
     },
     {
+      "path": "drive/src/System/NodeImageCapabilityService.php",
+      "lines": 57,
+      "kind": "class/module",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
       "path": "drive/src/System/NodeOperationCounts.php",
       "lines": 113,
       "kind": "class/module",
@@ -9110,7 +9598,7 @@
     },
     {
       "path": "drive/src/System/NodeRuntimeStatusService.php",
-      "lines": 578,
+      "lines": 579,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -9275,7 +9763,7 @@
     },
     {
       "path": "drive/src/Upload/SingleUploadService.php",
-      "lines": 143,
+      "lines": 153,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -9320,7 +9808,7 @@
     },
     {
       "path": "drive/src/Upload/UploadTaskReconciler.php",
-      "lines": 78,
+      "lines": 107,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -9335,7 +9823,7 @@
     },
     {
       "path": "drive/src/Upload/UploadTaskStore.php",
-      "lines": 346,
+      "lines": 386,
       "kind": "class/module",
       "classes": 1,
       "functions": [],
@@ -10421,7 +10909,7 @@
     },
     {
       "path": "drive/tests/file_mutation_csrf_regression.php",
-      "lines": 97,
+      "lines": 101,
       "kind": "test script",
       "classes": 2,
       "functions": [
@@ -10549,6 +11037,66 @@
       "bootstrap": false,
       "html": false,
       "namespace": false,
+      "issues": []
+    },
+    {
+      "path": "drive/tests/image_container_policy_smoke.php",
+      "lines": 30,
+      "kind": "test script",
+      "classes": 0,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": false,
+      "issues": []
+    },
+    {
+      "path": "drive/tests/image_export_policy_smoke.php",
+      "lines": 33,
+      "kind": "test script",
+      "classes": 0,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": false,
+      "issues": []
+    },
+    {
+      "path": "drive/tests/image_format_registry_smoke.php",
+      "lines": 28,
+      "kind": "test script",
+      "classes": 0,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": false,
+      "issues": []
+    },
+    {
+      "path": "drive/tests/image_versioned_replacement_smoke.php",
+      "lines": 68,
+      "kind": "test script",
+      "classes": 1,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
       "issues": []
     },
     {
@@ -11358,6 +11906,23 @@
       "issues": []
     },
     {
+      "path": "drive/tests/node_image_capabilities_smoke.php",
+      "lines": 16,
+      "kind": "test script",
+      "classes": 0,
+      "functions": [
+        "check"
+      ],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": false,
+      "issues": []
+    },
+    {
       "path": "drive/tests/node_mysql_monitor_contract_smoke.php",
       "lines": 49,
       "kind": "test script",
@@ -11623,6 +12188,43 @@
       "issues": []
     },
     {
+      "path": "drive/tests/recycle_bin_integration.php",
+      "lines": 351,
+      "kind": "test script",
+      "classes": 4,
+      "functions": [
+        "check",
+        "fixtureFile",
+        "fixtureFolder",
+        "complete"
+      ],
+      "session": true,
+      "superglobals": [
+        "SESSION"
+      ],
+      "db": true,
+      "s3": true,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
+      "path": "drive/tests/recycle_bin_sdk_contract.php",
+      "lines": 72,
+      "kind": "test script",
+      "classes": 0,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": false,
+      "issues": []
+    },
+    {
       "path": "drive/tests/scoped_sync_repository_regression.php",
       "lines": 96,
       "kind": "test script",
@@ -11834,13 +12436,28 @@
     },
     {
       "path": "drive/tests/text_editor_range_regression.php",
-      "lines": 157,
+      "lines": 205,
       "kind": "test script",
-      "classes": 3,
+      "classes": 4,
       "functions": [
         "check",
         "errorCode"
       ],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": false,
+      "html": false,
+      "namespace": true,
+      "issues": []
+    },
+    {
+      "path": "drive/tests/text_editor_stream_memory.php",
+      "lines": 138,
+      "kind": "test script",
+      "classes": 3,
+      "functions": [],
       "session": false,
       "superglobals": [],
       "db": false,
@@ -11903,7 +12520,7 @@
     },
     {
       "path": "drive/tests/upload_task_center_contract.php",
-      "lines": 115,
+      "lines": 145,
       "kind": "test script",
       "classes": 0,
       "functions": [
@@ -11997,7 +12614,7 @@
     },
     {
       "path": "drive/tests/video_studio_ffmpeg_smoke.php",
-      "lines": 111,
+      "lines": 115,
       "kind": "test script",
       "classes": 0,
       "functions": [
@@ -12031,7 +12648,7 @@
     },
     {
       "path": "drive/tests/web_os_contract_smoke.php",
-      "lines": 730,
+      "lines": 735,
       "kind": "test script",
       "classes": 0,
       "functions": [
@@ -12093,7 +12710,7 @@
     },
     {
       "path": "drive/tests/web_os_multiwindow_smoke.php",
-      "lines": 64,
+      "lines": 66,
       "kind": "test script",
       "classes": 0,
       "functions": [],
@@ -12123,7 +12740,7 @@
     },
     {
       "path": "drive/tests/web_os_remote_applications_smoke.php",
-      "lines": 69,
+      "lines": 74,
       "kind": "test script",
       "classes": 0,
       "functions": [],
@@ -12315,6 +12932,38 @@
       "s3": false,
       "bootstrap": false,
       "html": false,
+      "namespace": false,
+      "issues": []
+    },
+    {
+      "path": "drive/text-editor/api.php",
+      "lines": 14,
+      "kind": "thin endpoint",
+      "classes": 0,
+      "functions": [],
+      "session": false,
+      "superglobals": [],
+      "db": false,
+      "s3": false,
+      "bootstrap": true,
+      "html": false,
+      "namespace": false,
+      "issues": []
+    },
+    {
+      "path": "drive/text-editor/index.php",
+      "lines": 94,
+      "kind": "view/entrypoint",
+      "classes": 0,
+      "functions": [],
+      "session": false,
+      "superglobals": [
+        "GET"
+      ],
+      "db": false,
+      "s3": false,
+      "bootstrap": true,
+      "html": true,
       "namespace": false,
       "issues": []
     },
@@ -12791,7 +13440,7 @@
     },
     {
       "path": "drive/video-studio/index.php",
-      "lines": 45,
+      "lines": 43,
       "kind": "view/entrypoint",
       "classes": 0,
       "functions": [],
@@ -12950,6 +13599,165 @@
       "window_assign": [
         "__arcadecloudAudioDiagnostics",
         "__arcadecloudAudioInstalled"
+      ],
+      "window_func": [],
+      "top_vars": [],
+      "iife": false,
+      "ajax": {
+        "fetch": 0,
+        "xhr": 0,
+        "jquery": 0,
+        "json_consumers": 0,
+        "response_checks": 0
+      },
+      "issues": []
+    },
+    {
+      "path": "drive/image-editor/image-adjustments.js",
+      "lines": 83,
+      "kind": "class/module",
+      "classes": [
+        "ArcadeCloudImageAdjustments"
+      ],
+      "functions": [],
+      "window_assign": [
+        "ArcadeCloudImageAdjustments"
+      ],
+      "window_func": [],
+      "top_vars": [],
+      "iife": false,
+      "ajax": {
+        "fetch": 0,
+        "xhr": 0,
+        "jquery": 0,
+        "json_consumers": 0,
+        "response_checks": 0
+      },
+      "issues": []
+    },
+    {
+      "path": "drive/image-editor/image-canvas.js",
+      "lines": 112,
+      "kind": "class/module",
+      "classes": [
+        "ArcadeCloudImageCanvas"
+      ],
+      "functions": [],
+      "window_assign": [
+        "ArcadeCloudImageCanvas"
+      ],
+      "window_func": [],
+      "top_vars": [],
+      "iife": false,
+      "ajax": {
+        "fetch": 0,
+        "xhr": 0,
+        "jquery": 0,
+        "json_consumers": 0,
+        "response_checks": 0
+      },
+      "issues": []
+    },
+    {
+      "path": "drive/image-editor/image-drawing.js",
+      "lines": 37,
+      "kind": "class/module",
+      "classes": [
+        "ArcadeCloudImageDrawing"
+      ],
+      "functions": [],
+      "window_assign": [
+        "ArcadeCloudImageDrawing"
+      ],
+      "window_func": [],
+      "top_vars": [],
+      "iife": false,
+      "ajax": {
+        "fetch": 0,
+        "xhr": 0,
+        "jquery": 0,
+        "json_consumers": 0,
+        "response_checks": 0
+      },
+      "issues": []
+    },
+    {
+      "path": "drive/image-editor/image-editor.js",
+      "lines": 449,
+      "kind": "class/module",
+      "classes": [
+        "ArcadeCloudImageEditor"
+      ],
+      "functions": [],
+      "window_assign": [],
+      "window_func": [],
+      "top_vars": [],
+      "iife": false,
+      "ajax": {
+        "fetch": 4,
+        "xhr": 0,
+        "jquery": 0,
+        "json_consumers": 3,
+        "response_checks": 18
+      },
+      "issues": []
+    },
+    {
+      "path": "drive/image-editor/image-export.js",
+      "lines": 24,
+      "kind": "class/module",
+      "classes": [
+        "ArcadeCloudImageExport"
+      ],
+      "functions": [],
+      "window_assign": [
+        "ArcadeCloudImageExport"
+      ],
+      "window_func": [],
+      "top_vars": [],
+      "iife": false,
+      "ajax": {
+        "fetch": 0,
+        "xhr": 0,
+        "jquery": 0,
+        "json_consumers": 0,
+        "response_checks": 0
+      },
+      "issues": []
+    },
+    {
+      "path": "drive/image-editor/image-history.js",
+      "lines": 72,
+      "kind": "class/module",
+      "classes": [
+        "ArcadeCloudImageHistory"
+      ],
+      "functions": [],
+      "window_assign": [
+        "ArcadeCloudImageHistory"
+      ],
+      "window_func": [],
+      "top_vars": [],
+      "iife": false,
+      "ajax": {
+        "fetch": 0,
+        "xhr": 0,
+        "jquery": 0,
+        "json_consumers": 0,
+        "response_checks": 0
+      },
+      "issues": []
+    },
+    {
+      "path": "drive/image-editor/image-shapes.js",
+      "lines": 56,
+      "kind": "class/module",
+      "classes": [
+        "ArcadeCloudImageShapes"
+      ],
+      "functions": [],
+      "window_assign": [
+        "ArcadeCloudImageShapes"
       ],
       "window_func": [],
       "top_vars": [],
@@ -13186,7 +13994,7 @@
     },
     {
       "path": "drive/js/background-tasks.js",
-      "lines": 1553,
+      "lines": 1575,
       "kind": "class/module",
       "classes": [
         "BackgroundTaskCenter"
@@ -13206,7 +14014,7 @@
         "xhr": 0,
         "jquery": 0,
         "json_consumers": 0,
-        "response_checks": 20
+        "response_checks": 22
       },
       "issues": []
     },
@@ -13292,7 +14100,7 @@
     },
     {
       "path": "drive/js/dataword3d.js",
-      "lines": 2107,
+      "lines": 2117,
       "kind": "class/module",
       "classes": [
         "ArcadeCloudDrive3D"
@@ -13357,7 +14165,7 @@
     },
     {
       "path": "drive/js/desktop-shell.js",
-      "lines": 238,
+      "lines": 281,
       "kind": "class/module",
       "classes": [
         "ArcadeCloudDesktopShell"
@@ -13380,7 +14188,7 @@
     },
     {
       "path": "drive/js/drive3d-actions.js",
-      "lines": 191,
+      "lines": 215,
       "kind": "class/module",
       "classes": [
         "Drive3DActions"
@@ -13399,11 +14207,11 @@
       "top_vars": [],
       "iife": false,
       "ajax": {
-        "fetch": 1,
+        "fetch": 2,
         "xhr": 0,
         "jquery": 0,
-        "json_consumers": 1,
-        "response_checks": 2
+        "json_consumers": 2,
+        "response_checks": 4
       },
       "issues": []
     },
@@ -13520,7 +14328,7 @@
     },
     {
       "path": "drive/js/editor-mobile-selection.js",
-      "lines": 210,
+      "lines": 213,
       "kind": "class/module",
       "classes": [
         "ArcadeCloudMobileEditorSelection"
@@ -13543,7 +14351,7 @@
     },
     {
       "path": "drive/js/editor-range-draft.js",
-      "lines": 103,
+      "lines": 115,
       "kind": "class/module",
       "classes": [
         "EditorRangeDraft"
@@ -13765,7 +14573,7 @@
     },
     {
       "path": "drive/js/file-applications.js",
-      "lines": 310,
+      "lines": 500,
       "kind": "class/module",
       "classes": [
         "ArcadeCloudFileApplicationService"
@@ -14147,7 +14955,7 @@
     },
     {
       "path": "drive/js/os-window-manager.js",
-      "lines": 1424,
+      "lines": 1426,
       "kind": "class/module",
       "classes": [
         "ArcadeCloudEventBus",
@@ -14342,6 +15150,29 @@
       "issues": []
     },
     {
+      "path": "drive/js/recycle-bin.js",
+      "lines": 386,
+      "kind": "class/module",
+      "classes": [
+        "RecycleBinApp"
+      ],
+      "functions": [],
+      "window_assign": [
+        "parent"
+      ],
+      "window_func": [],
+      "top_vars": [],
+      "iife": false,
+      "ajax": {
+        "fetch": 1,
+        "xhr": 0,
+        "jquery": 0,
+        "json_consumers": 1,
+        "response_checks": 14
+      },
+      "issues": []
+    },
+    {
       "path": "drive/js/server-admin.js",
       "lines": 415,
       "kind": "class/module",
@@ -14502,7 +15333,7 @@
     },
     {
       "path": "drive/js/so-federation.js",
-      "lines": 102,
+      "lines": 104,
       "kind": "class/module",
       "classes": [
         "ArcadeCloudOsFederationApp"
@@ -14592,7 +15423,7 @@
     },
     {
       "path": "drive/js/so-node.js",
-      "lines": 751,
+      "lines": 764,
       "kind": "class/module",
       "classes": [
         "ArcadeCloudOsNodeMonitor"
@@ -14661,7 +15492,7 @@
     },
     {
       "path": "drive/js/so-search.js",
-      "lines": 292,
+      "lines": 297,
       "kind": "class/module",
       "classes": [
         "ArcadeCloudOsSearch"
@@ -14728,7 +15559,7 @@
     },
     {
       "path": "drive/js/so.js",
-      "lines": 1573,
+      "lines": 1609,
       "kind": "class/module",
       "classes": [
         "ArcadeCloudOsShell"
@@ -14908,7 +15739,7 @@
     },
     {
       "path": "drive/js/upload-center.js",
-      "lines": 1440,
+      "lines": 1442,
       "kind": "class/module",
       "classes": [
         "ArcadeCloudUploadCenter"
@@ -15226,8 +16057,103 @@
       "issues": []
     },
     {
+      "path": "drive/office-viewer/js/archive-worker.js",
+      "lines": 15,
+      "kind": "class/module",
+      "classes": [
+        "OfficeArchiveWorker"
+      ],
+      "functions": [],
+      "window_assign": [],
+      "window_func": [],
+      "top_vars": [],
+      "iife": false,
+      "ajax": {
+        "fetch": 0,
+        "xhr": 0,
+        "jquery": 0,
+        "json_consumers": 0,
+        "response_checks": 0
+      },
+      "issues": []
+    },
+    {
+      "path": "drive/office-viewer/js/archive.js",
+      "lines": 98,
+      "kind": "class/module",
+      "classes": [
+        "OfficeArchive"
+      ],
+      "functions": [],
+      "window_assign": [],
+      "window_func": [],
+      "top_vars": [
+        "endSignature",
+        "centralSignature",
+        "localSignature",
+        "decoder"
+      ],
+      "iife": false,
+      "ajax": {
+        "fetch": 0,
+        "xhr": 0,
+        "jquery": 0,
+        "json_consumers": 0,
+        "response_checks": 0
+      },
+      "issues": []
+    },
+    {
+      "path": "drive/office-viewer/js/document.js",
+      "lines": 120,
+      "kind": "class/module",
+      "classes": [
+        "OfficeDocument"
+      ],
+      "functions": [],
+      "window_assign": [],
+      "window_func": [],
+      "top_vars": [
+        "zipExtensions",
+        "textFormats",
+        "imageMimes"
+      ],
+      "iife": false,
+      "ajax": {
+        "fetch": 0,
+        "xhr": 0,
+        "jquery": 0,
+        "json_consumers": 0,
+        "response_checks": 0
+      },
+      "issues": []
+    },
+    {
+      "path": "drive/office-viewer/js/viewer.js",
+      "lines": 259,
+      "kind": "class/module",
+      "classes": [
+        "OfficeViewer"
+      ],
+      "functions": [],
+      "window_assign": [],
+      "window_func": [],
+      "top_vars": [
+        "app"
+      ],
+      "iife": false,
+      "ajax": {
+        "fetch": 3,
+        "xhr": 0,
+        "jquery": 0,
+        "json_consumers": 2,
+        "response_checks": 9
+      },
+      "issues": []
+    },
+    {
       "path": "drive/tests/background_tasks_refresh_functional.js",
-      "lines": 91,
+      "lines": 103,
       "kind": "procedural script",
       "classes": [],
       "functions": [],
@@ -15270,6 +16196,220 @@
         "fs",
         "vm",
         "path"
+      ],
+      "iife": false,
+      "ajax": {
+        "fetch": 0,
+        "xhr": 0,
+        "jquery": 0,
+        "json_consumers": 0,
+        "response_checks": 0
+      },
+      "issues": []
+    },
+    {
+      "path": "drive/tests/image_adjustments_functional.js",
+      "lines": 23,
+      "kind": "procedural script",
+      "classes": [],
+      "functions": [],
+      "window_assign": [],
+      "window_func": [],
+      "top_vars": [
+        "assert",
+        "pixel",
+        "gray",
+        "neutral",
+        "spatial",
+        "engine"
+      ],
+      "iife": false,
+      "ajax": {
+        "fetch": 0,
+        "xhr": 0,
+        "jquery": 0,
+        "json_consumers": 0,
+        "response_checks": 0
+      },
+      "issues": [
+        "top-level state: assert, pixel, gray, neutral, spatial, engine",
+        "no ES class"
+      ]
+    },
+    {
+      "path": "drive/tests/image_canvas_functional.js",
+      "lines": 39,
+      "kind": "class/module",
+      "classes": [
+        "FakeCanvas"
+      ],
+      "functions": [],
+      "window_assign": [],
+      "window_func": [],
+      "top_vars": [
+        "assert",
+        "base",
+        "image"
+      ],
+      "iife": false,
+      "ajax": {
+        "fetch": 0,
+        "xhr": 0,
+        "jquery": 0,
+        "json_consumers": 0,
+        "response_checks": 0
+      },
+      "issues": []
+    },
+    {
+      "path": "drive/tests/image_drawing_functional.js",
+      "lines": 26,
+      "kind": "class/module",
+      "classes": [
+        "FakeContext"
+      ],
+      "functions": [],
+      "window_assign": [],
+      "window_func": [],
+      "top_vars": [
+        "assert",
+        "ctx",
+        "engine",
+        "drawing",
+        "settings"
+      ],
+      "iife": false,
+      "ajax": {
+        "fetch": 0,
+        "xhr": 0,
+        "jquery": 0,
+        "json_consumers": 0,
+        "response_checks": 0
+      },
+      "issues": []
+    },
+    {
+      "path": "drive/tests/image_editor_layout_functional.js",
+      "lines": 33,
+      "kind": "procedural script",
+      "classes": [],
+      "functions": [],
+      "window_assign": [],
+      "window_func": [],
+      "top_vars": [
+        "assert",
+        "fs",
+        "editor",
+        "html",
+        "apps",
+        "css",
+        "editorJs"
+      ],
+      "iife": false,
+      "ajax": {
+        "fetch": 0,
+        "xhr": 0,
+        "jquery": 0,
+        "json_consumers": 0,
+        "response_checks": 0
+      },
+      "issues": [
+        "top-level state: assert, fs, editor, html, apps, css, editorJs",
+        "no ES class"
+      ]
+    },
+    {
+      "path": "drive/tests/image_export_functional.js",
+      "lines": 18,
+      "kind": "procedural script",
+      "classes": [],
+      "functions": [],
+      "window_assign": [],
+      "window_func": [],
+      "top_vars": [
+        "assert"
+      ],
+      "iife": false,
+      "ajax": {
+        "fetch": 0,
+        "xhr": 0,
+        "jquery": 0,
+        "json_consumers": 0,
+        "response_checks": 0
+      },
+      "issues": [
+        "top-level state: assert",
+        "no ES class"
+      ]
+    },
+    {
+      "path": "drive/tests/image_history_functional.js",
+      "lines": 24,
+      "kind": "class/module",
+      "classes": [
+        "FakeCanvas"
+      ],
+      "functions": [],
+      "window_assign": [],
+      "window_func": [],
+      "top_vars": [
+        "assert",
+        "e",
+        "h"
+      ],
+      "iife": false,
+      "ajax": {
+        "fetch": 0,
+        "xhr": 0,
+        "jquery": 0,
+        "json_consumers": 0,
+        "response_checks": 0
+      },
+      "issues": []
+    },
+    {
+      "path": "drive/tests/image_original_ui_functional.js",
+      "lines": 29,
+      "kind": "procedural script",
+      "classes": [],
+      "functions": [],
+      "window_assign": [],
+      "window_func": [],
+      "top_vars": [
+        "assert",
+        "ids",
+        "controls",
+        "editor",
+        "check"
+      ],
+      "iife": false,
+      "ajax": {
+        "fetch": 0,
+        "xhr": 0,
+        "jquery": 0,
+        "json_consumers": 0,
+        "response_checks": 0
+      },
+      "issues": [
+        "top-level state: assert, ids, controls, editor, check",
+        "no ES class"
+      ]
+    },
+    {
+      "path": "drive/tests/image_shapes_functional.js",
+      "lines": 22,
+      "kind": "class/module",
+      "classes": [
+        "FakeContext"
+      ],
+      "functions": [],
+      "window_assign": [],
+      "window_func": [],
+      "top_vars": [
+        "assert",
+        "ctx",
+        "shapes",
+        "style"
       ],
       "iife": false,
       "ajax": {
@@ -15618,7 +16758,7 @@
     },
     {
       "path": "drive/tests/web_os_file_applications_functional.js",
-      "lines": 58,
+      "lines": 92,
       "kind": "class/module",
       "classes": [
         "Bus"
@@ -15642,7 +16782,13 @@
         "audio",
         "video",
         "text",
-        "oldName"
+        "oldName",
+        "viewer",
+        "word",
+        "excel",
+        "slides",
+        "ov1",
+        "ov2"
       ],
       "iife": false,
       "ajax": {
@@ -15862,6 +17008,180 @@
       ]
     },
     {
+      "path": "drive/text-editor/js/api.js",
+      "lines": 61,
+      "kind": "class/module",
+      "classes": [
+        "EditorApi"
+      ],
+      "functions": [],
+      "window_assign": [],
+      "window_func": [],
+      "top_vars": [
+        "encoder"
+      ],
+      "iife": false,
+      "ajax": {
+        "fetch": 1,
+        "xhr": 0,
+        "jquery": 0,
+        "json_consumers": 1,
+        "response_checks": 3
+      },
+      "issues": []
+    },
+    {
+      "path": "drive/text-editor/js/documents.js",
+      "lines": 228,
+      "kind": "class/module",
+      "classes": [
+        "EditorDocuments"
+      ],
+      "functions": [],
+      "window_assign": [],
+      "window_func": [],
+      "top_vars": [
+        "MAX_TABS",
+        "DRAFT_BYTES",
+        "HISTORY_BYTES",
+        "textSize"
+      ],
+      "iife": false,
+      "ajax": {
+        "fetch": 0,
+        "xhr": 0,
+        "jquery": 0,
+        "json_consumers": 0,
+        "response_checks": 11
+      },
+      "issues": []
+    },
+    {
+      "path": "drive/text-editor/js/editor.js",
+      "lines": 905,
+      "kind": "class/module",
+      "classes": [
+        "TextEditorApplication"
+      ],
+      "functions": [],
+      "window_assign": [],
+      "window_func": [],
+      "top_vars": [
+        "get",
+        "context",
+        "embedded",
+        "namespace",
+        "languages",
+        "encodings",
+        "defaults",
+        "bytes",
+        "nativeActions",
+        "writeActions",
+        "docActions"
+      ],
+      "iife": false,
+      "ajax": {
+        "fetch": 0,
+        "xhr": 0,
+        "jquery": 0,
+        "json_consumers": 0,
+        "response_checks": 17
+      },
+      "issues": []
+    },
+    {
+      "path": "drive/text-editor/js/menus.js",
+      "lines": 108,
+      "kind": "class/module",
+      "classes": [
+        "EditorMenus"
+      ],
+      "functions": [],
+      "window_assign": [],
+      "window_func": [],
+      "top_vars": [
+        "menus",
+        "icons"
+      ],
+      "iife": false,
+      "ajax": {
+        "fetch": 0,
+        "xhr": 0,
+        "jquery": 0,
+        "json_consumers": 0,
+        "response_checks": 0
+      },
+      "issues": []
+    },
+    {
+      "path": "drive/text-editor/js/panels.js",
+      "lines": 152,
+      "kind": "class/module",
+      "classes": [
+        "Panels"
+      ],
+      "functions": [],
+      "window_assign": [],
+      "window_func": [],
+      "top_vars": [],
+      "iife": false,
+      "ajax": {
+        "fetch": 0,
+        "xhr": 0,
+        "jquery": 0,
+        "json_consumers": 0,
+        "response_checks": 0
+      },
+      "issues": []
+    },
+    {
+      "path": "drive/text-editor/js/search-worker.js",
+      "lines": 18,
+      "kind": "class/module",
+      "classes": [
+        "RegexSearchWorker"
+      ],
+      "functions": [],
+      "window_assign": [],
+      "window_func": [],
+      "top_vars": [],
+      "iife": false,
+      "ajax": {
+        "fetch": 0,
+        "xhr": 0,
+        "jquery": 0,
+        "json_consumers": 0,
+        "response_checks": 0
+      },
+      "issues": []
+    },
+    {
+      "path": "drive/text-editor/js/search.js",
+      "lines": 119,
+      "kind": "class/module",
+      "classes": [
+        "DocumentSearch"
+      ],
+      "functions": [],
+      "window_assign": [],
+      "window_func": [],
+      "top_vars": [
+        "word",
+        "escapeLiteral",
+        "before",
+        "after"
+      ],
+      "iife": false,
+      "ajax": {
+        "fetch": 0,
+        "xhr": 0,
+        "jquery": 0,
+        "json_consumers": 0,
+        "response_checks": 0
+      },
+      "issues": []
+    },
+    {
       "path": "drive/video-studio/js/desktop.js",
       "lines": 23,
       "kind": "class/module",
@@ -15884,7 +17204,7 @@
     },
     {
       "path": "drive/video-studio/js/studio.js",
-      "lines": 353,
+      "lines": 423,
       "kind": "class/module",
       "classes": [
         "ArcadeCloudVideoStudio"
@@ -15901,7 +17221,7 @@
         "xhr": 0,
         "jquery": 0,
         "json_consumers": 1,
-        "response_checks": 7
+        "response_checks": 13
       },
       "issues": []
     },
@@ -15948,6 +17268,29 @@
         "jquery": 0,
         "json_consumers": 1,
         "response_checks": 8
+      },
+      "issues": []
+    },
+    {
+      "path": "drive/video-studio/js/workspace.js",
+      "lines": 35,
+      "kind": "class/module",
+      "classes": [
+        "VideoStudioWorkspace"
+      ],
+      "functions": [],
+      "window_assign": [
+        "videoStudioWorkspace"
+      ],
+      "window_func": [],
+      "top_vars": [],
+      "iife": false,
+      "ajax": {
+        "fetch": 0,
+        "xhr": 0,
+        "jquery": 0,
+        "json_consumers": 0,
+        "response_checks": 0
       },
       "issues": []
     },
@@ -16013,12 +17356,55 @@
     },
     {
       "path": "drive/docs/runtime_endpoints.json",
-      "bytes": 155793,
+      "bytes": 196824,
       "valid": true,
       "root_type": "object",
       "keys": [
         "active",
         "rows"
+      ],
+      "error": null
+    },
+    {
+      "path": "drive/office-viewer/formats.json",
+      "bytes": 479,
+      "valid": true,
+      "root_type": "object",
+      "keys": [
+        "docx",
+        "odp",
+        "ods",
+        "odt",
+        "pptx",
+        "rtf",
+        "xlsx"
+      ],
+      "error": null
+    },
+    {
+      "path": "drive/office-viewer/package-lock.json",
+      "bytes": 965,
+      "valid": true,
+      "root_type": "object",
+      "keys": [
+        "lockfileVersion",
+        "name",
+        "packages",
+        "requires"
+      ],
+      "error": null
+    },
+    {
+      "path": "drive/office-viewer/package.json",
+      "bytes": 214,
+      "valid": true,
+      "root_type": "object",
+      "keys": [
+        "dependencies",
+        "name",
+        "private",
+        "scripts",
+        "type"
       ],
       "error": null
     },

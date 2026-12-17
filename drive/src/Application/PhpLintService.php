@@ -15,6 +15,9 @@ final class PhpLintService
         if (!in_array($extension, self::EXTENSIONS, true)) {
             throw new RuntimeException('Solo se permite validar archivos PHP.');
         }
+        if (strlen($content) > 1048576) {
+            throw new RuntimeException('La validación PHP admite hasta 1 MiB.', 413);
+        }
         $this->assertExecAvailable();
 
         $directory = sys_get_temp_dir();
@@ -26,8 +29,7 @@ final class PhpLintService
         if ($base === false) {
             throw new RuntimeException('No se pudo crear el archivo temporal.');
         }
-        $path = $base . '.php';
-        @rename($base, $path);
+        $path = $base;
 
         try {
             if (@file_put_contents($path, $content) === false) {
@@ -35,8 +37,11 @@ final class PhpLintService
             }
             $output = [];
             $code = 0;
-            exec(escapeshellcmd('php') . ' -l ' . escapeshellarg($path) . ' 2>&1', $output, $code);
-            $text = trim(implode("\n", $output));
+            exec('timeout --kill-after=1s 3s php -n -d memory_limit=48M -l ' . escapeshellarg($path) . ' 2>&1', $output, $code);
+            if (in_array($code, [124, 125, 126, 127, 137], true)) {
+                throw new RuntimeException('La validación PHP superó el tiempo permitido o no está disponible.', 422);
+            }
+            $text = trim(str_replace($path, basename($fileName), implode("\n", $output)));
             if ($code === 0) {
                 return [
                     'estado'=>'ok','valido'=>true,

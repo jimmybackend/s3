@@ -83,7 +83,7 @@ const so = fs.readFileSync(path.join(root, 'so.php'), 'utf8');
 const folderAction = fs.readFileSync(path.join(root, 'js/so-folders.js'), 'utf8');
 const controller = fs.readFileSync(path.join(root, 'src/Http/Controller/FolderDocumentController.php'), 'utf8');
 const service = fs.readFileSync(path.join(root, 'src/Application/FolderDocumentService.php'), 'utf8');
-const desktopEditor = fs.readFileSync(path.join(root, 'editor.php'), 'utf8');
+const desktopEditor = fs.readFileSync(path.join(root, 'text-editor/index.php'), 'utf8');
 const creator = fs.readFileSync(path.join(root, 'js/so-new-text-file.js'), 'utf8');
 for (const marker of ['data-folder-action="create-empty-file"', 'modalCrearArchivoVacio', 'emptyTextFileName', 'emptyTextFileFormat']) {
   assert.ok(so.includes(marker), 'SO missing new-file surface ' + marker);

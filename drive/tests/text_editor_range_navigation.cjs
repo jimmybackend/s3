@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const html = fs.readFileSync(__dirname + '/../editor.php', 'utf8');
+const html = fs.readFileSync(__dirname + '/../editor-legacy.php', 'utf8');
 const script = html.split('<script>').at(-1).split('</script>')[0].replace(/<\?=.*?\?>/g, '"Backup/test.sql"');
 const draftScript = fs.readFileSync(__dirname + '/../js/editor-range-draft.js', 'utf8');
 

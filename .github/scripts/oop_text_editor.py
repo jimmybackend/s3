@@ -6,6 +6,11 @@ DRIVE=ROOT/'drive'; SRC=DRIVE/'src'
 def write(path, content):
     path.parent.mkdir(parents=True, exist_ok=True); path.write_text(content, encoding='utf-8')
 
+# The migration predates authenticated range reads and conditional S3 writes.
+# Running it against an already migrated checkout would overwrite those safeguards.
+if (DRIVE / 'guardar_bloques_texto.php').exists():
+    raise SystemExit('Text editor migration already applied; no files changed.')
+
 write(SRC/'Application/TextFileService.php', r'''<?php
 declare(strict_types=1);
 

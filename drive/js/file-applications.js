@@ -15,7 +15,7 @@ class ArcadeCloudFileApplicationService {
       ['image-editor', 'ArcadeCloud Image Editor', 'fa-file-image', ['image/jpeg','image/png','image/webp','image/gif','image/bmp','image/avif'], ['jpg','jpeg','png','webp','gif','bmp','avif']],
       ['mail-file', 'Esforzados Mail Cloud', 'fa-envelope', ['message/rfc822'], ['eml']],
       ['pdf', 'Visor PDF', 'fa-file-pdf', ['application/pdf'], ['pdf']],
-      ['text', 'Editor de texto', 'fa-file-lines', ['text/*','application/json','application/xml','application/javascript','application/x-javascript','application/yaml','application/x-yaml'], ['txt','md','markdown','html','htm','css','js','json','csv','sql','php','py','srt','vtt','log','xml','yaml','yml']],
+      ['text', 'Esforzados Text Editor', 'fa-file-lines', ['text/*','application/json','application/xml','application/javascript','application/x-javascript','application/yaml','application/x-yaml'], ['txt','md','markdown','html','htm','css','js','json','csv','sql','php','py','srt','vtt','log','xml','yaml','yml']],
       ['text-preview', 'Visor de texto', 'fa-eye', ['text/*','application/json','application/xml','application/javascript','application/x-javascript','application/yaml','application/x-yaml'], ['txt','md','markdown','html','htm','css','js','json','csv','sql','php','py','srt','vtt','log','xml','yaml','yml']],
       ['audio', 'Reproductor de audio', 'fa-file-audio', ['audio/*'], ['mp3','wav','ogg','opus','m4a','aac','flac','amr']],
       ['video', 'Reproductor de video', 'fa-file-video', ['video/*'], ['mp4','webm','mov','avi','mkv','m4v','mpeg','mpg']],
@@ -27,7 +27,15 @@ class ArcadeCloudFileApplicationService {
       ], ['doc','docx','odt','rtf','xls','xlsx','ods','ppt','pptx','odp']]
     ];
     definitions.forEach(([appId,title,icon,supportedTypes,supportedExtensions]) => {
-      this.manager.registerApp(appId, { appId, title, icon, multiInstance: true, lifecycle: 'dynamic', supportedTypes, supportedExtensions });
+      this.manager.registerApp(appId, { appId, title, icon, multiInstance: appId !== 'text', lifecycle: 'dynamic', supportedTypes, supportedExtensions });
+    });
+    this.manager.registerCloseGuard?.('text', record => this.confirmTextEditorClose(record));
+    this.document.addEventListener?.('click', event => {
+      const launcher = event.target.closest?.('[data-text-editor-open]');
+      if (!launcher) return;
+      event.preventDefault();
+      this.window.ArcadeCloudOsShell?.closeLauncher();
+      this.openTextEditor();
     });
   }
 
@@ -49,7 +57,7 @@ class ArcadeCloudFileApplicationService {
     if (!definition || !file || file.locked) return false;
     if (definition.appId === 'image-editor' && !file.key) return false;
     if (definition.appId === 'office' && !file.officeUrl) return false;
-    if (definition.appId === 'text' && !file.editUrl) return false;
+    if (definition.appId === 'text') return Boolean(file.editUrl && file.key);
     if (definition.appId === 'text-preview' && !file.openUrl) return false;
     if (definition.appId !== 'office' && !file.openUrl && !file.editUrl) return false;
     const mime = String(file.mime || '').toLowerCase();
@@ -83,6 +91,7 @@ class ArcadeCloudFileApplicationService {
       ? this.applicationsFor(file).find(app => app.appId === options.appId)
       : this.defaultApplication(file);
     if (!application) throw new Error('Este archivo no tiene una aplicación compatible disponible.');
+    if (application.appId === 'text') return this.openTextEditor(file);
     const identity = this.identity(application.appId, file);
     const existingId = this.instances.get(identity);
     const existing = existingId && this.manager.record(existingId);
@@ -103,16 +112,102 @@ class ArcadeCloudFileApplicationService {
     return this.createInstance(application, file, identity);
   }
 
+  openTextEditor(file = null) {
+    const existing = this.manager.record(this.instances.get('text'));
+    if (existing) {
+      this.manager.open(existing.id);
+      if (file?.key) {
+        const bridge = existing.state.editorBridge;
+        if (bridge?.ready) bridge.send('open', { key: file.key });
+        else if (bridge) {
+          bridge.queue.add(file.key);
+          if (bridge.queue.size > 6) bridge.queue.delete(bridge.queue.values().next().value);
+        }
+      }
+      return existing;
+    }
+    return this.createInstance(this.manager.apps.get('text'), file || {
+      name: 'Esforzados Text Editor', fileId: '', key: '', route: this.runtime?.root || ''
+    }, 'text');
+  }
+
+  bindTextEditor(record, viewer) {
+    const origin = this.window.location.origin;
+    const type = 'arcadecloud:text-editor';
+    const send = (action, data = {}) => viewer.contentWindow?.postMessage({
+      type, version: 1, windowId: record.id, action, ...data
+    }, origin);
+    const bridge = { send, ready: false, dirty: false, saving: false, queue: new Set(), pending: null };
+    record.state.editorBridge = bridge;
+    const receive = event => {
+      const data = event.data;
+      if (event.origin !== origin || event.source !== viewer.contentWindow || data?.type !== type
+          || data.version !== 1 || data.windowId !== record.id) return;
+      switch (data.action) {
+        case 'ready':
+          bridge.ready = true;
+          bridge.queue.forEach(key => send('open', { key }));
+          bridge.queue.clear();
+          break;
+        case 'state':
+          if (typeof data.dirty === 'boolean' && typeof data.saving === 'boolean') {
+            bridge.dirty = data.dirty;
+            bridge.saving = data.saving;
+          }
+          break;
+        case 'saved':
+          if (!bridge.ready || typeof data.route !== 'string' || typeof data.key !== 'string'
+              || data.route.length > 1024 || !data.route.endsWith('/') || data.key.length > 1024
+              || !data.key.startsWith(data.route) || !/^[1-9][0-9]{0,18}$/.test(data.fileId)) break;
+          this.document.dispatchEvent(new CustomEvent('drive:storage-changed', {
+            detail: { route: data.route, fileId: data.fileId, items: [data.key], operation: 'save' }
+          }));
+          break;
+        case 'exit':
+          if (bridge.ready) void this.manager.requestClose(record.id);
+          break;
+        case 'close-result':
+          if (bridge.pending && data.requestId === bridge.pending.id && typeof data.allowed === 'boolean') {
+            bridge.pending.finish(data.allowed);
+          }
+          break;
+      }
+    };
+    this.window.addEventListener('message', receive);
+    this.manager.addCleanup(record.id, () => {
+      this.window.removeEventListener('message', receive);
+      bridge.pending?.finish(false);
+    });
+  }
+
+  confirmTextEditorClose(record) {
+    const bridge = record.state.editorBridge;
+    if (!bridge?.ready) return true;
+    if (bridge.pending || bridge.saving) return false;
+    return new Promise(resolve => {
+      const id = this.window.crypto.randomUUID();
+      const finish = allowed => {
+        this.window.clearTimeout(timer);
+        bridge.pending = null;
+        resolve(allowed);
+      };
+      const timer = this.window.setTimeout(() => finish(false), 120000);
+      bridge.pending = { id, finish };
+      bridge.send('confirm-close', { requestId: id });
+    });
+  }
+
   createInstance(application, file, identity) {
     const element = this.document.createElement('section');
     element.className = `os-window os-document-window os-${application.appId}-window`;
-    element.dataset.windowTitle = file.name;
+    const title = application.appId === 'text' ? application.title : file.name;
+    element.dataset.windowTitle = title;
     element.dataset.dynamicWindow = '1';
     element.dataset.fileId = file.fileId;
     element.dataset.fileKey = file.key;
     element.innerHTML = '<div class="os-window-titlebar" data-window-drag-handle><div class="os-window-title"><i class="fas"></i><span></span></div><div class="os-window-controls"><button type="button" data-window-minimize aria-label="Minimizar"><i class="fas fa-minus"></i></button><button type="button" data-window-maximize aria-label="Maximizar"><i class="far fa-square"></i></button><button type="button" data-window-close aria-label="Cerrar"><i class="fas fa-xmark"></i></button></div></div><div class="os-window-body os-viewer-body"><div class="os-viewer-loading">Cargando…</div></div><div class="os-statusbar"><span></span><span>ArcadeCloud OS</span></div>';
     element.querySelector('.os-window-title i').className = `fas ${application.icon}`;
-    element.querySelector('.os-window-title span').textContent = file.name;
+    element.querySelector('.os-window-title span').textContent = title;
     element.querySelector('.os-statusbar span').textContent = application.title;
     (this.document.getElementById('osDesktop') || this.document.body).append(element);
     const state = { file: { ...file }, application: application.appId, unavailable: false };
@@ -132,11 +227,13 @@ class ArcadeCloudFileApplicationService {
     const content = this.document.createElement('div');
     content.className = 'os-viewer-content';
     let viewer;
-    const source = application === 'pdf' && file.key
+    const source = application === 'text'
+      ? 'text-editor/index.php?' + new URLSearchParams({ archivo: file.key, ruta: file.route || '', ventana: record.id })
+      : application === 'pdf' && file.key
       ? 'ver_pdf.php?archivo=' + encodeURIComponent(file.key)
       : application === 'image-editor' ? 'image-editor/index.php?key=' + encodeURIComponent(file.key)
       : application === 'mail-file' ? 'mail/index.php?archivo=' + encodeURIComponent(file.fileId)
-      : application === 'text' && file.editUrl ? file.editUrl : file.openUrl;
+      : file.openUrl;
     let imagePreviewUrl = '';
     if (application === 'image') {
       imagePreviewUrl = 'thumb.php?key=' + encodeURIComponent(String(file.key || '')) + '&scale=50&fit=contain';
@@ -155,6 +252,16 @@ class ArcadeCloudFileApplicationService {
     viewer.addEventListener('load', loaded);
     if (application === 'audio' || application === 'video') viewer.addEventListener('loadedmetadata', loaded, { once: true });
     viewer.addEventListener('error', failed);
+    if (application === 'text') {
+      viewer.title = 'Esforzados Text Editor';
+      viewer.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-downloads');
+      viewer.setAttribute('allow', 'fullscreen; clipboard-read; clipboard-write');
+      viewer.setAttribute('allowfullscreen', '');
+      viewer.setAttribute('referrerpolicy', 'no-referrer');
+      record.element.querySelector('.os-statusbar').remove();
+      this.bindTextEditor(record, viewer);
+    }
+    if (application === 'text-preview') viewer.setAttribute('sandbox', '');
     if (application === 'image-editor') {
       viewer.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-modals');
       viewer.setAttribute('referrerpolicy', 'no-referrer');
@@ -169,6 +276,7 @@ class ArcadeCloudFileApplicationService {
       this.manager.addCleanup(record.id, () => this.window.removeEventListener('message', onEditorState));
     }
     viewer.src = application === 'image' ? imagePreviewUrl : source; content.append(viewer); body.replaceChildren(content); body.classList.add('is-loading');
+    if (application === 'text') return;
     const toolbar = this.document.createElement('div'); toolbar.className = 'os-viewer-toolbar';
     if (application === 'pdf' && file.key) {
       toolbar.append(this.actionLink(source, 'fa-arrow-up-right-from-square', 'Abrir en pestaña nueva', false));
@@ -285,7 +393,8 @@ class ArcadeCloudFileApplicationService {
   }
 
   onFilesystemChanged(windowId, detail) {
-    const record = this.manager.record(windowId); if (!record || !this.affected(record.state.file, detail)) return;
+    const record = this.manager.record(windowId);
+    if (!record || record.app === 'text' || !this.affected(record.state.file, detail)) return;
     if (/delete/.test(String(detail.operation || ''))) {
       record.state.unavailable = true;
       this.showError(record, 'Este archivo ya no está disponible.');

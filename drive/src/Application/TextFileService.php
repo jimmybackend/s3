@@ -10,28 +10,48 @@ use RuntimeException;
 
 final class TextFileService
 {
-    private const PAGE_BYTES = 10 * 1024 * 1024;
+    private const SMALL_BLOCK_BYTES = 1048576;
+    private const LEGACY_BLOCK_BYTES = 10485760;
     private const MAX_PUT_BYTES = 5_000_000_000;
 
     private const EDITABLE_EXTENSIONS = [
         'txt','srt','vtt','md','markdown','html','htm','css','js','mjs','php','phtml','py',
-        'json','csv','sql','jas','xml','yaml','yml','ini','cfg','conf','log'
+        'json','csv','sql','jas','xml','yaml','yml','ini','cfg','conf','log','text','ts','tsx','jsx',
+        'cjs','sh','bash','zsh','inc','toml','jsonl','tsv','rb','go','rs','c','h','cpp','hpp','scss','less','vue'
     ];
 
     public function __construct(
         private FileRecordLocator $locator,
         private S3Client $s3,
-        private string $bucket
+        private string $bucket,
+        private ?int $configuredBlockBytes = null
     ) {
     }
 
-    public function read(int $userId, string $key, ?int $page = null, string $expectedEtag = '', string $encoding = 'auto'): array
+    public static function supports(string $name): bool
+    {
+        $base = strtolower(basename($name));
+        return in_array($base, ['dockerfile', 'makefile', '.gitignore'], true)
+            || in_array(pathinfo($base, PATHINFO_EXTENSION), self::EDITABLE_EXTENSIONS, true);
+    }
+
+    public static function blockBytes(): int
+    {
+        $explicit = filter_var(getenv('ARCADECLOUD_TEXT_EDITOR_BLOCK_BYTES'), FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => self::SMALL_BLOCK_BYTES, 'max_range' => self::LEGACY_BLOCK_BYTES],
+        ]);
+        if ($explicit !== false && $explicit % 4 === 0) return $explicit;
+        $role = strtolower(trim((string)(getenv('ARCADECLOUD_NODE_ROLE') ?: 'web')));
+        return $role === 'web' ? self::SMALL_BLOCK_BYTES : self::LEGACY_BLOCK_BYTES;
+    }
+
+    public function read(int $userId, string $key, ?int $page = null, string $expectedEtag = '', string $encoding = 'auto', ?string $expectedVersion = null, ?int $expectedBlockBytes = null): array
     {
         $key = $this->validateKey($key);
-        $this->assertEditable($key);
         $file = $this->locator->requireReadableByKey($userId, $key);
         $realKey = (string)$file['_key'];
         $name = (string)$file['Nombre'];
+        $this->assertEditable($name);
 
         $head = $this->s3->headObject(['Bucket' => $this->bucket, 'Key' => $realKey]);
         $contentType = isset($head['ContentType']) ? (string)$head['ContentType'] : null;
@@ -48,81 +68,118 @@ final class TextFileService
         ];
 
         $request = ['Bucket' => $this->bucket, 'Key' => $realKey];
+        $size = (int)$head['ContentLength'];
+        $version = (string)($head['VersionId'] ?? '');
+        $blockBytes = $this->configuredBlockBytes ?? self::blockBytes();
         if ($page === null) {
-            $data['contenido'] = (string)$this->s3->getObject($request)['Body'];
+            if ($size > $blockBytes) {
+                throw new RuntimeException('Usa la lectura por bloques para este archivo.', 413);
+            }
+            $object = $this->s3->getObject($request + ['IfMatch' => (string)$head['ETag'], '@http' => ['decode_content' => false]]);
+            if ((int)$object['ContentLength'] !== $size || (string)($object['VersionId'] ?? '') !== $version) {
+                throw new RuntimeException('La versión del archivo cambió durante la lectura.', 409);
+            }
+            $data['contenido'] = (string)$object['Body'];
             return $data;
         }
 
-        $size = (int)$head['ContentLength'];
-        $pageCount = intdiv(max(0, $size - 1), self::PAGE_BYTES) + 1;
+        $pageCount = intdiv(max(0, $size - 1), $blockBytes) + 1;
         $etag = (string)$head['ETag'];
-        if ($expectedEtag !== '' && $etag !== $expectedEtag) {
+        if (($expectedEtag !== '' && $etag !== $expectedEtag)
+            || ($expectedVersion !== null && $expectedVersion !== $version)
+            || ($expectedBlockBytes !== null && $expectedBlockBytes !== $blockBytes)) {
             throw new RuntimeException('El archivo cambió. Vuelve a abrirlo para continuar.', 409);
         }
         if ($page < 1 || $page > $pageCount) {
             throw new RuntimeException('El bloque solicitado no existe.', 416);
         }
 
-        [$content, $start, $detected, $readOnly] = $this->readPage($request, $etag, $size, $page, $contentType, $encoding);
+        [$content, $start, $end, $detected, $readOnly] = $this->readPage($request, $etag, $size, $page, $blockBytes, $contentType, $encoding, $version);
+        $data['ruta'] = (string)($file['Ruta'] ?? '');
         $data['paginacion'] = [
             'bloque' => $page, 'total' => $pageCount, 'etag' => $etag, 'inicioByte' => $start,
-            'codificacion' => $detected, 'soloLectura' => $readOnly,
+            'finByte' => $end, 'bytes' => $size, 'bytesBloque' => $blockBytes, 'versionId' => $version,
+            'codificacion' => $detected, 'soloLectura' => $readOnly || !empty($head['ContentEncoding']),
         ];
         $data['contenido'] = $content;
         return $data;
     }
 
-    private function readPage(array $request, string $etag, int $size, int $page, ?string $contentType, string $encoding): array
+    private function readPage(array $request, string $etag, int $size, int $page, int $blockBytes, ?string $contentType, string $encoding, ?string $version = null): array
     {
         if ($size === 0) {
             $detected = TextBlockDecoder::resolve($encoding, $contentType, '');
-            return ['', 0, $detected, $detected !== 'UTF-8'];
+            return ['', 0, 0, $detected, $detected !== 'UTF-8'];
         }
 
-        $start = ($page - 1) * self::PAGE_BYTES;
-        $end = min($size, $start + self::PAGE_BYTES);
+        $start = ($page - 1) * $blockBytes;
+        $end = min($size, $start + $blockBytes);
         // Include neighboring code units for UTF-8/16/32 and CRLF at the seam.
         $rangeStart = max(0, $start - 4);
         $rangeEnd = min($size - 1, $end + 3);
         $automatic = $encoding === '' || $encoding === 'auto';
-        $prefix = $automatic && $page > 1 ? $this->readRange($request, $etag, 0, min(3, $size - 1)) : '';
-        $bytes = $this->readRange($request, $etag, $rangeStart, $rangeEnd);
+        $prefix = $automatic && $page > 1 ? $this->readRange($request, $etag, 0, min(3, $size - 1), $version) : '';
+        $bytes = $this->readRange($request, $etag, $rangeStart, $rangeEnd, $version);
         $detected = TextBlockDecoder::resolve($encoding, $contentType, $page === 1 ? substr($bytes, 0, 4) : $prefix);
-        [$content, $offset, $readOnly] = TextBlockDecoder::slice($bytes, $start - $rangeStart, $end - $rangeStart, $detected);
-        return [$content, $rangeStart + $offset, $detected, $readOnly];
+        [$content, $offset, $readOnly, $endOffset] = TextBlockDecoder::slice($bytes, $start - $rangeStart, $end - $rangeStart, $detected);
+        return [$content, $rangeStart + $offset, $rangeStart + $endOffset, $detected, $readOnly];
     }
 
-    private function readRange(array $request, string $etag, int $rangeStart, int $rangeEnd): string
+    private function readRange(array $request, string $etag, int $rangeStart, int $rangeEnd, ?string $version = null): string
     {
         try {
             $object = $this->s3->getObject($request + [
                 'Range' => "bytes={$rangeStart}-{$rangeEnd}",
                 'IfMatch' => $etag,
+                '@http' => ['decode_content' => false],
             ]);
         } catch (S3Exception $error) {
-            if ($error->getStatusCode() === 412) {
+            if (in_array($error->getStatusCode(), [404, 412], true)) {
                 throw new RuntimeException('El archivo cambió. Vuelve a abrirlo para continuar.', 409, $error);
             }
             throw $error;
         }
 
+        if ($version !== null && $version !== (string)($object['VersionId'] ?? '')) {
+            throw new RuntimeException('La versión del archivo cambió durante la lectura.', 409);
+        }
         if ((int)$object['ContentLength'] !== $rangeEnd - $rangeStart + 1) {
             throw new RuntimeException('El almacenamiento no devolvió el bloque solicitado.');
         }
         return (string)$object['Body'];
     }
 
-    public function savePatches(int $userId, string $key, string $etag, array $patches): array
+    public function savePatches(
+        int $userId, string $key, string $etag, array $patches, ?string $expectedVersion = null, ?callable $publishCopy = null, ?callable $assertUpload = null
+    ): array
     {
         $key = $this->validateKey($key);
-        $this->assertEditable($key);
         $file = $this->locator->requireReadableByKey($userId, $key);
+        $this->assertEditable((string)$file['Nombre']);
         $request = ['Bucket' => $this->bucket, 'Key' => (string)$file['_key']];
         $head = $this->s3->headObject($request);
-        if ($etag === '' || $etag !== (string)$head['ETag']) {
+        $matches = $etag !== '' && $etag === (string)$head['ETag']
+            && ($expectedVersion === null || $expectedVersion === (string)($head['VersionId'] ?? ''));
+        if (!$matches && $publishCopy !== null && $expectedVersion !== null
+            && $expectedVersion !== '' && $expectedVersion !== 'null') {
+            // The catalog authorized this particular key before accepting a version of it.
+            if (strlen($expectedVersion) > 1024 || preg_match('/[\x00-\x1f\x7f]/', $expectedVersion)) {
+                throw new RuntimeException('Identificador de versión inválido.', 422);
+            }
+            $request['VersionId'] = $expectedVersion;
+            $head = $this->s3->headObject($request);
+            $matches = $etag !== '' && $etag === (string)$head['ETag'] && $expectedVersion === (string)($head['VersionId'] ?? '');
+        }
+        if (!$matches) {
             throw new RuntimeException('El archivo cambió. Se conservaron tus cambios en esta pestaña.', 409);
         }
 
+        if ($publishCopy === null && ($this->s3->getBucketVersioning(['Bucket' => $this->bucket])['Status'] ?? '') !== 'Enabled') {
+            throw new RuntimeException('El bucket requiere versionado activo para guardar sobre el original. Usa Guardar como.', 422);
+        }
+        if (!empty($head['ContentEncoding'])) {
+            throw new RuntimeException('El objeto tiene una codificación de transporte. Está disponible para solo lectura.', 422);
+        }
         $size = (int)$head['ContentLength'];
         $resultSize = $size;
         $previousEnd = 0;
@@ -141,68 +198,81 @@ final class TextFileService
             throw new RuntimeException('El guardado por rangos admite archivos de hasta 5 GB.', 413);
         }
         $free = disk_free_space(sys_get_temp_dir());
-        if ($free === false || $free < $size + $resultSize) {
+        if ($free === false || $free < $resultSize + 64 * 1024 * 1024) {
             throw new RuntimeException('El servidor no tiene espacio temporal suficiente para guardar el archivo.', 507);
         }
 
-        $source = tmpfile();
         $output = tmpfile();
+        $source = null;
         try {
-            if ($source === false || $output === false) {
+            if ($output === false) {
                 throw new RuntimeException('No se pudo preparar el guardado temporal.');
             }
-            $this->s3->getObject($request + ['IfMatch' => $etag, 'SaveAs' => stream_get_meta_data($source)['uri']]);
-            if (fstat($source)['size'] !== $size) {
-                throw new RuntimeException('No se pudo verificar el tamaño del original.');
+            $object = $this->s3->getObject($request + [
+                'IfMatch' => $etag,
+                '@http' => ['stream' => true, 'decode_content' => false, 'timeout' => 90, 'read_timeout' => 15],
+            ]);
+            $source = $object['Body'];
+            if ((int)$object['ContentLength'] !== $size
+                || (string)($object['VersionId'] ?? '') !== (string)($head['VersionId'] ?? '')) {
+                throw new RuntimeException('La versión del original cambió durante el guardado.', 409);
             }
-            $bom = fread($source, 3) === "\xEF\xBB\xBF";
-            $cursor = 0;
-            foreach ($patches as $patch) {
-                $start = $patch['inicioByte'];
-                $end = $patch['finByte'];
-                if (($bom && $start < 3) || !$this->isTextBoundary($source, $start, $size)
-                    || !$this->isTextBoundary($source, $end, $size)) {
-                    throw new RuntimeException('Un cambio divide un carácter, un salto de línea o la marca UTF-8.', 422);
-                }
-                $this->copyRange($source, $output, $cursor, $start);
-                if (fwrite($output, $patch['texto']) !== strlen($patch['texto'])) {
-                    throw new RuntimeException('No se pudo escribir el cambio en el archivo temporal.');
-                }
-                $cursor = $end;
-            }
-            $this->copyRange($source, $output, $cursor, $size);
+            TextFileReconstruction::write($source, $output, $size, $head['ContentType'] ?? null, $patches);
             if (ftell($output) !== $resultSize || !rewind($output)) {
                 throw new RuntimeException('El archivo reconstruido tiene un tamaño inesperado.');
+            }
+            if ($publishCopy !== null) {
+                return $publishCopy(stream_get_meta_data($output)['uri'], $resultSize);
             }
             $hash = hash_init('sha256');
             if (hash_update_stream($hash, $output) !== $resultSize || !rewind($output)) {
                 throw new RuntimeException('No se pudo verificar el archivo reconstruido.');
             }
+            $sha256 = hash_final($hash, true);
+            if ($assertUpload !== null) $assertUpload(bin2hex($sha256));
+            $tagsRequest = $request;
+            if (!empty($head['VersionId']) && $head['VersionId'] !== 'null') $tagsRequest['VersionId'] = $head['VersionId'];
+            $tags = [];
+            foreach ($this->s3->getObjectTagging($tagsRequest)['TagSet'] ?? [] as $tag) {
+                $tags[$tag['Key']] = $tag['Value'];
+            }
             $upload = $request + [
                 'IfMatch' => $etag,
                 'Body' => $output,
                 'ContentLength' => $resultSize,
-                'ChecksumSHA256' => base64_encode(hash_final($hash, true)),
-                'ContentType' => $head['ContentType'] ?? $this->contentTypeForName((string)$file['Nombre']),
+                'ChecksumSHA256' => base64_encode($sha256),
+                '@retries' => 0,
+                '@http' => ['timeout' => 120],
+                'ContentType' => $head['ContentType'] ?? self::contentTypeForName((string)$file['Nombre']),
             ];
             foreach (['Metadata', 'CacheControl', 'ContentDisposition', 'ContentEncoding', 'ContentLanguage',
                 'Expires', 'StorageClass', 'ServerSideEncryption', 'SSEKMSKeyId', 'BucketKeyEnabled'] as $property) {
                 if (isset($head[$property])) $upload[$property] = $head[$property];
             }
-            $this->s3->putObject($upload);
+            if (isset($upload['Metadata']['arcadecloud-sha256'])) {
+                $upload['Metadata']['arcadecloud-sha256'] = bin2hex($sha256);
+            }
+            if ($tags !== []) $upload['Tagging'] = http_build_query($tags, '', '&', PHP_QUERY_RFC3986);
+            $written = $this->s3->putObject($upload);
+            if (empty($written['ETag']) || empty($written['VersionId']) || $written['VersionId'] === 'null'
+                || ($written['ChecksumSHA256'] ?? null) !== $upload['ChecksumSHA256']) {
+                throw new RuntimeException('S3 no confirmó la huella y la nueva versión. Revisa la versión actual antes de reintentar.');
+            }
         } catch (S3Exception $error) {
-            if (in_array($error->getStatusCode(), [409, 412], true)) {
+            if (in_array($error->getStatusCode(), [404, 409, 412], true)) {
                 throw new RuntimeException('El archivo cambió. Se conservaron tus cambios en esta pestaña.', 409, $error);
             }
             throw $error;
         } finally {
-            if (is_resource($source)) fclose($source);
+            if ($source !== null) $source->close();
             if (is_resource($output)) fclose($output);
         }
 
-        $result = ['estado' => 'actualizado'];
+        $result = ['estado' => 'actualizado', 'id' => (int)$file['id_'], 'key_s3' => (string)$file['_key'],
+            'ruta' => (string)($file['Ruta'] ?? ''), 'bytes' => $resultSize,
+            'etag' => (string)$written['ETag'], 'versionId' => (string)($written['VersionId'] ?? '')];
         try {
-            $this->locator->updateSize($userId, (int)$file['id_'], $resultSize);
+            $this->locator->updateSize($userId, (int)$file['id_'], $resultSize, bin2hex($sha256));
         } catch (\Throwable $error) {
             error_log('Text editor: no se pudo actualizar el tamaño del archivo ' . (int)$file['id_']);
             $result['aviso'] = 'Archivo guardado. El tamaño del catálogo está pendiente de sincronizar.';
@@ -210,70 +280,76 @@ final class TextFileService
         return $result;
     }
 
-    private function isTextBoundary($source, int $position, int $size): bool
+    public function versions(int $userId, string $key): array
     {
-        if ($position === 0 || $position === $size) return true;
-        if (fseek($source, $position - 1) !== 0) return false;
-        $bytes = fread($source, 2);
-        return strlen($bytes) === 2 && $bytes !== "\r\n" && (ord($bytes[1]) & 0xC0) !== 0x80;
+        $file = $this->locator->requireReadableByKey($userId, $this->validateKey($key));
+        $this->assertEditable((string)$file['Nombre']);
+        $key = (string)$file['_key'];
+        $result = $this->s3->listObjectVersions(['Bucket' => $this->bucket, 'Prefix' => $key, 'MaxKeys' => 50]);
+        $versions = [];
+        foreach ($result['Versions'] ?? [] as $entry) {
+            if ($entry['Key'] !== $key) continue;
+            $versions[] = ['fecha' => $entry['LastModified']->format(DATE_ATOM), 'bytes' => (int)$entry['Size'],
+                'etag' => (string)$entry['ETag'], 'version' => (string)$entry['VersionId'], 'actual' => (bool)$entry['IsLatest']];
+        }
+        return ['versiones' => $versions, 'truncado' => (bool)($result['IsTruncated'] ?? false)];
     }
 
-    private function copyRange($source, $output, int $start, int $end): void
+    public function versionText(int $userId, string $key, string $version): string
     {
-        $length = $end - $start;
-        if ($length > 0 && (fseek($source, $start) !== 0 || stream_copy_to_stream($source, $output, $length) !== $length)) {
-            throw new RuntimeException('No se pudo copiar un rango del archivo original.');
+        $file = $this->locator->requireReadableByKey($userId, $this->validateKey($key));
+        $this->assertEditable((string)$file['Nombre']);
+        if ($version === '' || strlen($version) > 1024 || preg_match('/[\x00-\x1f\x7f]/', $version)) {
+            throw new RuntimeException('Identificador de versión inválido.', 422);
         }
+        $request = ['Bucket' => $this->bucket, 'Key' => (string)$file['_key'], 'VersionId' => $version];
+        $head = $this->s3->headObject($request);
+        $size = (int)$head['ContentLength'];
+        if ($size > 262144 || !empty($head['ContentEncoding'])) {
+            throw new RuntimeException('El visor de diferencias admite versiones de texto de hasta 256 KiB.', 413);
+        }
+        [$content, , , , $readOnly] = $this->readPage(
+            $request, (string)$head['ETag'], $size, 1, 262144, $head['ContentType'] ?? null, 'auto', $version
+        );
+        if ($readOnly) throw new RuntimeException('La versión usa una codificación incompatible con el visor de diferencias.', 422);
+        return $content;
     }
 
-    public function save(int $userId, string $key, string $content): array
+    public function save(int $userId, string $key, string $content, string $etag, ?callable $assertUpload = null): array
     {
-        $key = $this->validateKey($key);
-        $this->assertEditable($key);
-        $file = $this->locator->requireReadableByKey($userId, $key);
-        $realKey = (string)$file['_key'];
-        $name = (string)$file['Nombre'];
-
-        $head = $this->s3->headObject(['Bucket' => $this->bucket, 'Key' => $realKey]);
-        $currentType = isset($head['ContentType']) ? (string)$head['ContentType'] : null;
-        if (!$this->isTextLikeByName($name) && !$this->isTextLikeContentType($currentType)) {
-            throw new RuntimeException('Este archivo no parece ser de texto editable.');
+        if (strlen($content) > self::SMALL_BLOCK_BYTES || preg_match('//u', $content) !== 1) {
+            throw new RuntimeException('Usa el guardado por bloques para este archivo.', 413);
         }
-
-        $saveType = $this->contentTypeForName($name);
-        if ($saveType === 'text/plain; charset=utf-8' && $this->isTextLikeContentType($currentType)) {
-            $saveType = (string)$currentType;
+        $original = $this->read($userId, $key, 1, $etag);
+        $page = $original['paginacion'];
+        if ($page['soloLectura'] || $page['total'] !== 1) {
+            throw new RuntimeException('Usa el guardado por bloques para este archivo.', 422);
         }
-
-        $this->s3->putObject([
-            'Bucket' => $this->bucket,
-            'Key' => $realKey,
-            'Body' => $content,
-            'ACL' => 'private',
-            'ContentType' => $saveType,
-        ]);
-
-        return ['id' => (int)$file['id_'], 'key_s3' => $realKey, 'estado' => 'actualizado'];
+        $bom = "\xEF\xBB\xBF";
+        $start = str_starts_with($original['contenido'], $bom) ? 3 : 0;
+        if ($start && str_starts_with($content, $bom)) $content = substr($content, 3);
+        return $this->savePatches($userId, $key, $etag, [
+            ['inicioByte' => $start, 'finByte' => $page['bytes'], 'texto' => $content],
+        ], $page['versionId'], assertUpload: $assertUpload);
     }
 
     private function validateKey(string $key): string
     {
-        $key = trim(str_replace('\\', '/', $key));
-        if ($key === '' || str_contains($key, '../') || str_starts_with($key, '/')) {
-            throw new RuntimeException('Clave de archivo inválida.');
+        if ($key === '' || strlen($key) > 1024 || str_starts_with($key, '/')
+            || str_contains($key, '\\') || str_contains($key, '//') || preg_match('~(?:^|/)\.{1,2}(?:/|$)|[\x00-\x1f\x7f]~', $key)) {
+            throw new RuntimeException('Clave de archivo inválida.', 400);
         }
         return $key;
     }
 
-    private function assertEditable(string $key): void
+    private function assertEditable(string $name): void
     {
-        $extension = strtolower((string)pathinfo($key, PATHINFO_EXTENSION));
-        if (!in_array($extension, self::EDITABLE_EXTENSIONS, true)) {
-            throw new RuntimeException('El tipo de archivo no es editable como texto.');
+        if (!self::supports($name)) {
+            throw new RuntimeException('El tipo de archivo no es editable como texto.', 422);
         }
     }
 
-    private function contentTypeForName(string $name): string
+    public static function contentTypeForName(string $name): string
     {
         return match (strtolower(pathinfo($name, PATHINFO_EXTENSION))) {
             'json' => 'application/json; charset=utf-8',

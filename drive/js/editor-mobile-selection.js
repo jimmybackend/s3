@@ -107,7 +107,7 @@ class ArcadeCloudMobileEditorSelection {
     this.clearMarks();
     this.editor.setSelection(fullRange);
     this.editor.revealRangeInCenterIfOutsideViewport?.(fullRange);
-    this.describe('Se seleccionó todo el documento.');
+    this.describe(this.bar?.dataset?.scope === 'block' ? 'Se seleccionó todo el bloque.' : 'Se seleccionó todo el documento.');
   }
 
   async writeClipboard(text) {
@@ -139,12 +139,13 @@ class ArcadeCloudMobileEditorSelection {
       this.describe('Marca Inicio y Fin o selecciona texto antes de copiar.', 'warn');
       return;
     }
+    const model = this.editor.getModel();
     const success = await this.writeClipboard(selected);
     if (!success) {
       this.describe('El navegador bloqueó la copia. Mantén pulsado el texto y usa Copiar.', 'warn');
       return;
     }
-    if (cut) {
+    if (cut && this.editor.getModel() === model && !this.editor.getOption?.(this.win.monaco?.editor?.EditorOption?.readOnly)) {
       this.replaceRange(range, '');
       this.describe('Texto cortado y copiado al portapapeles.', 'ok');
     } else {
@@ -161,11 +162,13 @@ class ArcadeCloudMobileEditorSelection {
   }
 
   async paste() {
+    const model = this.editor.getModel();
     try {
       if (!this.win.navigator?.clipboard?.readText || this.win.isSecureContext === false) {
         throw new Error('clipboard_unavailable');
       }
       const text = await this.win.navigator.clipboard.readText();
+      if (model !== this.editor.getModel()) return;
       if (!text) {
         this.describe('El portapapeles está vacío.', 'warn');
         return;

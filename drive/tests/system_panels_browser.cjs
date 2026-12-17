@@ -55,11 +55,66 @@ async function verifyStartMenu(browser, superAdmin) {
  } finally {await page.close();}
 }
 
+async function verifyFileContextEditors(browser) {
+ const source=fs.readFileSync(path.join(root,'so.php'),'utf8');
+ const menu=source.match(/<div class="os-file-context" id="fileContextMenu"[\s\S]*?\n  <\/div>/)[0].replace(/<\?[\s\S]*?\?>/g,'');
+ const page=await browser.newPage({viewport:{width:360,height:640}});
+ try {
+  await page.setContent(menu+
+   '<button class="os-file-entry" id="image" data-image="1" data-file-id="17" data-ext="jpg" data-mime="image/jpeg" data-key="Data/foto.jpg" data-open-url="/foto">Foto</button>'+
+   '<button class="os-file-entry" id="text" data-file-id="18" data-ext="txt" data-mime="text/plain" data-key="Data/nota.txt" data-open-url="/nota" data-edit-url="/editar-nota">Nota</button>'+
+   '<button class="os-file-entry" id="locked" data-image="1" data-locked="1" data-file-id="19" data-ext="jpg" data-mime="image/jpeg" data-key="Data/protegida.jpg" data-open-url="/protegida">Protegida</button>');
+  for(const file of ['file-applications.js','so.js']) {
+   const script=fs.readFileSync(path.join(root,'js',file),'utf8');
+   const bootstrap=file==='so.js'?'\nwindow.ArcadeCloudOsShell =':'\nif (typeof module';
+   await page.addScriptTag({content:script.slice(0,script.lastIndexOf(bootstrap))});
+  }
+  const formats=JSON.parse(fs.readFileSync(path.join(root,'office-viewer/formats.json'),'utf8'));
+  await page.evaluate(officeFormats=>{
+   const menu=document.getElementById('fileContextMenu');
+   menu.dataset.officeFormats=JSON.stringify(officeFormats);
+   const manager={apps:new Map(),registerApp(id,app){this.apps.set(id,app);},record(){return null;}};
+   const applications=new ArcadeCloudFileApplicationService(window,document,{manager});
+   applications.registerApplications();
+   applications.createInstance=(app,file)=>{menu.dataset.opened=app.appId+':'+file.fileId;};
+   window.ArcadeCloudFileApplications=applications;
+   const shell=new ArcadeCloudOsShell(window,document);
+   shell.bindFiles();
+   shell.bindContextActions();
+  },formats);
+
+  const context=page.locator('#fileContextMenu');
+  for(const [id,editor,editorId,fileId] of [
+   ['image','Editor de imágenes','image-editor','17'],
+   ['text','Editor de texto','text','18']
+  ]) {
+   const entry=page.locator('#'+id);
+   await entry.click({button:'right'});
+   await context.getByRole('button',{name:'Abrir con Office Viewer',exact:true}).click();
+   assert.equal(await context.getAttribute('data-opened'),'office-viewer:'+fileId);
+
+   await entry.click({button:'right'});
+   await context.getByRole('button',{name:'Abrir con '+editor,exact:true}).click();
+   assert.equal(await context.getAttribute('data-opened'),editorId+':'+fileId);
+
+   await entry.click({button:'right'});
+   await context.getByRole('button',{name:'Abrir con…',exact:true}).click();
+   const dialog=page.getByRole('dialog');
+   assert.equal(await dialog.getByRole('button',{name:'Office Viewer',exact:true}).count(),1);
+   assert.equal(await dialog.getByRole('button',{name:editor,exact:true}).count(),1);
+   await dialog.getByRole('button',{name:'Cancelar',exact:true}).click();
+  }
+  await page.locator('#locked').click({button:'right'});
+  assert.equal(await context.getByRole('button',{name:/^Abrir con/}).count(),0);
+ } finally {await page.close();}
+}
+
 (async()=>{
  const browser = await chromium.launch({headless:true, args:['--no-sandbox']});
  try {
  await verifyStartMenu(browser, false);
  await verifyStartMenu(browser, true);
+ await verifyFileContextEditors(browser);
  for (const mount of ['', '/drive']) {
  const page = await browser.newPage({viewport:{width:360,height:800}});
  const errors=[]; const posts=[]; const calls=[];

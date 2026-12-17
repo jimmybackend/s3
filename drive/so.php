@@ -749,9 +749,9 @@ if ($isDrive3dNativeActions) ob_start();
       </div>
     </section>
 
-    <section class="os-window" id="systemToolsWindow" data-window-title="Herramientas del sistema">
+    <section class="os-window" id="systemToolsWindow" data-window-title="Sistema">
       <div class="os-window-titlebar" data-window-drag-handle>
-        <div class="os-window-title"><i class="fab fa-linux" aria-hidden="true"></i><span>Herramientas del sistema</span></div>
+        <div class="os-window-title"><i class="fab fa-linux" aria-hidden="true"></i><span>Sistema</span></div>
         <div class="os-window-controls">
           <button type="button" data-window-minimize aria-label="Minimizar"><i class="fas fa-minus"></i></button>
           <button type="button" data-window-maximize aria-label="Maximizar"><i class="far fa-square"></i></button>
@@ -2298,7 +2298,7 @@ Escribe help o usa uno de los botones disponibles.</pre>
     <button type="button" data-window-open="recycleBinWindow"><i class="fas fa-trash-can" aria-hidden="true"></i> Papelera de reciclaje</button>
     <?php endif; ?>
     <button type="button" data-window-open="appsWindow"><i class="fas fa-shapes"></i> Aplicaciones</button>
-    <button type="button" data-window-open="systemToolsWindow"><i class="fab fa-linux" aria-hidden="true"></i> Herramientas del sistema</button>
+    <button type="button" data-window-open="systemToolsWindow"><i class="fab fa-linux" aria-hidden="true"></i> Sistema</button>
     <?php if ($officeViewerReady): ?>
     <button type="button" data-office-viewer-open><i class="fas fa-file-invoice"></i> Office Viewer</button>
     <?php endif; ?>

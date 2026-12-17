@@ -252,6 +252,11 @@ class ArcadeCloudOsSearch {
         }
 
         if (entry) {
+          const apps = this.window.ArcadeCloudFileApplications;
+          if (apps?.defaultApplication(apps.fileFromEntry(entry))?.appId === 'office-viewer') {
+            apps.openFile(entry);
+            return;
+          }
           explorer.win.querySelectorAll('.os-file-entry.is-selected').forEach((item) => shell?.setFileSelected?.(item, false));
           if (shell?.setFileSelected) shell.setFileSelected(entry, true);
           else {

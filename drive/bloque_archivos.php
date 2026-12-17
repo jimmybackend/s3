@@ -220,6 +220,8 @@ foreach ($filas as $row) {
       $iconInfo = FileIconResolver::resolve($ext);
       $thumbUrl = 'thumb.php?key=' . rawurlencode($s3key) . '&w=96&h=96&fit=cover';
 
+      $officeViewerId = \ArcadeCloud\Drive\Application\OfficeViewerPolicy::available()
+          && \ArcadeCloud\Drive\Application\OfficeViewerPolicy::allows($nombre) ? (int)($row['id_'] ?? 0) : 0;
       $esImg   = in_array($ext, $imagenesExt, true);
       $esAudio = in_array($ext, $audioExt, true);
       $esVideo = in_array($ext, $videoExt, true);
@@ -271,6 +273,11 @@ foreach ($filas as $row) {
                    style="width:56px;height:56px;object-fit:cover;border-radius:5px;background:#071426" alt="Miniatura de <?= FileViewHelper::escape($nombre) ?>">
               <span aria-label="Video" style="position:absolute;right:2px;bottom:2px;width:34%;aspect-ratio:1;display:grid;place-items:center;background:rgba(5,15,30,.78);color:white;border-radius:4px;font-size:11px;pointer-events:none"><i class="fas fa-video"></i></span>
             </span>
+          <?php elseif ($esImg && !$soloSeguridad && $officeViewerId > 0): ?>
+            <a class="file-preview-button" href="so.php?office_viewer_file=<?= $officeViewerId ?>" aria-label="Visualizar en Esforzados Office Viewer">
+              <img class="thumb-img file-thumb-image" src="<?= FileViewHelper::escape($thumbUrl) ?>"
+                   width="56" height="56" loading="lazy" decoding="async" alt="Miniatura de <?= FileViewHelper::escape($nombre) ?>">
+            </a>
           <?php elseif ($esImg && !$soloSeguridad): ?>
             <button type="button"
                     class="file-preview-button js-ver-imagen"
@@ -302,7 +309,11 @@ foreach ($filas as $row) {
 
           <div>
             <div class="font-weight-bold file-title-line">
+              <?php if (!$soloSeguridad && $officeViewerId > 0): ?>
+              <a class="file-visible-name" href="so.php?office_viewer_file=<?= $officeViewerId ?>"><?= FileViewHelper::escape($nombre) ?></a>
+              <?php else: ?>
               <span class="file-visible-name"><?= FileViewHelper::escape($nombre) ?></span>
+              <?php endif; ?>
               <span class="badge badge-light badge-ext text-uppercase"><?= FileViewHelper::escape($ext) ?></span>
               <?php if ($seguro): ?>
                 <span class="badge <?= $unlocked ? 'badge-info' : 'badge-warning' ?> ml-1 js-security-badge">
@@ -374,6 +385,9 @@ foreach ($filas as $row) {
 
         <div class="d-flex align-items-center gap-2 file-actions-block">
           <div class="file-actions-primary">
+          <?php if (!$soloSeguridad && $officeViewerId > 0): ?>
+            <a class="btn btn-sm btn-primary" href="so.php?office_viewer_file=<?= $officeViewerId ?>" title="Visualizar con Esforzados Office Viewer" aria-label="Visualizar"><i class="fas fa-eye"></i></a>
+          <?php endif; ?>
           <?php if ($esImg && !$soloSeguridad): ?>
             <button type="button"
                     class="btn btn-sm btn-primary js-ver-imagen"

@@ -172,6 +172,8 @@ $buildState = static function (string $route, int $page = 1, int $limit = FileLi
             'visible_path' => rtrim($visiblePath, '/') . '/' . $name,
             'locked' => $locked,
             'open_href' => $openHref,
+            'office_viewer_id' => !$locked && \ArcadeCloud\Drive\Application\OfficeViewerPolicy::available()
+                && \ArcadeCloud\Drive\Application\OfficeViewerPolicy::allows($name) ? (string)($row['id_'] ?? '') : '',
             'download_href' => $downloadHref,
             'thumbnail_href' => $thumbnailHref,
             'environment_href' => $environmentHref,

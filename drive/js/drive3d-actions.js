@@ -103,6 +103,30 @@
       })();
       try{await this.boot;}catch(error){this.boot=null;throw error;}
     }
+    async openDocument(item) {
+      if (!this.boot) {
+        const response = await this.window.fetch(this.target(item), {
+          credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+          signal: AbortSignal.timeout(15000), headers: { Accept: 'application/json' }
+        });
+        if (!response.ok) throw new Error('No se pudo preparar el visor de documentos.');
+        const payload = await response.json();
+        if (!payload.ok || !payload.context || !Array.isArray(payload.scripts)) return false;
+        await this.runtime(payload);
+      } else {
+        await this.boot;
+      }
+
+      const apps = this.window.ArcadeCloudFileApplications;
+      const file = {
+        fileId: item.officeViewerId, name: item.name, key: item.key, mime: item.mime,
+        extension: item.format, openUrl: item.openHref, route: item.route, locked: item.locked
+      };
+      if (apps?.defaultApplication(file)?.appId !== 'office-viewer') return false;
+      apps.openFile(file);
+      return true;
+    }
+
     async installExplorer(html) {
       const parsed=new DOMParser().parseFromString(html,'text/html');
       const explorer=parsed.querySelector('.os-explorer-window');

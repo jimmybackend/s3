@@ -29,13 +29,30 @@ class ArcadeCloudFileApplicationService {
     definitions.forEach(([appId,title,icon,supportedTypes,supportedExtensions]) => {
       this.manager.registerApp(appId, { appId, title, icon, multiInstance: appId !== 'text', lifecycle: 'dynamic', supportedTypes, supportedExtensions });
     });
+    const context = this.document.getElementById?.('fileContextMenu');
+    if (context?.dataset.officeFormats) {
+      const formats = JSON.parse(context.dataset.officeFormats);
+      this.manager.registerApp('office-viewer', {
+        appId: 'office-viewer', title: 'Esforzados Office Viewer', description: 'Visor de documentos',
+        icon: 'fa-file-invoice', iconUrl: 'office-viewer/assets/document.svg',
+        multiInstance: true, lifecycle: 'dynamic', readOnly: true, iframe: true, available: true,
+        priority: 1, maxWindows: Number(context.dataset.officeWindows) || 4,
+        supportedExtensions: Object.keys(formats), formats
+      });
+      if (/^[1-9][0-9]{0,18}$/.test(context.dataset.officeFile)) {
+        this.window.addEventListener('DOMContentLoaded', () => this.openOfficeViewer({
+          fileId: context.dataset.officeFile, name: 'Documento', key: ''
+        }), { once: true });
+      }
+    }
     this.manager.registerCloseGuard?.('text', record => this.confirmTextEditorClose(record));
     this.document.addEventListener?.('click', event => {
-      const launcher = event.target.closest?.('[data-text-editor-open]');
+      const launcher = event.target.closest?.('[data-text-editor-open], [data-office-viewer-open]');
       if (!launcher) return;
       event.preventDefault();
       this.window.ArcadeCloudOsShell?.closeLauncher();
-      this.openTextEditor();
+      if (launcher.hasAttribute('data-office-viewer-open')) this.openOfficeViewer();
+      else this.openTextEditor();
     });
   }
 
@@ -55,6 +72,15 @@ class ArcadeCloudFileApplicationService {
 
   supports(definition, file) {
     if (!definition || !file || file.locked) return false;
+    if (definition.appId === 'office-viewer') {
+      const ext = String(file.extension || '').toLowerCase();
+      const types = Object.hasOwn(definition.formats, ext) ? definition.formats[ext] : null;
+      const mime = String(file.mime || '').toLowerCase().split(';')[0].trim();
+      return Boolean(types && /^[1-9][0-9]{0,18}$/.test(file.fileId)
+        && (!mime || ['application/octet-stream', 'binary/octet-stream'].includes(mime)
+          || (mime === 'application/zip' && /^(docx|xlsx|pptx|odt|ods|odp)$/.test(ext))
+          || types.includes(mime)));
+    }
     if (definition.appId === 'image-editor' && !file.key) return false;
     if (definition.appId === 'office' && !file.officeUrl) return false;
     if (definition.appId === 'text') return Boolean(file.editUrl && file.key);
@@ -77,7 +103,8 @@ class ArcadeCloudFileApplicationService {
 
   defaultApplication(file) {
     const apps = this.applicationsFor(file);
-    const order = ['mail-file','image','pdf','text','audio','video','office'];
+    const prioritized = apps.filter(app => Number.isFinite(app.priority)).sort((a, b) => a.priority - b.priority);
+    const order = ['mail-file', ...prioritized.map(app => app.appId), 'image','pdf','text','audio','video','office'];
     return order.map(id => apps.find(app => app.appId === id)).find(Boolean) || apps[0] || null;
   }
 
@@ -92,6 +119,7 @@ class ArcadeCloudFileApplicationService {
       : this.defaultApplication(file);
     if (!application) throw new Error('Este archivo no tiene una aplicación compatible disponible.');
     if (application.appId === 'text') return this.openTextEditor(file);
+    if (application.appId === 'office-viewer') return this.openOfficeViewer(file);
     const identity = this.identity(application.appId, file);
     const existingId = this.instances.get(identity);
     const existing = existingId && this.manager.record(existingId);
@@ -107,6 +135,22 @@ class ArcadeCloudFileApplicationService {
         type: application.appId,
         route: String(file.route || options.route || '')
       });
+      return null;
+    }
+    return this.createInstance(application, file, identity);
+  }
+
+  openOfficeViewer(file = { name: '', fileId: '', key: '' }) {
+    const application = this.manager.apps.get('office-viewer');
+    if (!application) return null;
+    const identity = this.identity(application.appId, file);
+    const existing = this.manager.record(this.instances.get(identity));
+    if (existing) { this.manager.open(existing.id); return existing; }
+    const memory = this.window.navigator?.deviceMemory;
+    const maxOpen = memory && memory <= 2 ? Math.min(2, application.maxWindows) : application.maxWindows;
+    const count = [...this.instances.keys()].filter(key => key.startsWith('office-viewer:')).length;
+    if (count >= maxOpen) {
+      this.window.ArcadeCloudOsShell?.notify('Cierra un visor de documentos para abrir otro.', 'warning');
       return null;
     }
     return this.createInstance(application, file, identity);
@@ -200,7 +244,9 @@ class ArcadeCloudFileApplicationService {
   createInstance(application, file, identity) {
     const element = this.document.createElement('section');
     element.className = `os-window os-document-window os-${application.appId}-window`;
-    const title = application.appId === 'text' ? application.title : file.name;
+    const title = application.appId === 'office-viewer'
+      ? [application.title, file.name].filter(Boolean).join(' · ')
+      : application.appId === 'text' ? application.title : file.name;
     element.dataset.windowTitle = title;
     element.dataset.dynamicWindow = '1';
     element.dataset.fileId = file.fileId;
@@ -227,7 +273,9 @@ class ArcadeCloudFileApplicationService {
     const content = this.document.createElement('div');
     content.className = 'os-viewer-content';
     let viewer;
-    const source = application === 'text'
+    const source = application === 'office-viewer'
+      ? 'office-viewer/index.php?' + new URLSearchParams({ file_id: file.fileId })
+      : application === 'text'
       ? 'text-editor/index.php?' + new URLSearchParams({ archivo: file.key, ruta: file.route || '', ventana: record.id })
       : application === 'pdf' && file.key
       ? 'ver_pdf.php?archivo=' + encodeURIComponent(file.key)
@@ -261,6 +309,13 @@ class ArcadeCloudFileApplicationService {
       record.element.querySelector('.os-statusbar').remove();
       this.bindTextEditor(record, viewer);
     }
+    if (application === 'office-viewer') {
+      viewer.title = 'Esforzados Office Viewer';
+      viewer.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-downloads');
+      viewer.setAttribute('allowfullscreen', '');
+      viewer.setAttribute('referrerpolicy', 'no-referrer');
+      record.element.querySelector('.os-statusbar').remove();
+    }
     if (application === 'text-preview') viewer.setAttribute('sandbox', '');
     if (application === 'image-editor') {
       viewer.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-modals');
@@ -276,7 +331,7 @@ class ArcadeCloudFileApplicationService {
       this.manager.addCleanup(record.id, () => this.window.removeEventListener('message', onEditorState));
     }
     viewer.src = application === 'image' ? imagePreviewUrl : source; content.append(viewer); body.replaceChildren(content); body.classList.add('is-loading');
-    if (application === 'text') return;
+    if (application === 'text' || application === 'office-viewer') return;
     const toolbar = this.document.createElement('div'); toolbar.className = 'os-viewer-toolbar';
     if (application === 'pdf' && file.key) {
       toolbar.append(this.actionLink(source, 'fa-arrow-up-right-from-square', 'Abrir en pestaña nueva', false));
@@ -395,6 +450,10 @@ class ArcadeCloudFileApplicationService {
   onFilesystemChanged(windowId, detail) {
     const record = this.manager.record(windowId);
     if (!record || record.app === 'text' || !this.affected(record.state.file, detail)) return;
+    if (record.app === 'office-viewer') {
+      if (/delete/.test(String(detail.operation || ''))) this.manager.close(record.id);
+      return;
+    }
     if (/delete/.test(String(detail.operation || ''))) {
       record.state.unavailable = true;
       this.showError(record, 'Este archivo ya no está disponible.');

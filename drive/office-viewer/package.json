@@ -1,0 +1,10 @@
+{
+  "name": "esforzados-office-viewer",
+  "private": true,
+  "type": "module",
+  "scripts": {"build": "node build.mjs"},
+  "dependencies": {
+    "@embedpdf/pdfium": "2.15.1",
+    "shrimp-doc-viewer": "0.5.0"
+  }
+}

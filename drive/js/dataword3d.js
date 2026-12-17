@@ -734,6 +734,7 @@
         date:d.itemDate || '—',
         format:d.itemFormat || (d.itemType === 'folder' ? 'CARPETA' : '—'),
         key:d.itemKey || '',
+        officeViewerId:d.officeViewerId || '',
         mime:d.itemMime || '',
         route:d.itemRoute || '',
         openHref:d.openHref || '',
@@ -883,6 +884,7 @@
       button.dataset.itemDate = item.date || '—';
       button.dataset.itemFormat = item.extension || (folder ? 'CARPETA' : '—');
       button.dataset.itemKey = item.media_key || '';
+      button.dataset.officeViewerId = item.office_viewer_id || '';
       button.dataset.itemMime = item.mime || '';
       button.dataset.itemRoute = item.media_route || '';
       button.dataset.openHref = item.open_href || '';
@@ -957,6 +959,7 @@
       button.dataset.itemDate = item.date || '—';
       button.dataset.itemFormat = item.extension || 'ARCHIVO';
       button.dataset.itemKey = item.media_key || '';
+      button.dataset.officeViewerId = item.office_viewer_id || '';
       button.dataset.itemMime = item.mime || '';
       button.dataset.itemRoute = item.media_route || '';
       button.dataset.openHref = item.open_href || '';
@@ -1350,7 +1353,7 @@
       } catch (_) {}
     }
 
-    openSelected() {
+    async openSelected() {
       const item = this.selected;
       if (!item || item.locked || !item.openHref) return;
       if (item.type === 'folder') {
@@ -1360,6 +1363,13 @@
       if (['audio','video'].includes(item.kind)) {
         this.playCloudMedia(item);
         return;
+      }
+      if (item.officeViewerId) {
+        try {
+          if (await this.window.ArcadeCloudDrive3DActions?.openDocument(item)) return;
+        } catch (error) {
+          this.window.ArcadeCloudOsShell?.notify(error.message, 'warning');
+        }
       }
       this.showFileInDome(item);
     }

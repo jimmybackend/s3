@@ -1,5 +1,6 @@
 'use strict';
 global.CustomEvent = class CustomEvent extends Event { constructor(type, init = {}) { super(type); this.detail = init.detail; } };
+const { setMaxListeners } = require('node:events');
 const { ArcadeCloudFileApplicationService } = require('../js/file-applications.js');
 function assert(value, message) { if (!value) throw new Error(message); process.stdout.write(`OK: ${message}\n`); }
 class Bus extends EventTarget { on(type, fn) { this.addEventListener(type, fn); return () => this.removeEventListener(type, fn); } emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); } }
@@ -13,6 +14,7 @@ const manager = {
   addCleanup(id, fn) { records.get(id).cleanup.push(fn); }
 };
 const runtime = { manager, bus: new Bus(), bindWindowChrome() {} };
+setMaxListeners(0, runtime.bus);
 const service = new ArcadeCloudFileApplicationService({ open() {} }, {}, runtime);
 service.registerApplications();
 service.createInstance = function (application, file, identity) {
@@ -59,4 +61,26 @@ assert(p1.error === 'Este archivo ya no está disponible.', 'delete por key mues
 const oldName = i1.state.file.name; i1.cleanup.forEach(fn => fn());
 runtime.bus.emit('filesystem:changed', { operation: 'rename', fileId: '17', name: 'no-debe-cambiar.jpg' });
 assert(i1.state.file.name === oldName && !service.instances.has('image:id:17'), 'cleanup elimina suscripción e identidad de instancia');
-process.stdout.write('Web OS file applications functional test passed.\n');
+
+service.document.getElementById = () => ({
+  dataset: {
+    officeFormats: JSON.stringify(require('../office-viewer/formats.json')),
+    officeWindows: '2'
+  }
+});
+service.registerApplications();
+const viewer = apps.get('office-viewer');
+assert(viewer.readOnly && viewer.iframe && viewer.available, 'visor registrado como iframe de solo lectura');
+assert(service.defaultApplication(image1).appId === 'office-viewer', 'visor de Office es apertura ordinaria para JPG');
+assert(service.applicationsFor(image1).some(app => app.appId === 'image-editor'), 'editor de imágenes sigue disponible');
+assert(service.applicationsFor(pdf1).some(app => app.appId === 'pdf'), 'visor PDF sigue disponible en Abrir con');
+assert(service.defaultApplication({ ...pdf1, mime: 'video/mp4' })?.appId !== 'office-viewer', 'metadato contradictorio excluye el visor');
+assert(service.defaultApplication({ ...pdf1, fileId: '', locked: true }) === null, 'visor requiere identificación y respeta bloqueos');
+const ov1 = service.openFile(pdf1);
+const ov2 = service.openFile(image1);
+assert(ov1.app === 'office-viewer' && ov1.id !== ov2.id, 'cada documento admite una ventana');
+assert(service.openFile(pdf1).id === ov1.id, 'reapertura enfoca la ventana existente');
+assert(service.openFile(pdf2) === null, 'límite de visores por escritorio');
+ov1.cleanup.forEach(callback => callback());
+assert(service.openFile(pdf2)?.app === 'office-viewer', 'cerrar libera cupo de visor');
+console.log('Web OS file applications functional test passed.');

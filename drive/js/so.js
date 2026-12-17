@@ -341,6 +341,8 @@ class ArcadeCloudOsShell {
     if (openIcon) openIcon.className = mediaFile ? 'fas fa-play' : 'fas fa-eye';
 
     this.setContextAction('office', !multi && !locked && Boolean(entry.dataset.officeUrl));
+    this.setContextAction('edit-image', !multi && !locked && Boolean(fileApps)
+      && fileApps.applicationsFor(fileApps.fileFromEntry(entry)).some(app => app.appId === 'image-editor'));
     this.setContextAction('edit', !multi && !locked && Boolean(entry.dataset.editUrl));
     this.setContextAction('download', !multi && !locked && Boolean(entry.dataset.downloadUrl));
     this.setContextAction('details', !multi);
@@ -1371,6 +1373,13 @@ class ArcadeCloudOsShell {
       const opened = this.window.open(entry.dataset.officeUrl, '_blank');
       if (opened) opened.opener = null;
       else this.notify('El navegador bloqueó la nueva pestaña de Office.', 'warning');
+      this.hideContext();
+      return;
+    }
+
+    if (action === 'edit-image') {
+      try { this.window.ArcadeCloudFileApplications?.openFile(entry, { appId: 'image-editor' }); }
+      catch (error) { this.notify(error.message, 'warning'); }
       this.hideContext();
       return;
     }

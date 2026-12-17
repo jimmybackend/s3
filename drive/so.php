@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use ArcadeCloud\Drive\Application\FileListService;
+use ArcadeCloud\Drive\Application\OfficeViewerPolicy;
 use ArcadeCloud\Drive\Federation\FederationConfig;
 use ArcadeCloud\Drive\Federation\NodeIdentityService;
 use ArcadeCloud\Drive\System\NodeCapabilityService;
@@ -27,6 +28,8 @@ if ($userId <= 0) {
     exit;
 }
 
+$officeViewerReady = OfficeViewerPolicy::available();
+$officeViewerFile = filter_var($_GET['office_viewer_file'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 $userIdentifier = $session->userName();
 $userAlias = \ArcadeCloud\Drive\View\UserIdentityPresenter::alias($userIdentifier);
 $userInitials = \ArcadeCloud\Drive\View\UserIdentityPresenter::initials($userIdentifier);
@@ -746,6 +749,9 @@ if ($isDrive3dNativeActions) ob_start();
         <div class="os-app-grid">
           <button type="button" class="os-app-card is-ready" data-zip-manager-open><i class="fas fa-file-archive"></i><strong>Archive Manager</strong><span>Comprimir y descomprimir en S3</span></button>
           <button type="button" class="os-app-card is-ready" data-window-open="videoStudioWindow"><i class="fas fa-film"></i><strong>Video Studio</strong><span>Edición de video</span></button>
+          <?php if ($officeViewerReady): ?>
+          <button type="button" class="os-app-card is-ready" data-office-viewer-open><img src="office-viewer/assets/document.svg" alt="" width="32" height="32"><strong>Esforzados Office Viewer</strong><span>Visor de documentos</span></button>
+          <?php endif; ?>
           <button type="button" class="os-app-card is-ready" data-text-editor-open><i class="fas fa-file-lines"></i><strong>Esforzados Text Editor</strong></button>
           <button type="button" class="os-app-card is-ready" data-window-open="imageEditorWindow"><i class="fas fa-image"></i><strong>Editor de imágenes</strong><span>Editar imágenes de Mis datos</span></button>
           <?php if (\ArcadeCloud\Drive\RecycleBin\RecycleBinService::enabled()): ?>
@@ -1106,7 +1112,8 @@ Escribe help o usa uno de los botones disponibles.</pre>
     <button type="button" class="is-danger" data-folder-action="delete" data-folder-mutating><i class="fas fa-trash"></i>Eliminar</button>
   </div>
 
-  <div class="os-file-context" id="fileContextMenu" hidden>
+  <div class="os-file-context" id="fileContextMenu"
+       <?php if ($officeViewerReady): ?>data-office-formats="<?= $e(json_encode(OfficeViewerPolicy::formats(), JSON_THROW_ON_ERROR)) ?>" data-office-file="<?= (int)$officeViewerFile ?>" data-office-windows="<?= OfficeViewerPolicy::limits()['windows'] ?>"<?php endif; ?> hidden>
     <div class="os-context-name" id="fileContextName">Archivo</div>
     <button type="button" class="os-context-page-control is-up" data-context-page-up hidden aria-label="Ver acciones anteriores"><i class="fas fa-chevron-up"></i><span>10 anteriores</span></button>
     <button type="button" data-file-action="open"><i class="fas fa-eye"></i><span>Abrir en ventana</span></button>
@@ -1115,7 +1122,8 @@ Escribe help o usa uno de los botones disponibles.</pre>
     <button type="button" data-file-action="zip-compress"><i class="fas fa-file-archive"></i><span>Comprimir archivo</span></button>
     <button type="button" data-file-action="zip-extract"><i class="fas fa-folder-open"></i><span>Descomprimir en S3</span></button>
     <button type="button" data-file-action="explore-zip"><i class="fas fa-folder-open"></i><span>Explorar contenido ZIP</span></button>
-    <button type="button" data-file-action="office"><i class="fas fa-file-word"></i><span>Abrir con Office</span></button>
+    <button type="button" data-file-action="office"><i class="fas fa-file-word"></i><span>Abrir con Office para editar</span></button>
+    <button type="button" data-file-action="edit-image"><i class="fas fa-pen"></i> Editar imagen</button>
     <button type="button" data-file-action="edit"><i class="fas fa-pen"></i>Editar texto</button>
     <button type="button" data-file-action="download"><i class="fas fa-download"></i>Descargar</button>
     <button type="button" data-file-action="rename"><i class="fas fa-pen"></i>Cambiar nombre</button>
@@ -2290,6 +2298,9 @@ Escribe help o usa uno de los botones disponibles.</pre>
     <?php endif; ?>
     <button type="button" data-window-open="searchWindow" data-open-search><i class="fas fa-magnifying-glass"></i> Buscar</button>
     <button type="button" data-window-open="appsWindow"><i class="fas fa-shapes"></i> Aplicaciones</button>
+    <?php if ($officeViewerReady): ?>
+    <button type="button" data-office-viewer-open><i class="fas fa-file-invoice"></i> Esforzados Office Viewer</button>
+    <?php endif; ?>
     <button type="button" data-text-editor-open><i class="fas fa-file-lines"></i> Esforzados Text Editor</button>
     <button type="button" data-window-open="linksWindow"><i class="fas fa-link"></i> Enlaces</button>
     <button type="button" data-window-open="mailWindow"><i class="fas fa-envelope"></i> Correo</button>

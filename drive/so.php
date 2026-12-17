@@ -171,6 +171,8 @@ foreach ($folderRows as $row) {
 
 usort($folders, static fn(array $a, array $b): int => strnatcasecmp((string)$a['name'], (string)$b['name']));
 $nodeSnapshot = (new NodeCapabilityService())->snapshot(__DIR__);
+$cloudCapacity = '50 TB';
+$cloudStorageRate = 'USD 0.023 por GB al mes';
 
 $federationNodeName = '';
 try {
@@ -660,8 +662,8 @@ if ($isDrive3dNativeActions) ob_start();
           </div>
         </div>
 
-        <?php if (!$isSuperAdmin): ?>
-        <div class="os-stat-grid os-node-legacy-summary is-standard">
+        <div class="os-stat-grid os-node-cloud-grid<?= $isSuperAdmin ? '' : ' os-node-legacy-summary is-standard' ?>">
+          <?php if (!$isSuperAdmin): ?>
           <article><span>vCPU</span><strong data-node-field="vcpu"><?= (int)$nodeSnapshot['vcpu'] ?></strong></article>
           <article><span>RAM total</span><strong data-node-field="memory_total"><?= $e($formatBytes((int)$nodeSnapshot['memory_total_bytes'])) ?></strong></article>
           <article class="os-node-memory-card">
@@ -670,7 +672,13 @@ if ($isDrive3dNativeActions) ob_start();
               <strong data-node-field="memory_available"><?= $e($formatBytes((int)$nodeSnapshot['memory_available_bytes'])) ?></strong>
             </div>
           </article>
-          <article title="Capacidad inicial de referencia en Amazon S3, ampliable bajo solicitud"><span>Disco Cloud</span><strong>1 TB</strong></article>
+          <?php endif; ?>
+          <article class="os-node-cloud-tile" title="Capacidad inicial de referencia en Amazon S3, ampliable bajo solicitud">
+            <span>Disco Cloud</span>
+            <strong><?= $e($cloudCapacity) ?></strong>
+            <span><?= $e($cloudStorageRate) ?></span>
+          </article>
+          <?php if (!$isSuperAdmin): ?>
           <article><span>Disco del SO total</span><strong data-node-field="disk_total"><?= $e($formatBytes($diskTotalBytes)) ?></strong></article>
           <article class="os-node-memory-card">
             <span>Disco del SO usado</span>
@@ -680,8 +688,8 @@ if ($isDrive3dNativeActions) ob_start();
           </article>
           <article><span>Disco del SO libre</span><strong data-node-field="disk_free"><?= $e($formatBytes($diskFreeBytes)) ?></strong></article>
           <article><span>Carga</span><strong data-node-field="load"><?= $e(implode(' · ', array_map('strval', $load))) ?></strong></article>
+          <?php endif; ?>
         </div>
-        <?php endif; ?>
 
         <div class="os-node-live-head">
           <small data-node-updated>Datos tomados al abrir ArcadeCloud OS</small>
@@ -705,10 +713,11 @@ if ($isDrive3dNativeActions) ob_start();
           <h3><i class="fas fa-cloud" aria-hidden="true"></i> ArcadeCloud Storage</h3>
           <p>Almacenamiento en la nube · Amazon S3</p>
           <div class="os-capability-list">
-            <div><span>Capacidad inicial de referencia</span><strong>1 TB</strong></div>
+            <div><span>Capacidad inicial de referencia</span><strong><?= $e($cloudCapacity) ?></strong></div>
             <div><span>Capacidad de expansión</span><strong>Sin límite fijo · bajo solicitud</strong></div>
             <div><span>Espacio personal utilizado</span><strong><?= $e((string)($storageUsage['formatted'] ?? '0 B')) ?></strong></div>
           </div>
+          <p><strong><?= $e($cloudStorageRate) ?></strong> · Tarifa de referencia de S3 Standard en Virginia del Norte (us-east-1).</p>
           <p>Nuestra infraestructura está diseñada para crecer contigo. Si necesitas más espacio, solicita una ampliación a la administración de Esforzados.</p>
           <p><strong>Tu trabajo no tiene por qué detenerse por falta de espacio.</strong></p>
           <small>Capacidad de referencia informativa, no una cuota técnica. La ampliación está sujeta a autorización. El almacenamiento en S3 es independiente del disco local del servidor.</small>

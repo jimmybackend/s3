@@ -11,7 +11,7 @@ class RecycleBinApp {
     year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'America/Mexico_City'
   });
   labels = {
-    deleting: 'Eliminación en progreso', available: 'Disponible para solicitar restauración',
+    deleting: 'Eliminación en progreso', available: 'Disponible',
     restoring: 'Restauración en progreso', partial: 'Resultado parcial',
     review: 'Requiere revisión', restored: 'Restaurado', expired: 'Expirado'
   };
@@ -26,11 +26,69 @@ class RecycleBinApp {
   searchDebounce;
 
   constructor() {
+    this.syncTheme();
     this.bindEvents();
     this.update();
   }
 
   byId(id) { return document.getElementById(id); }
+
+  syncTheme() {
+    if (window.parent === window) return;
+    document.body.classList.add('is-embedded');
+    try {
+      const parentBody = window.parent.document.body;
+      if (!parentBody) return;
+      const apply = () => {
+        const light = parentBody.classList.contains('os-theme-light');
+        document.body.classList.toggle('os-theme-light', light);
+        document.body.classList.toggle('os-theme-dark', !light);
+      };
+      apply();
+      const observer = new MutationObserver(apply);
+      observer.observe(parentBody, { attributes: true, attributeFilter: ['class'] });
+      window.addEventListener('pagehide', () => observer.disconnect(), { once: true });
+    } catch (_) {
+      // Keep ArcadeCloud's dark default when the parent is inaccessible.
+    }
+  }
+
+  setPanel(id = '') {
+    document.querySelectorAll('[data-recycle-panel]').forEach(button => {
+      const open = button.dataset.recyclePanel === id;
+      button.setAttribute('aria-expanded', String(open));
+      this.byId(button.dataset.recyclePanel).hidden = !open;
+    });
+  }
+
+  bindToolbar() {
+    document.querySelectorAll('[data-recycle-panel]').forEach(button => {
+      button.addEventListener('click', () => {
+        const id = button.getAttribute('aria-expanded') === 'true' ? '' : button.dataset.recyclePanel;
+        this.setPanel(id);
+        if (id === 'search-panel') this.byId('query').focus();
+        if (id === 'view-panel') this.byId('kind').focus();
+        if (id === 'file-panel') this.byId('select-page').focus();
+      });
+    });
+    document.addEventListener('click', event => {
+      if (!event.target.closest('.recycle-controls')) this.setPanel();
+    });
+    document.addEventListener('keydown', event => {
+      const openButton = document.querySelector('[data-recycle-panel][aria-expanded="true"]');
+      if (event.key === 'Escape' && openButton) {
+        this.setPanel();
+        openButton.focus();
+      }
+    });
+  }
+
+  updateFilterIndicators() {
+    document.querySelector('[data-recycle-panel="search-panel"]').classList.toggle('has-filter',
+      this.byId('query').value.trim() !== '');
+    document.querySelector('[data-recycle-panel="view-panel"]').classList.toggle('has-filter',
+      Boolean(this.byId('kind').value || this.byId('period').value || this.byId('sort').value !== 'date'));
+  }
 
   date(value) {
     return new Date(value.replace(' ', 'T') + 'Z');
@@ -76,7 +134,10 @@ class RecycleBinApp {
 
   selectionChanged() {
     const boxes = [...this.items.querySelectorAll('input[type=checkbox]')].filter(box => !box.disabled);
-    this.byId('restore-selected').disabled = this.selected.size === 0;
+    const restore = this.byId('restore-selected');
+    restore.disabled = restore.hidden = this.selected.size === 0;
+    restore.textContent = `Restaurar (${this.selected.size})`;
+    this.byId('select-page').disabled = boxes.length === 0;
     this.byId('select-page').checked = boxes.length > 0 && boxes.every(box => box.checked);
     this.byId('select-page').indeterminate = boxes.some(box => box.checked) && !this.byId('select-page').checked;
   }
@@ -95,26 +156,28 @@ class RecycleBinApp {
       this.selectionChanged();
     });
     const text = this.element('div');
-    const icon = row.kind === 'folder' ? '📁' : row.kind === 'selection' ? '📑' : '📄';
-    text.append(this.element('strong', `${icon} ${row.name}`), this.element('small', row.location, 'meta'));
+    text.append(this.element('strong', row.name), this.element('small', row.location, 'meta'));
     const deleted = row.deleted_at ? this.dates.format(this.date(row.deleted_at)) : 'Fecha pendiente';
-    text.append(this.element('small', `${deleted} · ${this.bytes(row.logical_bytes)} · ${this.labels[row.state]}`, 'meta'));
+    const metadata = [deleted, this.bytes(row.logical_bytes)];
+    if (row.state !== 'available') metadata.push(this.labels[row.state]);
+    let expiring = false;
+    if (row.estimated_expiry && available) {
+      const remaining = Math.max(0, Math.ceil((this.date(row.estimated_expiry) - Date.now()) / 86400000));
+      metadata.push(remaining ? `${remaining} d estimados` : 'Plazo estimado cumplido');
+      expiring = remaining <= 3;
+    }
+    text.append(this.element('small', metadata.join(' · '), expiring ? 'meta warning' : 'meta'));
     if (busy) {
       const done = row.state === 'deleting' ? row.processed_deletion : row.processed_restore;
       text.append(this.element('small', `${done} de ${row.manifest_items} procesados`, 'meta'));
     }
-    if (row.estimated_expiry && available) {
-      const remaining = Math.max(0, Math.ceil((this.date(row.estimated_expiry) - Date.now()) / 86400000));
-      text.append(this.element('small', remaining ? `${remaining} días estimados` : 'Plazo estimado cumplido. Se verificará en S3.',
-        remaining <= 3 ? 'warning' : 'meta'));
-    }
-    const button = this.element('button', available ? 'Restaurar' : busy ? 'Reanudar' : 'Ver estado');
+    const button = this.element('button', available ? 'Restaurar' : busy ? 'Reanudar' : 'Ver estado', 'os-tool-button');
     button.type = 'button';
     button.addEventListener('click', () => available ? this.restore(row.id) : busy ? this.resume(row.id) : this.showStatus(row.id));
     const actions = this.element('div', '', 'entry-actions');
     actions.append(button);
     if (row.kind === 'selection' || row.state === 'partial') {
-      const details = this.element('button', row.kind === 'selection' ? 'Ver archivos' : 'Ver estado');
+      const details = this.element('button', row.kind === 'selection' ? 'Ver archivos' : 'Ver estado', 'os-tool-button');
       details.type = 'button';
       details.addEventListener('click', () => row.kind === 'selection' ? this.showSelection(row.id, 1) : this.showStatus(row.id));
       actions.append(details);
@@ -124,13 +187,16 @@ class RecycleBinApp {
   }
 
   async update() {
+    this.updateFilterIndicators();
     const id = ++this.refreshId;
     clearTimeout(this.timer);
     try {
       const data = await this.request({ page: this.page, q: this.byId('query').value, kind: this.byId('kind').value,
         period: this.byId('period').value, sort: this.byId('sort').value });
       if (id !== this.refreshId) return;
-      this.byId('totals').textContent = `${data.totals.elements} elementos · ${this.bytes(data.totals.logical_bytes)} de tamaño lógico`;
+      const count = Number(data.totals.elements);
+      this.byId('totals').textContent = `${count} ${count === 1 ? 'elemento' : 'elementos'} · ${this.bytes(data.totals.logical_bytes)}`;
+      this.byId('pagination').hidden = data.page <= 1 && !data.more;
       this.byId('page').textContent = `Página ${data.page}`;
       this.byId('previous').disabled = data.page <= 1;
       this.byId('next').disabled = !data.more;
@@ -167,7 +233,7 @@ class RecycleBinApp {
       for (const item of data.items) {
         const label = this.element('p', `${item.name} · ${item.parent_path} · ${this.bytes(item.size_bytes)} · ${this.labels[item.state] || item.state}`);
         if (item.state === 'available') {
-          const button = this.element('button', 'Restaurar');
+          const button = this.element('button', 'Restaurar', 'os-tool-button');
           button.type = 'button';
           button.addEventListener('click', () => {
             dialog.close();
@@ -247,7 +313,7 @@ class RecycleBinApp {
       const children = this.byId('destination-options');
       children.replaceChildren();
       for (const folder of options.folders) {
-        const button = this.element('button', folder.name);
+        const button = this.element('button', folder.name, 'os-tool-button');
         button.type = 'button';
         button.addEventListener('click', () => this.showDestinations(folder.path, folder.name));
         children.append(button);
@@ -258,6 +324,7 @@ class RecycleBinApp {
   }
 
   bindEvents() {
+    this.bindToolbar();
     this.byId('refresh').addEventListener('click', () => this.update());
     this.byId('previous').addEventListener('click', () => { this.page--; this.update(); });
     this.byId('next').addEventListener('click', () => { this.page++; this.update(); });
@@ -274,6 +341,8 @@ class RecycleBinApp {
         checkbox.checked = checked;
         checkbox.dispatchEvent(new Event('change'));
       }
+      this.setPanel();
+      (this.selected.size ? this.byId('restore-selected') : document.querySelector('[data-recycle-panel="file-panel"]')).focus();
     });
     this.byId('restore-selected').addEventListener('click', async () => {
       const ids = [...this.selected];
@@ -310,7 +379,6 @@ class RecycleBinApp {
     this.byId('keep-both').addEventListener('click', () => this.restore(this.restoreId, { keep_both: 1, item: this.restoreItem }));
     this.byId('selection-close').addEventListener('click', () => this.byId('selection-dialog').close());
     this.byId('cancel-restore').addEventListener('click', () => this.byId('restore-dialog').close());
-    if (window.top !== window) document.querySelector('.return-link').hidden = true;
   }
 }
 

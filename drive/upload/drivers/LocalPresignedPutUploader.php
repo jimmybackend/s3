@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use ArcadeCloud\Drive\Security\SessionManager;
 use ArcadeCloud\Drive\Storage\StorageObjectNameCodec;
+use ArcadeCloud\Drive\Upload\UploadTaskStore;
 use Aws\S3\S3Client;
 
 require_once __DIR__ . '/../core/UploaderInterface.php';
@@ -12,7 +13,6 @@ require_once __DIR__ . '/../ModerationUploadGuard.php';
 final class LocalPresignedPutUploader implements UploaderInterface
 {
     private const PENDING_KEY = 'drive_pending_local_uploads';
-    private const TTL_SECONDS = 7200;
 
     public function __construct(
         private mysqli $db,
@@ -47,7 +47,7 @@ final class LocalPresignedPutUploader implements UploaderInterface
 
         foreach ($pending as $token => $row) {
             $created = (int)($row['created_at'] ?? 0);
-            if ($created <= 0 || ($now - $created) > self::TTL_SECONDS) {
+            if ($created <= 0 || ($now - $created) > UploadTaskStore::DIRECT_PUT_TOKEN_TTL_SECONDS) {
                 unset($pending[$token]);
             }
         }

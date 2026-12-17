@@ -516,7 +516,8 @@ class ArcadeCloudUploadCenter {
   }
 
   async runLocal(task, blob, name, route) {
-    if (this.cancelledTasks.has(task.id)) return;
+    const stopped = () => !this.tasks.has(task.id) || this.cancelledTasks.has(task.id);
+    if (stopped()) return;
     this.updateTask(task.id, {
       status: 'running',
       progress: 1,
@@ -528,7 +529,7 @@ class ArcadeCloudUploadCenter {
 
     try {
       const sha256 = await this.sha256Hex(blob);
-      if (this.cancelledTasks.has(task.id)) return;
+      if (stopped()) return;
       const init = new URLSearchParams({
         mode: 'local_put',
         action: 'init',
@@ -562,7 +563,7 @@ class ArcadeCloudUploadCenter {
       }
 
       uploadToken = String(initJson.upload_token);
-      if (this.cancelledTasks.has(task.id)) { await this.cancelLocal(uploadToken); return; }
+      if (stopped()) { await this.cancelLocal(uploadToken); return; }
       this.updateTask(task.id, { progress: 4, detail: 'Subiendo directamente a Amazon S3.' });
       const transferStartedAt = Date.now();
 
@@ -583,7 +584,7 @@ class ArcadeCloudUploadCenter {
           }
         }, task.id);
       });
-      if (this.cancelledTasks.has(task.id)) { await this.cancelLocal(uploadToken); return; }
+      if (stopped()) { await this.cancelLocal(uploadToken); return; }
 
       completeStarted = true;
       this.updateTask(task.id, {
@@ -613,7 +614,7 @@ class ArcadeCloudUploadCenter {
       if (uploadToken && !completeStarted) {
         await this.cancelLocal(uploadToken);
       }
-      if (this.cancelledTasks.has(task.id)) return;
+      if (stopped()) return;
       this.failTask(task.id, error);
       // Never requeue stalled/slow transfers, deliberate cancellation or ambiguous
       // failures. The user decides whether a failed upload should be attempted again.
@@ -1056,6 +1057,7 @@ class ArcadeCloudUploadCenter {
     if (!['completed', 'failed', 'cancelled'].includes(status)) return false;
 
     this.retrySources.delete(key);
+    this.serverTaskSyncAt.delete(key);
     this.cancelledTasks.delete(key);
     this.activeTransfers.delete(key);
     this.tasks.delete(key);

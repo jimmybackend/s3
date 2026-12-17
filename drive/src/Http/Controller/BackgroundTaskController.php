@@ -14,6 +14,7 @@ use ArcadeCloud\Drive\Media\MediaProcessingJobRepository;
 use ArcadeCloud\Drive\Sync\SyncJobStore;
 use ArcadeCloud\Drive\Upload\AdminMultipartUploadService;
 use ArcadeCloud\Drive\Upload\UploadTaskStore;
+use ArcadeCloud\Drive\Upload\UploadTaskReconciler;
 use RuntimeException;
 
 /**
@@ -99,6 +100,7 @@ final class BackgroundTaskController extends AbstractJsonController
             }
 
             $tasks = array_values(array_filter($tasks, fn(array $task): bool => $this->shouldExpose($task)));
+            $tasks = array_map(static fn(array $task): array => $task + ['record' => ['type' => 'database']], $tasks);
             usort($tasks, function (array $a, array $b): int {
                 $rankA = $this->statusRank((string)($a['status'] ?? 'pending'));
                 $rankB = $this->statusRank((string)($b['status'] ?? 'pending'));
@@ -215,7 +217,8 @@ final class BackgroundTaskController extends AbstractJsonController
     private function uploadTasks(int $userId): array
     {
         $tasks = [];
-        foreach ($this->app->uploadTaskStore()->recentForUser($userId, 80) as $job) {
+        $store = $this->app->uploadTaskStore();
+        foreach ($store->recentForUser($userId, 80) as $job) {
             $id = trim((string)($job['id'] ?? ''));
             if ($id === '') continue;
 
@@ -229,12 +232,16 @@ final class BackgroundTaskController extends AbstractJsonController
                 : null;
             $actions = [];
             $publicUpload = AdminMultipartUploadService::isPublicUpload($job);
-            $suspectedAbandoned = $publicUpload && UploadTaskStore::isPossiblyAbandoned($job);
+            $directUpload = ($job['upload_mode'] ?? '') === 'local_put';
+            $suspectedAbandoned = ($directUpload || $publicUpload) && UploadTaskStore::isPossiblyAbandoned($job);
+            if ($directUpload && ($suspectedAbandoned || in_array($status, ['completed', 'failed', 'cancelled'], true))) {
+                $actions[] = $this->uiAction('verify_upload', 'Verificar archivo', 'muted', false);
+            }
             if ($publicUpload && in_array($status, ['queued', 'pending', 'running', 'failed'], true)) {
                 $actions[] = $this->uiAction('cancel', $status === 'failed' ? 'Cancelar transferencia pendiente' : 'Cancelar subida', 'danger', true);
             }
-            if (UploadTaskStore::isBlockedPreparation($job)) {
-                $actions[] = $this->uiAction('remove_blocked', 'Eliminar subida bloqueada', 'danger', true);
+            if (UploadTaskStore::canRemoveBlocked($job)) {
+                $actions[] = $this->uiAction('remove_blocked', 'Eliminar registro bloqueado', 'danger', true);
             }
             if ($status === 'failed' && in_array((string)($job['upload_mode'] ?? ''), ['chunked', 'local_put'], true)) {
                 // La recuperación de subidas locales depende del archivo disponible en el navegador.
@@ -249,6 +256,8 @@ final class BackgroundTaskController extends AbstractJsonController
                 'id' => $id,
                 'control_id' => 'upload-task:' . $id,
                 'kind' => 'upload',
+                'record' => $this->jsonRecord($store->recordPath($id), $directUpload ? 'transfer_status' : 'upload_state'),
+                'stale' => $suspectedAbandoned,
                 'category' => 'Subida',
                 'service' => (string)($job['service'] ?? 'Amazon S3'),
                 'provider' => (string)($job['provider'] ?? 'ArcadeCloud'),
@@ -258,7 +267,7 @@ final class BackgroundTaskController extends AbstractJsonController
                 'progress_mode' => $progress === null && in_array($status, ['queued','pending','running'], true)
                     ? 'indeterminate'
                     : 'determinate',
-                'detail' => ($suspectedAbandoned ? 'Sin actividad registrada durante al menos 15 minutos. Posible subida abandonada; verifica antes de cancelar. ' : '')
+                'detail' => ($suspectedAbandoned ? 'Sin actualización durante al menos 15 minutos. La transferencia podría haberse interrumpido. ' : '')
                     . (string)($job['detail'] ?? ''),
                 'created_at' => (string)($job['created_at'] ?? ''),
                 'updated_at' => (string)($job['updated_at'] ?? $job['created_at'] ?? ''),
@@ -285,6 +294,12 @@ final class BackgroundTaskController extends AbstractJsonController
 
     private function handleUploadAction(int $userId, string $id, string $action): string
     {
+        if ($action === 'verify_upload') {
+            $this->app->session()->closeWrite();
+            return (new UploadTaskReconciler(
+                $this->app->uploadTaskStore(), $this->app->db(), $this->app->s3(), $this->app->bucket()
+            ))->verifyForUser($userId, $id);
+        }
         if ($action === 'cancel') {
             return $this->app->adminMultipartUploadService()->cancelForUser($userId, $id);
         }
@@ -302,7 +317,8 @@ final class BackgroundTaskController extends AbstractJsonController
     private function folderTextractTasks(int $userId): array
     {
         $tasks = [];
-        foreach ((new FolderTextractJobStore())->recentForUser($userId, 40) as $job) {
+        $store = new FolderTextractJobStore();
+        foreach ($store->recentForUser($userId, 40) as $job) {
             $raw = strtolower((string)($job['status'] ?? 'queued'));
             $status = match ($raw) {
                 'running' => 'running',
@@ -329,6 +345,7 @@ final class BackgroundTaskController extends AbstractJsonController
                 'id' => 'folder-textract:' . $id,
                 'control_id' => 'folder-textract:' . $id,
                 'kind' => 'folder-textract',
+                'record' => $this->jsonRecord($store->recordPath($id)),
                 'category' => 'Extracción de texto',
                 'service' => 'Amazon Textract',
                 'provider' => 'Amazon',
@@ -373,7 +390,8 @@ final class BackgroundTaskController extends AbstractJsonController
     private function maintenanceTasks(int $userId): array
     {
         $tasks = [];
-        foreach ((new ServerMaintenanceJobStore())->recentForUser($userId, 20) as $job) {
+        $store = new ServerMaintenanceJobStore();
+        foreach ($store->recentForUser($userId, 20) as $job) {
             $raw = strtolower((string)($job['status'] ?? 'queued'));
             $status = match ($raw) {
                 'waiting' => 'queued',
@@ -396,6 +414,7 @@ final class BackgroundTaskController extends AbstractJsonController
                 'id' => 'maintenance:' . $id,
                 'control_id' => 'maintenance:' . $id,
                 'kind' => 'maintenance',
+                'record' => $this->jsonRecord($store->recordPath($id)),
                 'category' => 'Mantenimiento del servidor',
                 'service' => 'ArcadeCloud OS',
                 'provider' => 'EC2 local',
@@ -530,7 +549,8 @@ final class BackgroundTaskController extends AbstractJsonController
     private function syncTasks(int $userId): array
     {
         $tasks = [];
-        foreach ((new SyncJobStore())->recentForUser($userId, 40) as $job) {
+        $store = new SyncJobStore();
+        foreach ($store->recentForUser($userId, 40) as $job) {
             $state = strtolower((string)($job['state'] ?? 'queued'));
             $status = match ($state) {
                 'done' => 'completed',
@@ -566,6 +586,7 @@ final class BackgroundTaskController extends AbstractJsonController
                 'id' => 'sync:' . $jobId,
                 'control_id' => 'sync:' . $jobId,
                 'kind' => 'sync',
+                'record' => $this->jsonRecord($store->recordPath($userId, $jobId)),
                 'category' => 'Sincronización de datos',
                 'service' => 'Drive Sync',
                 'provider' => 'Drive',
@@ -593,7 +614,8 @@ final class BackgroundTaskController extends AbstractJsonController
     private function moveTasks(int $userId, array $costs): array
     {
         $tasks = [];
-        foreach ($this->app->moveJobStore()->recentForUser($userId, 40) as $job) {
+        $store = $this->app->moveJobStore();
+        foreach ($store->recentForUser($userId, 40) as $job) {
             $rawStatus = strtolower((string)($job['status'] ?? 'queued'));
             $status = match ($rawStatus) {
                 'completed' => 'completed',
@@ -636,6 +658,7 @@ final class BackgroundTaskController extends AbstractJsonController
                 'id' => 'move:' . $jobId,
                 'control_id' => 'move:' . $jobId,
                 'kind' => 'move',
+                'record' => $this->jsonRecord($store->recordPath($jobId)),
                 'category' => in_array($type, ['folder', 'folders'], true) ? 'Traslado de carpeta(s)' : 'Traslado de archivos',
                 'service' => 'Drive Move',
                 'provider' => 'Drive',
@@ -1122,6 +1145,13 @@ final class BackgroundTaskController extends AbstractJsonController
             'running' => 'El proveedor está procesando el archivo.',
             default => 'Transcripción en cola.',
         };
+    }
+
+    private function jsonRecord(string $path, string $role = 'job'): array
+    {
+        $record = ['type' => 'server_json', 'file' => basename($path), 'role' => $role];
+        if ($this->app->session()->isSuperAdmin()) $record['directory'] = dirname($path);
+        return $record;
     }
 
     private function shouldExpose(array $task): bool

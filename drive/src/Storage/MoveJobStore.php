@@ -312,6 +312,11 @@ final class MoveJobStore
         @chmod($path, 0600);
     }
 
+    public function recordPath(string $id): string
+    {
+        return $this->path($id);
+    }
+
     private function path(string $id): string
     {
         $id = strtolower(trim($id));

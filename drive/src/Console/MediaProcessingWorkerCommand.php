@@ -262,6 +262,7 @@ final class MediaProcessingWorkerCommand
                 $audio[] = $hasAudio;
                 array_push($command, '-threads','2','-i',$path);
             }
+            if($plan['quality']==='preview')[$width,$height]=\ArcadeCloud\Drive\Media\VideoStudioPlan::previewDimensions($width,$height);
             $this->diagnosticStage = 'Preparar filtros FFmpeg';
             $render = \ArcadeCloud\Drive\Media\VideoStudioPlan::filters($durations, $plan['transition'], $plan['seconds'], $width, $height, $fps, $audio, $plan['edits']);
             $this->diagnosticStage = 'Preparar cortinas y textos animados';
@@ -356,7 +357,7 @@ final class MediaProcessingWorkerCommand
             $key = $prefix . $jobId . '.mp4';
             $this->assertDestinationAvailable($key);
             return [$this->publish($job, [
-                'route' => $prefix, 'key' => $key, 'name' => 'VideoStudio-' . $jobId . '.mp4',
+                'route' => $prefix, 'key' => $key, 'name' => ($plan['quality']==='preview'?'VistaPrevia-':'VideoStudio-') . $jobId . '.mp4',
                 'catalog_key' => basename($key),
             ], $out, 'video/mp4', ['clip-count' => (string)count($sources), 'transition' => $plan['transition'], 'render-mode'=>$mode])];
         } finally {

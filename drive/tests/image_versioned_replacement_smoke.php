@@ -39,7 +39,10 @@ namespace {
     $png=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=',true);
     $path=tempnam(sys_get_temp_dir(),'image-version-');
     if($path===false)throw new RuntimeException('No temporary file');
-    file_put_contents($path,$png);
+    $text="Comment\0Edited fixture";
+    $chunk='tEXt'.$text;
+    $edited=substr($png,0,-12).pack('N',strlen($text)).$chunk.pack('N',crc32($chunk)).substr($png,-12);
+    file_put_contents($path,$edited);
     $operation=str_repeat('a',32);
     $check=static function(bool $ok,string $message):void{if(!$ok)throw new LogicException($message);};
     $reject=static function(callable $fn):void{try{$fn();}catch(RuntimeException){return;}throw new LogicException('Expected refusal');};
@@ -52,8 +55,12 @@ namespace {
         $s3=new S3Client($png);
         $result=$run($s3,function(array $record)use($check,$s3,$png):bool{$check(!$s3->puts,'Journal ordering');$check($record['previous_sha256']===hash('sha256',$png),'Backup digest');return true;});
         $check(count($s3->puts)===1&&$s3->puts[0]['IfMatch']==='"old"','Conditional write');
+        $check($s3->puts[0]['@retries']===0,'SDK retries disabled');
         $check($s3->puts[0]['Metadata']['arcadecloud-image-operation']===$operation,'Operation marker');
         $check($result['version']==='v2','New version');
+        $s3=new S3Client($png);$check($result['sha256']===hash('sha256',$edited),'Edited digest');
+        file_put_contents($path,$png);$reject(fn()=>$run($s3,fn()=>true));$check(!$s3->puts,'Identical bytes write');
+        file_put_contents($path,$edited);
         $s3=new S3Client($png);$s3->ambiguous=true;$reject(fn()=>$run($s3,fn()=>true));$check(count($s3->puts)===1,'Unexpected replay');
         echo "Image replacement isolated tests passed.\n";
     }finally{unlink($path);}

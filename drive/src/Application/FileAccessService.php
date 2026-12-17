@@ -59,6 +59,14 @@ final class FileAccessService
             $get['@http'] = ['stream'=>true];
         }
         $object = $this->s3->getObject($get);
+        if ($maxBytes !== null) {
+            $actualLength = (int)($object['ContentLength'] ?? -1);
+            if ($actualLength < 0 || $actualLength > $maxBytes || ($object['ETag'] ?? null) !== $get['IfMatch']) {
+                $object['Body']->close();
+                throw new RuntimeException('Respuesta de archivo no verificable.', 413);
+            }
+            $head = $object;
+        }
         return [
             'row'=>$row,
             'key'=>$realKey,

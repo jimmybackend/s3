@@ -22,6 +22,13 @@ final class ImageVersionedReplacement
         $head=$this->s3->headObject($request);
         if (($head['ETag']??null)!==$etag || ($head['VersionId']??null)!==$version) throw new RuntimeException('El original cambió.',409);
         if (($head['ContentType']??null)!==$info['mime']) throw new RuntimeException('No se permite cambiar el formato del original.');
+        // Refuse metadata we cannot faithfully carry into a new version.
+        if (!empty($head['ContentEncoding']) || !empty($head['ObjectLockMode'])
+            || !empty($head['ObjectLockRetainUntilDate']) || !empty($head['ObjectLockLegalHoldStatus'])
+            || !empty($head['SSECustomerAlgorithm']) || !empty($head['WebsiteRedirectLocation'])
+            || !empty($head['MissingMeta'])) {
+            throw new RuntimeException('El original tiene propiedades especiales; guarda una copia.');
+        }
         $size=(int)($head['ContentLength']??-1);
         if ($size<1 || $size>ImageExportPolicy::MAX_BYTES) throw new RuntimeException('Original fuera del límite.');
         // Read the immutable previous version into a bounded temporary file.
@@ -45,13 +52,14 @@ final class ImageVersionedReplacement
             $backupHash=hash_file('sha256',stream_get_meta_data($tmp)['uri']);
             $newHash=hash_file('sha256',$path);
             if (!$backupHash || !$newHash) throw new RuntimeException('No se pudo verificar la huella.');
+            if (hash_equals($backupHash,$newHash)) throw new RuntimeException('La imagen no contiene cambios de bytes.');
             $authorize();
             // Require an acknowledged recovery record before the conditional write.
             $record=['key'=>$key,'previous_version'=>$version,'previous_etag'=>$etag,'previous_sha256'=>$backupHash,'sha256'=>$newHash,'size'=>$info['size']];
             if ($persistRecovery($record)!==true) throw new RuntimeException('No se confirmó el registro de recuperación.');
             $current=$this->s3->headObject($request);
             if (($current['ETag']??null)!==$etag || ($current['VersionId']??null)!==$version) throw new RuntimeException('El original cambió.',409);
-            $put=$request+['IfMatch'=>$etag,'SourceFile'=>$path,'ContentType'=>$info['mime'],'ChecksumSHA256'=>base64_encode(hex2bin($newHash))];
+            $put=$request+['@retries'=>0,'IfMatch'=>$etag,'SourceFile'=>$path,'ContentType'=>$info['mime'],'ChecksumSHA256'=>base64_encode(hex2bin($newHash))];
             foreach (['Metadata','CacheControl','ContentDisposition','ContentLanguage','Expires','StorageClass','ServerSideEncryption','SSEKMSKeyId','BucketKeyEnabled'] as $field) if (isset($head[$field])) $put[$field]=$head[$field];
             $put['Metadata']=array_merge($put['Metadata']??[],['arcadecloud-image-operation'=>$operation,'arcadecloud-sha256'=>$newHash]);
             $saved=$this->s3->putObject($put);

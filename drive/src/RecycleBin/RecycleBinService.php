@@ -189,6 +189,7 @@ final class RecycleBinService
     private function finishDelete(int $owner, array $item): void
     {
         $this->catalog->transaction(function () use ($owner, $item) {
+            $this->catalog->assertSource($owner, $item, underLock: true);
             $this->catalog->hide($item, $owner);
             $this->catalog->sql('UPDATE DriveRecycleOperations SET changed_at = UTC_TIMESTAMP(6)
                 WHERE id = ?', [$item['operation_id']]);

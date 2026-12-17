@@ -24,6 +24,7 @@ namespace Aws\S3 {
         public array $objects = [];
         public array $calls = [];
         public ?string $failDelete = null;
+        public ?\Closure $afterDelete = null;
         public ?string $failRestoreHead = null;
         public string $status = 'Enabled';
         public int $retention = 30;
@@ -107,6 +108,7 @@ namespace Aws\S3 {
             if (($params['IfMatch'] ?? null) !== $head['ETag']) throw new \LogicException('unguarded removal');
             $marker = 'm' . ++$this->sequence;
             $this->objects[$key] = [$marker => true] + $this->objects[$key];
+            if ($this->afterDelete !== null) ($this->afterDelete)($key);
             return new FixtureResult(['DeleteMarker' => true, 'VersionId' => $marker]);
         }
 
@@ -315,6 +317,18 @@ namespace {
     $page = $service->listing(2, 'Página', 'file', '', 'name', 1);
     check(count($page['items']) === 25 && $page['more'] && count($service->listing(2, 'Página', 'file', '', 'name', 2)['items']) === 5,
         'database pagination and filters');
+
+    $guarded = fixtureFile($db, $s3, 'Data2/', 'guarded.txt', 'Control de acceso');
+    $s3->afterDelete = static function (string $key) use ($db, $guarded): void {
+        if ($key === 'Data2/guarded.txt') {
+            $db->prepare("UPDATE FileS3 SET AccessType = 'secure', PasswordHash = ? WHERE id_ = ?")
+                ->execute([password_hash('fixture secured', PASSWORD_DEFAULT), $guarded]);
+        }
+    };
+    $guardedOp = $service->deleteFiles(2, [$guarded]);
+    $s3->afterDelete = null;
+    check($guardedOp['state'] === 'review' && $service->status(2, $guardedOp['operation_id'])['counts']['review'] === 1,
+        'permission change after S3 response blocks publishing an obsolete restore snapshot');
 
     $s3->retention = 1;
     try {

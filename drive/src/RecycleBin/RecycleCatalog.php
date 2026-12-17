@@ -83,7 +83,7 @@ final class RecycleCatalog
             FROM FileS3 WHERE id_ = ? AND user_id_ = ? AND Found = 1", [$id, $file['_key'], $file['id_'], $owner]);
     }
 
-    public function assertSource(int $owner, array $item): void
+    public function assertSource(int $owner, array $item, bool $underLock = false): void
     {
         $data = json_decode($item['catalog'], true, 512, JSON_THROW_ON_ERROR);
         $params = [$owner, $item['source_id'], $item['name'], $data['access'], $data['hash']];
@@ -98,6 +98,7 @@ final class RecycleCatalog
                 AND BINARY Nombre = ? AND AccessType = ? AND PasswordHash <=> ? AND Found = 1 AND BINARY Prefix = ?';
             $params[] = $item['object_key'];
         }
+        if ($underLock) $sql .= ' FOR UPDATE';
         if (!$this->sql($sql, $params)->fetchColumn()) {
             throw new RecycleBinException('El catálogo cambió desde que se registró la eliminación.');
         }

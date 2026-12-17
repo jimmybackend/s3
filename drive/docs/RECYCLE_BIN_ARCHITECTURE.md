@@ -41,6 +41,27 @@ PDO usa las variables existentes `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` y `D
 
 ## Validación e instalación manual
 
+### Auditoría previa a la fusión
+
+Si la identidad de la EC2 es la única vía de lectura disponible, ejecutar el preflight en un worktree temporal. El checkout usado por Nginx y la base quedan disponibles durante la consulta. El proceso usa el mismo entorno administrado y las dependencias instaladas.
+
+```bash
+cd /var/www/arcadecloud-drive
+git fetch origin refs/heads/feat/drive-recycle-bin
+audit_dir=$(mktemp -d /var/tmp/arcadecloud-recycle-audit.XXXXXX)
+chmod 0755 "$audit_dir"
+git worktree add --detach "$audit_dir" FETCH_HEAD
+ln -s /var/www/arcadecloud-drive/vendor "$audit_dir/vendor"
+sudo -u apache env ARCADECLOUD_RUNTIME_ENV=/etc/arcadecloud-drive/runtime-env.json \
+  php "$audit_dir/drive/bin/recycle_bin_preflight.php" 1
+unlink "$audit_dir/vendor"
+git worktree remove "$audit_dir"
+```
+
+Repetir la inspección para los prefijos y las identidades de los nodos que participarán. En esta revisión el CLI nuevo y la consola AWS no pudieron comprobar la cuenta real desde el entorno de trabajo.
+
+### Actualización después de autorizar la activación
+
 Primero confirmar en el PR qué revisión quedó autorizada y que su SHA está en `main`. Ejecutar en cada nodo autorizado con el checkout limpio.
 
 ```bash

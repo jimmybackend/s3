@@ -39,6 +39,20 @@ final class MediaProcessingController extends AbstractJsonController
                 JsonResponse::send($result, 202);
             }
 
+            $studioJobId = $this->request->queryString('studio_job');
+            if ($studioJobId !== '') {
+                $job = $studioJobId === 'latest' ? $jobs->latestStudioForUser($userId) : $jobs->getForUser($userId, $studioJobId);
+                if ($job === null) JsonResponse::send(['ok'=>true,'job'=>null]);
+                if ($job['operation'] !== 'join_video') {
+                    JsonResponse::send(['ok'=>false,'error'=>'Tarea no disponible.'],404);
+                }
+                JsonResponse::send(['ok'=>true,'job'=>[
+                    'job_id'=>$job['job_id'],'status'=>$job['status'],'progress'=>$job['progress'],
+                    'outputs'=>$job['status']==='completed'?$job['outputs']:[],
+                    'error'=>$job['error'],
+                ]]);
+            }
+
             $downloadJobId = $this->request->queryString('download_segment');
             if ($downloadJobId !== '') {
                 $job = $jobs->getForUser($userId, $downloadJobId);

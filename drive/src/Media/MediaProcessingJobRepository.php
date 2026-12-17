@@ -86,6 +86,17 @@ final class MediaProcessingJobRepository
         return array_map([$this, 'normalize'], $rows);
     }
 
+    public function latestStudioForUser(int $userId): ?array
+    {
+        $stmt=$this->db->prepare("SELECT * FROM MediaProcessingJobs WHERE user_id_=? AND Operation='join_video' ORDER BY (Status IN ('queued','running')) DESC,id_ DESC LIMIT 1");
+        if(!$stmt)throw new RuntimeException('No se pudo recuperar la tarea de Video Studio.');
+        $stmt->bind_param('i',$userId);
+        $stmt->execute();
+        $row=$stmt->get_result()?->fetch_assoc();
+        $stmt->close();
+        return $row?$this->normalize($row):null;
+    }
+
     public function getForUser(int $userId, string $jobId): array
     {
         return $this->requireOwned($userId, $jobId);

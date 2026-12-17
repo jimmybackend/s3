@@ -35,17 +35,36 @@ final class VideoStudioPlan
 
     public static function quality(mixed $value): string
     {
-        if (!in_array($value,['high','balanced','compact'],true)) throw new RuntimeException('Perfil de calidad inválido.');
+        if (!in_array($value,['original','high','balanced','compact'],true)) throw new RuntimeException('Perfil de calidad inválido.');
         return $value;
     }
 
     public static function encoderOptions(string $quality): array
     {
         return match(self::quality($quality)){
+            'original'=>['crf'=>'16','audio'=>'320k'],
             'high'=>['crf'=>'18','audio'=>'256k'],
             'balanced'=>['crf'=>'23','audio'=>'192k'],
             'compact'=>['crf'=>'28','audio'=>'128k'],
         };
+    }
+
+    /** Weighted original video bitrate, excluding audio and container overhead. */
+    public static function originalBitrate(array $probes,array $durations): int
+    {
+        $bits=0.0;$seconds=0.0;
+        foreach($probes as $i=>$probe){
+            $d=(float)($durations[$i]??0);
+            if($d<=0||!is_finite($d))continue;
+            $rate=0;$audio=0;
+            foreach($probe['streams']??[] as $stream){
+                if(($stream['codec_type']??'')==='video'&&$rate===0)$rate=(int)($stream['bit_rate']??0);
+                if(($stream['codec_type']??'')==='audio')$audio+=(int)($stream['bit_rate']??0);
+            }
+            if($rate<=0)$rate=max(0,(int)($probe['format']['bit_rate']??0)-$audio);
+            if($rate>0){$bits+=$rate*$d;$seconds+=$d;}
+        }
+        return $seconds>0?(int)max(100000,min(50000000,round($bits/$seconds))):0;
     }
 
     public const MUSIC_EXTENSIONS = ['mp3','wav','m4a','aac','flac','ogg'];

@@ -18,7 +18,9 @@ class ArcadeCloudOsFederationApp {
       if (!button) return;
       event.preventDefault(); this.openView(String(button.dataset.federationView || 'search'));
     });
-    this.document.querySelectorAll('[data-open-federation]').forEach(button => button.addEventListener('click', () => this.ensureLoaded()));
+    this.document.addEventListener('arcadeos:window-opened', event => {
+      if (event.detail?.windowId === 'federationWindow') this.ensureLoaded();
+    });
     this.host.addEventListener('click', event => {
       const link = event.target.closest?.('a[href]');
       if (!link) return;

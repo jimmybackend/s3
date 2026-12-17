@@ -95,6 +95,7 @@ class ArcadeCloudOsShell {
   closeLauncher() {
     if (!this.launcher || !this.startButton) return;
     this.launcher.hidden = true;
+    this.launcher.querySelectorAll('details[open]').forEach(group => { group.open = false; });
     this.startButton.classList.remove('is-open');
     this.startButton.setAttribute('aria-expanded', 'false');
   }
@@ -170,16 +171,33 @@ class ArcadeCloudOsShell {
 
     this.startButton.addEventListener('click', () => {
       const shouldOpen = this.launcher.hidden;
-      this.launcher.hidden = !shouldOpen;
-      if (shouldOpen) this.launcher.scrollTop = 0;
+      if (!shouldOpen) {
+        this.closeLauncher();
+        return;
+      }
+      this.launcher.hidden = false;
+      this.launcher.scrollTop = 0;
       this.startButton.classList.toggle('is-open', shouldOpen);
       this.startButton.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
     });
 
-    this.launcher.querySelector('[data-os-reload]')?.addEventListener('click', (event) => {
+    this.window.ArcadeCloudDesktop?.bus?.on('window-focused', () => {
+      if (!this.launcher.hidden) this.closeLauncher();
+    });
+    this.launcher.addEventListener('click', event => {
+      if (event.target.closest('a[href]')) this.closeLauncher();
+    });
+    this.launcher.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
       event.preventDefault();
+      const group = event.target.closest('details[open]');
+      if (group) {
+        group.open = false;
+        group.querySelector('summary').focus();
+        return;
+      }
       this.closeLauncher();
-      this.window.location.reload();
+      this.startButton.focus();
     });
 
     this.launcher.querySelector('[data-os-about]')?.addEventListener('click', () => {

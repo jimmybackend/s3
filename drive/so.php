@@ -736,7 +736,7 @@ if ($isDrive3dNativeActions) ob_start();
       </div>
       <div class="os-window-body">
         <div class="os-app-grid">
-          <button type="button" class="os-app-card is-ready" data-zip-manager-open><i class="fas fa-file-archive"></i><strong>Archive Manager</strong><span>Comprimir y descomprimir en S3</span></button>
+          <button type="button" class="os-app-card is-ready" data-zip-manager-open><i class="fas fa-file-archive"></i><strong>Gestor de archivos comprimidos</strong><span>Comprimir y descomprimir en S3</span></button>
           <button type="button" class="os-app-card is-ready" data-window-open="videoStudioWindow"><i class="fas fa-film"></i><strong>Video Studio</strong><span>Edición de video</span></button>
           <?php if ($officeViewerReady): ?>
           <button type="button" class="os-app-card is-ready" data-office-viewer-open><img src="office-viewer/assets/document.svg" alt="" width="32" height="32"><strong>Office Viewer</strong><span>Visor de documentos</span></button>
@@ -744,7 +744,7 @@ if ($isDrive3dNativeActions) ob_start();
           <button type="button" class="os-app-card is-ready" data-text-editor-open><i class="fas fa-file-lines"></i><strong>Editor de texto</strong></button>
           <button type="button" class="os-app-card is-ready" data-window-open="imageEditorWindow"><i class="fas fa-image"></i><strong>Editor de imágenes</strong><span>Editar imágenes de Mis datos</span></button>
           <?php if (\ArcadeCloud\Drive\RecycleBin\RecycleBinService::enabled()): ?>
-          <button type="button" class="os-app-card is-ready" data-window-open="recycleBinWindow"><i class="fas fa-trash-can" aria-hidden="true"></i><strong>Papelera de reciclaje</strong></button>
+          <button type="button" class="os-app-card is-ready" data-window-open="recycleBinWindow"><i class="fas fa-trash-can" aria-hidden="true"></i><strong>Papelera</strong></button>
           <?php endif; ?>
           <button type="button" class="os-app-card is-ready" data-window-open="notebookWindow"><i class="fas fa-book-open"></i><strong>Libreta</strong><span>Notas y documentos</span></button>
           <button type="button" class="os-app-card is-ready" data-window-open="federationWindow" data-open-federation><i class="fas fa-globe"></i><strong>FederationCloud</strong></button>
@@ -776,6 +776,7 @@ if ($isDrive3dNativeActions) ob_start();
           </div>
           <?php endif; ?>
           <button type="button" class="os-app-card is-ready" data-window-open="terminalWindow" data-open-terminal><i class="fas fa-terminal"></i><strong>Consola Servidor</strong><span>Mi nodo</span></button>
+          <a class="os-app-card is-ready" href="s3.php"><i class="fas fa-hard-drive"></i><strong>Drive Clásico</strong></a>
           <?php endif; ?>
           <a class="os-app-card is-ready" data-launcher-app="linux-xfce" href="office-launch.php" target="_blank" rel="noopener" title="Abrir escritorio Linux remoto por noVNC"><i class="fab fa-linux"></i><strong>Linux XFCE</strong><span>noVNC</span></a>
           <a class="os-app-card is-ready" data-launcher-app="kde-plasma" href="office-launch.php?target=kde" target="_blank" rel="noopener" title="Abrir KDE Plasma directamente mediante noVNC"><i class="fas fa-desktop"></i><strong>KDE Plasma</strong><span>Escritorio noVNC</span></a>
@@ -2296,25 +2297,26 @@ Escribe help o usa uno de los botones disponibles.</pre>
         <?php endif; ?>
       </div>
     </div>
-    <button type="button" data-window-open="nodeWindow"><i class="fas fa-server"></i> Mi nodo</button>
+    <button type="button" data-window-open="nodeWindow"><i class="fas fa-server"></i> Nodo</button>
     <button type="button" data-app-open="explorer"><i class="fas fa-folder-open"></i> Datos</button>
     <button type="button" data-window-open="searchWindow" data-open-search><i class="fas fa-magnifying-glass"></i> Buscar</button>
     <?php if (\ArcadeCloud\Drive\RecycleBin\RecycleBinService::enabled()): ?>
     <button type="button" data-window-open="recycleBinWindow"><i class="fas fa-trash-can" aria-hidden="true"></i> Papelera</button>
     <?php endif; ?>
-    <button type="button" data-window-open="appsWindow"><i class="fas fa-shapes"></i> Aplicaciones</button>
-    <button type="button" data-window-open="systemToolsWindow"><i class="fab fa-linux" aria-hidden="true"></i> Sistema</button>
-    <?php if ($officeViewerReady): ?>
-    <button type="button" data-office-viewer-open><i class="fas fa-file-invoice"></i> Office Viewer</button>
-    <?php endif; ?>
-    <button type="button" data-window-open="linksWindow"><i class="fas fa-link"></i> Enlaces</button>
+    <details class="os-start-group" name="os-start-groups">
+      <summary><i class="fas fa-shapes" aria-hidden="true"></i> Aplicaciones</summary>
+      <div class="os-start-submenu" data-start-submenu="appsWindow">
+        <button type="button" data-window-open="appsWindow"><i class="fas fa-window-maximize" aria-hidden="true"></i> Abrir Aplicaciones</button>
+      </div>
+    </details>
+    <details class="os-start-group" name="os-start-groups">
+      <summary><i class="fab fa-linux" aria-hidden="true"></i> Sistema</summary>
+      <div class="os-start-submenu" data-start-submenu="systemToolsWindow">
+        <button type="button" data-window-open="systemToolsWindow"><i class="fas fa-window-maximize" aria-hidden="true"></i> Abrir Sistema</button>
+      </div>
+    </details>
     <button type="button" data-window-open="mailWindow"><i class="fas fa-envelope"></i> Correo</button>
-    <button type="button" data-window-open="videoStudioWindow"><i class="fas fa-film"></i> Video Studio</button>
-    <?php if ($isSuperAdmin): ?>
-    <a href="s3.php"><i class="fas fa-hard-drive"></i> Drive Clásico</a>
-    <?php endif; ?>
     <a href="dataword3d.php"><i class="fas fa-cubes"></i> Drive 3D</a>
-    <button type="button" data-os-reload><i class="fas fa-rotate"></i> Actualizar</button>
     <button type="button" data-os-about data-toggle="modal" data-target="#modalAcercaArcadeCloud"><i class="fas fa-circle-info"></i> Acerca de</button>
     <a href="logout.php" class="is-danger"><i class="fas fa-right-from-bracket"></i> Cerrar sesión</a>
   </div>

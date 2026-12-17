@@ -15,7 +15,7 @@ class ArcadeCloudDesktopShell {
 
   init() {
     if (!this.manager || !this.document?.body) return this;
-    this.installSurfaces(); this.buildLauncher(); this.bindDesktopMenu(); this.bindKeyboard(); this.bindNotifications();
+    this.installSurfaces(); this.buildStartSubmenus(); this.buildLauncher(); this.bindDesktopMenu(); this.bindKeyboard(); this.bindNotifications();
     ['window-focused', 'window-minimized', 'window-closed', 'window-opened'].forEach(type => this.bus?.on?.(type, () => this.closeTransientMenus()));
     this.window.ArcadeCloudDesktopShell = this;
     return this;
@@ -107,10 +107,60 @@ class ArcadeCloudDesktopShell {
     });
   }
 
+  buildStartSubmenus() {
+    this.document.querySelectorAll('#osLauncher [data-start-submenu]').forEach(submenu => {
+      const source = this.document.getElementById(submenu.dataset.startSubmenu);
+      this.appendStartEntries(submenu, source?.querySelectorAll('.os-app-grid > .os-app-card.is-ready'));
+    });
+  }
+
+  appendStartEntries(submenu, entries = []) {
+    entries.forEach(entry => {
+      const label = entry.querySelector('strong')?.textContent.trim();
+      if (!label || !entry.matches('button, a')) return;
+
+      const control = entry.cloneNode(false);
+      control.removeAttribute('class');
+      const icon = entry.querySelector('i, img')?.cloneNode(true);
+      if (icon) {
+        icon.setAttribute('aria-hidden', 'true');
+        control.append(icon);
+      }
+      const opensLinks = entry.dataset.windowOpen === 'linksWindow';
+      control.append(opensLinks ? 'Abrir ' + label : label);
+
+      if (opensLinks) {
+        const group = this.document.createElement('details');
+        group.className = 'os-start-group';
+        const summary = this.document.createElement('summary');
+        if (icon) summary.append(icon.cloneNode(true));
+        summary.append(label);
+        const nested = this.document.createElement('div');
+        nested.className = 'os-start-submenu';
+        nested.append(control);
+        const links = this.document.querySelectorAll('#linksWindow .os-links-grid > a');
+        this.appendStartEntries(nested, links);
+        group.append(summary, nested);
+        submenu.append(group);
+        return;
+      }
+
+      submenu.append(control);
+    });
+  }
+
   buildLauncher() {
     const appsWindow = this.document.getElementById('appsWindow'); const body = appsWindow?.querySelector('.os-window-body');
     if (!body) return;
     this.registerDeclarativeApplications(appsWindow);
+    const systemWindow = this.document.getElementById('systemToolsWindow');
+    if (systemWindow) this.registerDeclarativeApplications(systemWindow);
+    this.document.addEventListener('click', event => {
+      const gateway = event.target.closest('[data-launcher-app="kde-plasma"], [data-launcher-app="guacamole"]');
+      if (!gateway || event.defaultPrevented) return;
+      event.preventDefault();
+      this.launchOfficeGateway(gateway.getAttribute('href'), gateway.getAttribute('target') || '_blank');
+    });
     const cards = [...body.querySelectorAll('.os-app-grid > .os-app-card')].map((card, index) => ({
       id: 'catalog-' + index,
       title: card.querySelector('strong')?.textContent?.trim() || '',
@@ -133,13 +183,6 @@ class ArcadeCloudDesktopShell {
       card.classList.toggle('is-selected', index === 0);
       card.setAttribute('role', 'option');
       card.setAttribute('aria-selected', index === 0 ? 'true' : 'false');
-      if (card.dataset.launcherApp === 'kde-plasma' ||
-          card.dataset.launcherApp === 'guacamole') {
-        card.addEventListener('click', event => {
-          event.preventDefault();
-          this.launchOfficeGateway(card.getAttribute('href'), card.getAttribute('target') || '_blank');
-        });
-      }
       card.addEventListener('click', () => this.manager.close('appsWindow'));
       this.launcherGrid.append(card);
     });

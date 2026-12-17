@@ -41,7 +41,8 @@ final class MediaProcessingController extends AbstractJsonController
 
             $studioJobId = $this->request->queryString('studio_job');
             if ($studioJobId !== '') {
-                $job = $jobs->getForUser($userId, $studioJobId);
+                $job = $studioJobId === 'latest' ? $jobs->latestStudioForUser($userId) : $jobs->getForUser($userId, $studioJobId);
+                if ($job === null) JsonResponse::send(['ok'=>true,'job'=>null]);
                 if ($job['operation'] !== 'join_video') {
                     JsonResponse::send(['ok'=>false,'error'=>'Tarea no disponible.'],404);
                 }

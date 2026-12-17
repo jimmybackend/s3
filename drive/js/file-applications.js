@@ -15,7 +15,7 @@ class ArcadeCloudFileApplicationService {
       ['image-editor', 'ArcadeCloud Image Editor', 'fa-file-image', ['image/jpeg','image/png','image/webp','image/gif','image/bmp','image/avif'], ['jpg','jpeg','png','webp','gif','bmp','avif']],
       ['mail-file', 'Esforzados Mail Cloud', 'fa-envelope', ['message/rfc822'], ['eml']],
       ['pdf', 'Visor PDF', 'fa-file-pdf', ['application/pdf'], ['pdf']],
-      ['text', 'Esforzados Text Editor', 'fa-file-lines', ['text/*','application/json','application/xml','application/javascript','application/x-javascript','application/yaml','application/x-yaml'], ['txt','md','markdown','html','htm','css','js','json','csv','sql','php','py','srt','vtt','log','xml','yaml','yml']],
+      ['text', 'Editor de texto', 'fa-file-lines', ['text/*','application/json','application/xml','application/javascript','application/x-javascript','application/yaml','application/x-yaml'], ['txt','md','markdown','html','htm','css','js','json','csv','sql','php','py','srt','vtt','log','xml','yaml','yml']],
       ['text-preview', 'Visor de texto', 'fa-eye', ['text/*','application/json','application/xml','application/javascript','application/x-javascript','application/yaml','application/x-yaml'], ['txt','md','markdown','html','htm','css','js','json','csv','sql','php','py','srt','vtt','log','xml','yaml','yml']],
       ['audio', 'Reproductor de audio', 'fa-file-audio', ['audio/*'], ['mp3','wav','ogg','opus','m4a','aac','flac','amr']],
       ['video', 'Reproductor de video', 'fa-file-video', ['video/*'], ['mp4','webm','mov','avi','mkv','m4v','mpeg','mpg']],
@@ -33,7 +33,7 @@ class ArcadeCloudFileApplicationService {
     if (context?.dataset.officeFormats) {
       const formats = JSON.parse(context.dataset.officeFormats);
       this.manager.registerApp('office-viewer', {
-        appId: 'office-viewer', title: 'Esforzados Office Viewer', description: 'Visor de documentos',
+        appId: 'office-viewer', title: 'Office Viewer', description: 'Visor de documentos',
         icon: 'fa-file-invoice', iconUrl: 'office-viewer/assets/document.svg',
         multiInstance: true, lifecycle: 'dynamic', readOnly: true, iframe: true, available: true,
         priority: 1, maxWindows: Number(context.dataset.officeWindows) || 4,
@@ -171,7 +171,7 @@ class ArcadeCloudFileApplicationService {
       return existing;
     }
     return this.createInstance(this.manager.apps.get('text'), file || {
-      name: 'Esforzados Text Editor', fileId: '', key: '', route: this.runtime?.root || ''
+      name: 'Editor de texto', fileId: '', key: '', route: this.runtime?.root || ''
     }, 'text');
   }
 
@@ -301,7 +301,7 @@ class ArcadeCloudFileApplicationService {
     if (application === 'audio' || application === 'video') viewer.addEventListener('loadedmetadata', loaded, { once: true });
     viewer.addEventListener('error', failed);
     if (application === 'text') {
-      viewer.title = 'Esforzados Text Editor';
+      viewer.title = 'Editor de texto';
       viewer.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-downloads');
       viewer.setAttribute('allow', 'fullscreen; clipboard-read; clipboard-write');
       viewer.setAttribute('allowfullscreen', '');
@@ -310,7 +310,7 @@ class ArcadeCloudFileApplicationService {
       this.bindTextEditor(record, viewer);
     }
     if (application === 'office-viewer') {
-      viewer.title = 'Esforzados Office Viewer';
+      viewer.title = 'Office Viewer';
       viewer.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-downloads');
       viewer.setAttribute('allowfullscreen', '');
       viewer.setAttribute('referrerpolicy', 'no-referrer');

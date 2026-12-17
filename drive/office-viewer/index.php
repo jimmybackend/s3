@@ -30,7 +30,7 @@ $asset = static fn(string $path): string => $path . '?v=' . filemtime(__DIR__ . 
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Esforzados Office Viewer</title>
+<title>Office Viewer</title>
 <link rel="icon" href="assets/document.svg" type="image/svg+xml">
 <link rel="stylesheet" href="<?= $asset('css/viewer.css') ?>">
 <script type="module" src="<?= $asset('js/viewer.js') ?>"></script>

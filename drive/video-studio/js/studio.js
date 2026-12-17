@@ -27,6 +27,7 @@ class ArcadeCloudVideoStudio {
       (!['running','pending'].includes(node.state) && !authorized);
     $('check').disabled = checking || busy;
     $('start-export').disabled = busy || checking || !!exportJob;
+    $('start-preview').disabled = busy || checking || !!exportJob;
     $('play').disabled = clips.length === 0;
     projectControls();
     $('music-volume').disabled = busy || !music;
@@ -203,6 +204,7 @@ class ArcadeCloudVideoStudio {
     } catch (e) { if (current === revision) { node = null; $('node').textContent = e.message; } }
     finally { checking = false; updateAvailability(); }
   }
+  let draftRender=false;
   let exportJob='', exportTimer=null, exportOutput=null, exportChecking=false;
   async function trackExport(){
     if(!exportJob||exportChecking)return;
@@ -254,7 +256,7 @@ class ArcadeCloudVideoStudio {
     busy = true; draw(); status('Enviando proyecto…');
     try {
       const data = await request('../media_processing.php', {method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','X-Drive-CSRF':document.body.dataset.csrf},body:new URLSearchParams({
-        operation:'join_video', visuals:JSON.stringify(window.videoStudioVisualEditor.getLayers()), texts:JSON.stringify(window.videoStudioTextEditor.getLayers()), clips:JSON.stringify(clips.map(c=>c.key)),edits:JSON.stringify(edits()),music:JSON.stringify(musicSpec()),quality:$('quality').value,transition:$('transition').value,transition_seconds:$('seconds').value,authorize_node_start:$('consent').checked?'1':'0'
+        operation:'join_video', visuals:JSON.stringify(window.videoStudioVisualEditor.getLayers()), texts:JSON.stringify(window.videoStudioTextEditor.getLayers()), clips:JSON.stringify(clips.map(c=>c.key)),edits:JSON.stringify(edits()),music:JSON.stringify(musicSpec()),quality:draftRender?'preview':$('quality').value,transition:$('transition').value,transition_seconds:$('seconds').value,authorize_node_start:$('consent').checked?'1':'0'
       })});
       if (data.ok !== true || !data.job?.job_id) throw new Error('No se confirmó la creación de la tarea.');
       exportJob=data.job.job_id;exportOutput=null;
@@ -399,7 +401,10 @@ class ArcadeCloudVideoStudio {
   $('next').addEventListener('click', () => { if(more && page<1000){page++;loadCatalog();} });
   $('play').addEventListener('click', () => { if(clips.length){sequence={clips:[...clips],index:0};preview(sequence.clips[0],true);} });
   $('transition').addEventListener('change', () => {draw();changed();}); $('seconds').addEventListener('input', () => {draw();changed();});
-  $('start-export').addEventListener('click', async () => {
+  async function beginExport(draft){
+    draftRender=draft;
+    $('title-export').textContent=draft?'Generar vista previa (archivo de hasta 640 px)':'Generar MP4';
+    $('render').textContent=draft?'Iniciar vista previa':'Iniciar unión y generar MP4';
     if (clips.length < 2) { status('Selecciona al menos dos videos para unirlos.'); window.videoStudioWorkspace.open('videos'); return; }
     if (total() > 1073741824) { status('El proyecto excede 1 GB.'); return; }
     window.videoStudioWorkspace.open('export');
@@ -407,7 +412,9 @@ class ArcadeCloudVideoStudio {
     if (!$('render').disabled) status('FastDrive disponible. Pulsa Iniciar unión y generar MP4.');
     else if (!$('consent-wrap').hidden) status('Autoriza el encendido de FastDrive y pulsa Iniciar unión.');
     else status('Revisa el estado de FastDrive y los límites del proyecto.');
-  });
+  }
+  $('start-export').addEventListener('click',()=>beginExport(false));
+  $('start-preview').addEventListener('click',()=>beginExport(true));
   $('consent').addEventListener('change', updateAvailability); $('check').addEventListener('click', checkNode); $('render').addEventListener('click', render);
   invalidateNode(); draw(); loadCatalog(); recoverExport();
   }

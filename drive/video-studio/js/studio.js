@@ -22,11 +22,11 @@ class ArcadeCloudVideoStudio {
   function updateAvailability() {
     const seconds = Number($('seconds').value);
     const authorized = node?.state === 'stopped' && node.cost_configured === true && $('consent').checked;
-    $('render').disabled = busy || checking || clips.length < 2 || total() > 1073741824 ||
+    $('render').disabled = busy || checking || !!exportJob || clips.length < 2 || total() > 1073741824 ||
       !Number.isFinite(seconds) || seconds < 0.1 || seconds > 2 || !node || node.configured !== true ||
       (!['running','pending'].includes(node.state) && !authorized);
     $('check').disabled = checking || busy;
-    $('start-export').disabled = busy || checking;
+    $('start-export').disabled = busy || checking || !!exportJob;
     $('play').disabled = clips.length === 0;
     projectControls();
     $('music-volume').disabled = busy || !music;
@@ -203,6 +203,42 @@ class ArcadeCloudVideoStudio {
     } catch (e) { if (current === revision) { node = null; $('node').textContent = e.message; } }
     finally { checking = false; updateAvailability(); }
   }
+  let exportJob='', exportTimer=null, exportOutput=null, exportChecking=false;
+  async function trackExport(){
+    if(!exportJob||exportChecking)return;
+    const id=exportJob;exportChecking=true;
+    try{
+      const data=await request('../media_processing.php?'+new URLSearchParams({studio_job:id}));
+      if(id!==exportJob)return;
+      const job=data.job;
+      $('export-progress').value=Math.max(0,Math.min(100,Number(job.progress)||0));
+      $('export-progress-label').textContent=job.status==='completed'?'Video generado correctamente.':job.status==='failed'?'Error: '+job.error:job.status==='cancelled'?'Tarea cancelada.':'Procesando · '+$('export-progress').value+'%';
+      if(['completed','failed','cancelled'].includes(job.status)){
+        clearTimeout(exportTimer);exportJob='';
+        $('export-progress-title').textContent=job.status==='completed'?'Video generado': 'Procesamiento terminado';
+        if(job.status==='completed'&&job.outputs?.[0]?.key){
+          exportOutput=job.outputs[0];$('export-result-open').hidden=false;
+          status('Video generado. Pulsa Ver video generado.');
+        }else status($('export-progress-label').textContent);
+        try{if(parent!==window)parent.document.dispatchEvent(new parent.CustomEvent('background-tasks:refresh'));}catch(_){}
+      }
+    }catch(e){$('export-progress-label').textContent='No se pudo consultar: '+e.message+' · Se reintentará.';}
+    finally{exportChecking=false;if(exportJob)exportTimer=setTimeout(trackExport,5000);updateAvailability();}
+  }
+  $('export-refresh').addEventListener('click',()=>{clearTimeout(exportTimer);trackExport();});
+  $('export-result-open').addEventListener('click',async()=>{
+    if(!exportOutput)return;
+    const output=exportOutput;
+    $('result-name').textContent=output.name;
+    $('result-status').textContent='Cargando video…';
+    window.videoStudioWorkspace.open('result');
+    try{
+      const data=await request('../token_video.php',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','X-Requested-With':'XMLHttpRequest'},body:new URLSearchParams({archivo:output.key})});
+      if(data.estado!=='ok'||!data.url)throw new Error(data.mensaje||'Video no disponible.');
+      $('result-video').src=data.url;$('result-status').textContent='';
+    }catch(e){$('result-status').textContent=e.message;}
+  });
+  $('modal-result').addEventListener('close',()=>{$('result-video').pause();$('result-video').removeAttribute('src');$('result-video').load();});
   async function render() {
     updateAvailability(); if ($('render').disabled) return;
     busy = true; draw(); status('Enviando proyecto…');
@@ -211,7 +247,12 @@ class ArcadeCloudVideoStudio {
         operation:'join_video', visuals:JSON.stringify(window.videoStudioVisualEditor.getLayers()), texts:JSON.stringify(window.videoStudioTextEditor.getLayers()), clips:JSON.stringify(clips.map(c=>c.key)),edits:JSON.stringify(edits()),music:JSON.stringify(musicSpec()),quality:$('quality').value,transition:$('transition').value,transition_seconds:$('seconds').value,authorize_node_start:$('consent').checked?'1':'0'
       })});
       if (data.ok !== true || !data.job?.job_id) throw new Error('No se confirmó la creación de la tarea.');
-      status('Tarea creada: ' + data.job.job_id + '. Consulta el Centro de Tareas de ArcadeCloud.');
+      exportJob=data.job.job_id;exportOutput=null;
+      $('export-progress-panel').hidden=false;$('export-result-open').hidden=true;
+      $('export-progress').value=0;$('export-progress-title').textContent='Generando video';
+      $('export-progress-label').textContent='Tarea en cola.';
+      $('modal-export').close();status('Tarea enviada. Puedes continuar editando.');
+      trackExport();
       try { if (parent !== window) parent.document.dispatchEvent(new parent.CustomEvent('background-tasks:refresh')); } catch (_) {}
     } catch(e) { status(e.message); }
     finally { busy = false; invalidateNode(); draw(); }
@@ -283,7 +324,7 @@ class ArcadeCloudVideoStudio {
     musicRequest++; $('music-catalog').hidden=true; $('music-pages').hidden=true;
     $('project-name').value = p?.name || 'Sin título'; $('transition').value = p?.transition || 'none';
     $('seconds').value = String(p?.seconds ?? 0.5);
-    $('quality').value = p?.quality ?? 'balanced';
+    $('quality').value = p?.quality ?? 'original';
     window.videoStudioTextEditor.setLayers(p?.texts??[]);
     window.videoStudioVisualEditor.setLayers(p?.visual_info??p?.visuals??[]);
     savedSnapshot = snapshot(); autoBlocked = false; $('project-picker').hidden = true;

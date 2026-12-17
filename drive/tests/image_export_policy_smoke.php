@@ -24,7 +24,9 @@ try{
 }finally{unlink($path);}
 
 $controller=file_get_contents(dirname(__DIR__).'/src/Http/Controller/ImageEditorSaveController.php');
-foreach (['$sourceRoute','$physicalRoute','resolve($user,$sourceRoute)',"'copia-'","'destination'=>'source-folder'"] as $contract) {
+foreach (['$sourceRoute','$physicalRoute','resolve($user,$sourceRoute)',"'copia-'","'source-folder'"] as $contract) {
  if(!str_contains($controller,$contract))throw new LogicException('Copy destination contract missing: '.$contract);
 }
 echo "Image copy destination contract passed.\n";
+
+if(!str_contains($controller,"'selected-folder'")||!str_contains($controller,'NativeDrivePolicy::route'))throw new LogicException('New drawing destination validation missing');

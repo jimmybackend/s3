@@ -33,6 +33,7 @@ class ArcadeCloudImageEditor {
     this.exportPending=null;this.exportBusy=false;
     this.sourceVersion=null;this.sourceObjectUrl=null;
     this.originalPending=null;this.originalReloadRequired=false;
+    this.isNew=!this.image.dataset.source;this.destination='';this.folderChoice=null;this.folderRequest=0;
     this.doc = doc;
     this.zoom = 1;
     this.fitting = true;
@@ -56,8 +57,9 @@ class ArcadeCloudImageEditor {
     const pending=!!this.exportPending;
     for(const id of ['export-name','export-format','export-quality','export-annotations'])this.doc.getElementById(id).disabled=pending||this.exportBusy;
     const save=this.doc.getElementById('export-save');
-    save.disabled=this.exportBusy;save.textContent=pending?'Reintentar misma copia':'Guardar copia en esta carpeta';
+    save.disabled=this.exportBusy;save.textContent=pending?'Reintentar misma copia':(this.isNew?'Guardar imagen nueva':'Guardar copia en esta carpeta');
     this.doc.getElementById('export-discard').disabled=!pending||this.exportBusy;
+    const browse=this.doc.getElementById('export-browse');if(browse)browse.disabled=pending||this.exportBusy;
     this.updateOriginal();
   }
   updateOriginal() {
@@ -122,26 +124,63 @@ class ArcadeCloudImageEditor {
       if(!this.exportPending){
         if(this.shapes.draft||this.photoPending)throw new Error('Confirma o cancela los ajustes y figuras pendientes.');
         if(!this.exportControls.dataset.csrf)throw new Error('Recarga el Drive para renovar la sesión.');
-        if(!await this.confirmInside('¿Guardar una copia raster estática en la misma carpeta con el prefijo copia-? No se conservan animaciones, capas originales ni necesariamente EXIF/ICC. El original no cambia.'))return;
+        if(!await this.confirmInside(this.isNew?'¿Guardar el dibujo en la carpeta seleccionada?':'¿Guardar una copia raster estática en la misma carpeta con el prefijo copia-? No se conservan animaciones, capas originales ni necesariamente EXIF/ICC. El original no cambia.'))return;
         const mime=el('export-format').value,name=el('export-name').value;
         const bytes=new Uint8Array(16);this.window.crypto.getRandomValues(bytes);
         const requestId=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
-        const key=new URL(this.image.dataset.source,this.window.location.href).searchParams.get('key');
-        if(!key)throw new Error('Archivo de origen inválido.');
+        const key=this.isNew?'':new URL(this.image.dataset.source,this.window.location.href).searchParams.get('key');
+        if(!this.isNew&&!key)throw new Error('Archivo de origen inválido.');
         const blob=await this.exporter.compose(mime,el('export-quality').valueAsNumber/100,el('export-annotations').checked);
-        this.exportPending={blob,name,key,requestId};
+        this.exportPending={blob,name,key,requestId,mode:this.isNew?'new':'copy',route:this.destination};
       }
       const p=this.exportPending,form=new FormData();
-      form.append('mode','copy');form.append('key',p.key);form.append('name',p.name);
+      form.append('mode',p.mode);if(p.mode==='new')form.append('route',p.route);form.append('key',p.key);form.append('name',p.name);
       form.append('request_id',p.requestId);form.append('image',p.blob,'export');
       this.exportStatus.textContent='Guardando copia…';
       const response=await this.window.fetch('save.php',{method:'POST',credentials:'same-origin',headers:{'X-Drive-CSRF':this.exportControls.dataset.csrf},body:form});
       const result=await response.json();
       if(!response.ok||result.ok!==true||typeof result.name!=='string'||typeof result.key!=='string'||!result.key)throw new Error('No se confirmó el guardado. Puedes reintentar la misma solicitud.');
       this.exportPending=null;
-      this.exportStatus.textContent='Copia guardada en la carpeta de origen: '+result.name;
+      this.exportStatus.textContent=(this.isNew?'Imagen guardada en la carpeta elegida: ':'Copia guardada en la carpeta de origen: ')+result.name;
     }catch(error){this.exportStatus.textContent=this.exportPending?'Guardado no confirmado. Reintenta la misma copia; no se modifica el original.':error.message;}
     finally{this.exportBusy=false;this.updateExport();}
+  }
+  activateCanvas() {
+        this.layers.hidden = false;
+        this.controls.forEach(button => { button.disabled = false; });
+        this.fit();
+        this.geometry.disabled = false;
+        this.drawingControls.disabled = false;
+        this.shapeControls.disabled = false;
+        this.photoControls.disabled = false;
+        this.historyControls.disabled = false;
+        this.exportControls.disabled = false;
+        this.updateExport();
+        this.updateHistory();
+        this.doc.getElementById('shape-width').value=String(Math.min(100,this.engine.width));
+        this.doc.getElementById('shape-height').value=String(Math.min(100,this.engine.height));
+        this.syncGeometry();
+        this.report('ready');
+  }
+  async browseFolders(route='',page=1) {
+    const id=++this.folderRequest,doc=this.doc,dialog=doc.getElementById('editor-folder-dialog'),list=doc.getElementById('editor-folder-list'),select=doc.getElementById('editor-folder-select');
+    if(!dialog.open)dialog.showModal();
+    this.folderChoice=null;select.disabled=true;list.textContent='Consultando carpetas…';
+    try{
+      const response=await this.window.fetch('folders.php?'+new URLSearchParams({route,page:String(page)}),{credentials:'same-origin',cache:'no-store',redirect:'error'});
+      const data=await response.json();if(id!==this.folderRequest||!dialog.open)return;
+      if(!response.ok||!data.ok)throw new Error('Carpeta no disponible.');
+      this.folderChoice={route:data.route,label:data.crumbs.map((x,i)=>i===0?'Mis datos':x.label).join(' / ')};
+      doc.getElementById('editor-folder-path').textContent=this.folderChoice.label;
+      list.replaceChildren();
+      const button=(label,callback)=>{const el=doc.createElement('button');el.type='button';el.textContent=label;el.addEventListener('click',callback);list.append(el);};
+      button('⌂ Mis datos',()=>this.browseFolders(''));
+      if(data.crumbs.length>1)button('↑ Subir',()=>this.browseFolders(data.crumbs.at(-2).route));
+      for(const folder of data.folders)button('📁 '+folder.name,()=>this.browseFolders(folder.route));
+      if(data.page>1)button('‹ Anteriores',()=>this.browseFolders(data.route,data.page-1));
+      if(data.more)button('Más carpetas ›',()=>this.browseFolders(data.route,data.page+1));
+      select.disabled=false;
+    }catch(error){if(id===this.folderRequest)list.textContent='No se pudieron consultar las carpetas. Cierra el diálogo y vuelve a intentar.';}
   }
   releaseSourceUrl() {
     if(this.sourceObjectUrl){this.window.URL.revokeObjectURL(this.sourceObjectUrl);this.sourceObjectUrl=null;}
@@ -159,7 +198,7 @@ class ArcadeCloudImageEditor {
       this.sourceVersion=Object.freeze({etag:response.headers.get('X-ArcadeCloud-Image-ETag'),versionId:response.headers.get('X-ArcadeCloud-Image-Version'),kind:response.headers.get('X-ArcadeCloud-Image-Kind'),mime});
       this.sourceObjectUrl=this.window.URL.createObjectURL(blob);
       this.image.src=this.sourceObjectUrl;
-    }catch(error){this.releaseSourceUrl();this.sourceVersion=null;this.fail(error.message);}
+    }catch(error){this.releaseSourceUrl();this.sourceVersion=null;this.fail(error instanceof TypeError?'No se pudo conectar o completar la descarga. Usa Abrir archivo para reintentar.':error.message);}
   }
   report(state) {
     if (this.window.parent !== this.window) this.window.parent.postMessage({ type: 'arcadecloud:image-editor:state', version: 1, state }, this.window.location.origin);
@@ -290,6 +329,16 @@ class ArcadeCloudImageEditor {
     if (this.drag?.id===event.pointerId) this.drag=null;
   }
   start() {
+    const folderDialog=this.doc.getElementById('editor-folder-dialog');
+    this.doc.getElementById('export-browse')?.addEventListener('click',()=>this.browseFolders(this.destination));
+    this.doc.getElementById('editor-folder-cancel')?.addEventListener('click',()=>folderDialog.close());
+    this.doc.getElementById('editor-folder-select')?.addEventListener('click',()=>{if(!this.folderChoice)return;this.destination=this.folderChoice.route;this.doc.getElementById('export-route-label').textContent=this.folderChoice.label;folderDialog.close();});
+    this.doc.getElementById('editor-save-menu')?.addEventListener('click',()=>{this.exportControls.closest('details').open=true;this.doc.getElementById('export-name').focus();});
+    for(const id of ['editor-new','editor-open'])this.doc.getElementById(id)?.addEventListener('click',async event=>{
+      event.preventDefault();if(this.exportBusy||this.originalPending)return;
+      if(this.engine.width&&!await this.confirmInside('¿Abrir otro documento? Los cambios locales no guardados se perderán.'))return;
+      this.window.location.href=event.currentTarget?.href||this.doc.getElementById(id).href;
+    });
     const dialog=this.doc.getElementById('editor-confirm');
     dialog?.querySelectorAll('[data-dialog-result]').forEach(button=>button.addEventListener('click',()=>dialog.close(button.dataset.dialogResult)));
     dialog?.addEventListener('cancel',event=>{event.preventDefault();dialog.close('cancel');});
@@ -323,7 +372,7 @@ class ArcadeCloudImageEditor {
       if(!this.annotationVisible.checked){this.tool.value='pan';this.syncDrawingMode();}
     });
     this.doc.addEventListener('keydown',e=>{
-      if(dialog?.open||e.target?.closest?.('input,textarea,select,[contenteditable]')||!(e.ctrlKey||e.metaKey)||e.altKey)return;
+      if(dialog?.open||folderDialog?.open||e.target?.closest?.('input,textarea,select,[contenteditable]')||!(e.ctrlKey||e.metaKey)||e.altKey)return;
       const key=e.key.toLowerCase();
       if(key==='z'||key==='y'){e.preventDefault();this.historyStep(key==='z'&&!e.shiftKey);}
     });
@@ -387,26 +436,12 @@ class ArcadeCloudImageEditor {
     this.image.addEventListener('load', () => {
       try {
         this.engine.load(this.image);
-        this.layers.hidden = false;
-        this.controls.forEach(button => { button.disabled = false; });
-        this.fit();
-        this.geometry.disabled = false;
-        this.drawingControls.disabled = false;
-        this.shapeControls.disabled = false;
-        this.photoControls.disabled = false;
-        this.historyControls.disabled = false;
-        this.exportControls.disabled = false;
-        this.updateExport();
-        this.updateHistory();
-        this.doc.getElementById('shape-width').value=String(Math.min(100,this.engine.width));
-        this.doc.getElementById('shape-height').value=String(Math.min(100,this.engine.height));
-        this.syncGeometry();
-        this.report('ready');
+        this.activateCanvas();
       } catch (error) { this.fail(error.message); }
       finally { this.image.removeAttribute('src');this.releaseSourceUrl(); }
     });
     this.image.addEventListener('error', () => {this.releaseSourceUrl();this.sourceVersion=null;this.fail('Imagen no disponible o formato aún no compatible.');});
-    this.loadVersionedSource();
+    if(this.isNew){try{this.engine.blank(1024,768);this.activateCanvas();this.tool.value='pencil';this.syncDrawingMode();}catch(error){this.fail(error.message);}}else this.loadVersionedSource();
   }
 }
 if (typeof module !== 'undefined') module.exports = { ArcadeCloudImageEditor };

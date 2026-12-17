@@ -8,19 +8,18 @@ El visor de solo lectura de ArcadeCloud usa Shrimp Doc Viewer **0.5.0** con **@e
 - `office-viewer/api.php` usa el identificador interno y `FileRecordRepository::requireByRef` con usuario y `Found=1`. Valida el bloqueo. `FileAccessService::downloadStream` revalida la clave, ejecuta HEAD y solicita un GET condicionado con ETag. PHP entrega octetos privados en trozos de 64 KiB y libera la sesión antes de transferir. El navegador verifica longitud, MIME del objeto y firma/contenido del formato antes de montar el motor.
 - El navegador necesita el archivo completo para montarlo. El motor renderiza páginas y hojas según las capacidades de cada formato. No se usa Range para el montaje. La ruta de descarga explícita reutiliza la firma temporal de S3 existente. La vista previa usa streaming del mismo origen para funcionar con el CORS actual. Se evaluará GET prefirmado directo si el piloto muestra presión de ancho de banda o de PHP-FPM.
 - `file-applications.js` registra el visor y le da prioridad en la apertura ordinaria. Clic en archivo, menú contextual, búsqueda, menú Inicio y Aplicaciones reutilizan el gestor de ventanas. Drive 3D provee el mismo registro a través de su contexto nativo. El enlace de Drive Clásico entra a `so.php` e inicia el visor allí. FastDrive sirve el mismo código en su nodo y origen cuando está disponible. El visor del nodo pequeño prescinde del escritorio remoto.
-- Abrir con conserva el visor PDF, el visor de imágenes y los editores aplicables. Los editores de texto, imágenes y Office tienen acciones explícitas. Los formatos ajenos al registro siguen las asociaciones anteriores.
+- ArcadeCloud OS abre los textos editables en el Editor de texto, las imágenes compatibles en el Editor de imágenes y los PDF en el Visor PDF. Los visores existentes siguen disponibles para los formatos que corresponden, incluidos aquellos que el editor de imágenes no admite.
 - El iframe llena la ventana y hereda las operaciones del gestor de ventanas. Dentro ofrece selección, propiedades, descarga, cierre, tema y pantalla completa. Muestra zoom, ajustes, hojas o navegación cuando el formato expone los controles. Las páginas se navegan a través de los marcadores que genera la versión fijada. El cierre cancela las peticiones, llama a `destroy()` y retira el iframe. El build completa la liberación de los objetos WASM de hojas y diapositivas en la ruta de destrucción del motor.
 
-## Compatibilidad comprobada en Chromium
+## Formatos de Office Viewer
 
-| Grupo | Formatos que renderizaron |
+| Grupo | Formatos |
 | --- | --- |
-| Office | DOCX, XLSX, PPTX |
+| Microsoft Office | DOCX, XLSX, PPTX |
 | OpenDocument | ODT, ODS, ODP |
-| Documentos y texto | PDF, RTF, CSV, TSV, TXT, MD y MARKDOWN |
-| Imágenes | PNG, JPG, JPEG, GIF, WEBP, BMP y SVG rasterizado por el navegador como imagen |
+| Texto enriquecido | RTF |
 
-La versión comprobada reconoce PNG, JPEG, GIF, BMP, WebP y SVG en `sniffImage`. TIFF, AVIF, HEIC y los formatos binarios DOC, XLS y PPT quedan fuera del registro. Las imágenes animadas dependen del decodificador del navegador. El texto se acepta en UTF-8 y UTF-16 con BOM. Los PDF con contraseña muestran un error y permiten descargar el original autorizado. El visor no ofrece impresión ni búsqueda dentro del contenido. PPTX incluye navegación por diapositivas y ajuste automático de ancho. La fidelidad de gráficos, contenido insertado, animaciones, transiciones, tipografías comerciales y multimedia depende de la capacidad del motor y del archivo. La prueba fue de renderizado y navegación, sin cotejo exhaustivo celda por celda o página por página.
+Los formatos binarios DOC, XLS y PPT se mantienen fuera del registro. PPTX incluye navegación por diapositivas y ajuste automático de ancho. La fidelidad de gráficos, contenido insertado, animaciones, transiciones, tipografías comerciales y multimedia depende de la capacidad del motor y del archivo. La prueba en Chromium fue de renderizado y navegación, sin cotejo exhaustivo celda por celda o página por página.
 
 ## Licencias y compilación
 

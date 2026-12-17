@@ -12,7 +12,7 @@ class ArcadeCloudFileApplicationService {
   registerApplications() {
     const definitions = [
       ['image', 'Visor de imágenes', 'fa-file-image', ['image/*'], ['jpg','jpeg','png','gif','webp','bmp','avif','tif','tiff','svg']],
-      ['image-editor', 'ArcadeCloud Image Editor', 'fa-file-image', ['image/jpeg','image/png','image/webp','image/gif','image/bmp','image/avif'], ['jpg','jpeg','png','webp','gif','bmp','avif']],
+      ['image-editor', 'Editor de imágenes', 'fa-file-image', ['image/jpeg','image/png','image/webp','image/gif','image/bmp','image/avif'], ['jpg','jpeg','png','webp','gif','bmp','avif']],
       ['mail-file', 'Esforzados Mail Cloud', 'fa-envelope', ['message/rfc822'], ['eml']],
       ['pdf', 'Visor PDF', 'fa-file-pdf', ['application/pdf'], ['pdf']],
       ['text', 'Editor de texto', 'fa-file-lines', ['text/*','application/json','application/xml','application/javascript','application/x-javascript','application/yaml','application/x-yaml'], ['txt','md','markdown','html','htm','css','js','json','csv','sql','php','py','srt','vtt','log','xml','yaml','yml']],
@@ -101,10 +101,9 @@ class ArcadeCloudFileApplicationService {
       .filter(definition => this.supports(definition, file));
   }
 
-  defaultApplication(file) {
-    const apps = this.applicationsFor(file);
+  defaultApplication(file, apps = this.applicationsFor(file)) {
     const prioritized = apps.filter(app => Number.isFinite(app.priority)).sort((a, b) => a.priority - b.priority);
-    const order = ['mail-file', ...prioritized.map(app => app.appId), 'image','pdf','text','audio','video','office'];
+    const order = ['mail-file', ...prioritized.map(app => app.appId), 'image-editor','image','pdf','text','audio','video','office'];
     return order.map(id => apps.find(app => app.appId === id)).find(Boolean) || apps[0] || null;
   }
 

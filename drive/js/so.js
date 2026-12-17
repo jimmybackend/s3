@@ -346,11 +346,12 @@ class ArcadeCloudOsShell {
 
     const fileApps = this.window.ArcadeCloudFileApplications;
     const canOpenSingleFile = !multi && !locked;
-    const applications = canOpenSingleFile && fileApps ? fileApps.applicationsFor(fileApps.fileFromEntry(entry)) : [];
+    const file = canOpenSingleFile && fileApps ? fileApps.fileFromEntry(entry) : null;
+    const applications = file ? fileApps.applicationsFor(file) : [];
     const hasApplication = appId => applications.some(app => app.appId === appId);
-    const officeViewer = hasApplication('office-viewer');
+    const defaultApp = file ? fileApps.defaultApplication(file, applications) : null;
 
-    this.setContextAction('open', canOpenSingleFile && (Boolean(entry.dataset.openUrl) || officeViewer));
+    this.setContextAction('open', canOpenSingleFile && Boolean(entry.dataset.openUrl || defaultApp));
     this.setContextAction('open-tab', !multi && !locked && ext === 'pdf' && Boolean(entry.dataset.openUrl));
     this.setContextAction('zip-compress', selected.length > 0 && selected.every(item => item.dataset.locked !== '1' && Boolean(item.dataset.key)));
     this.setContextAction('zip-extract', !multi && !locked && /\.(zip|rar|7z|tar|tar\.gz|tar\.bz2|tar\.xz|tgz|tbz2|txz)$/i.test(String(entry.dataset.name || '')) && Boolean(entry.dataset.key));
@@ -361,12 +362,15 @@ class ArcadeCloudOsShell {
     const openIcon = openControl?.querySelector('i');
     const mediaFile = entry.dataset.audio === '1' || entry.dataset.video === '1';
     const defaultOpenLabel = mediaFile ? 'Reproducir' : 'Abrir en ventana';
-    if (openLabel) openLabel.textContent = officeViewer ? 'Abrir con Office Viewer' : defaultOpenLabel;
+    const showAppName = ['office-viewer', 'image-editor', 'text', 'pdf'].includes(defaultApp?.appId);
+    if (openLabel) openLabel.textContent = showAppName ? 'Abrir con ' + defaultApp.title : defaultOpenLabel;
     if (openIcon) openIcon.className = mediaFile ? 'fas fa-play' : 'fas fa-eye';
 
     this.setContextAction('office', !multi && !locked && Boolean(entry.dataset.officeUrl));
-    this.setContextAction('edit-image', hasApplication('image-editor'));
-    this.setContextAction('edit', canOpenSingleFile && (fileApps ? hasApplication('text') : Boolean(entry.dataset.editUrl)));
+    this.setContextAction('edit-image', defaultApp?.appId !== 'image-editor' && hasApplication('image-editor'));
+    this.setContextAction('edit', canOpenSingleFile && (fileApps
+      ? defaultApp?.appId !== 'text' && hasApplication('text')
+      : Boolean(entry.dataset.editUrl)));
     this.setContextAction('download', !multi && !locked && Boolean(entry.dataset.downloadUrl));
     this.setContextAction('details', !multi);
     this.setContextAction('wallpaper', !multi && !locked && entry.dataset.image === '1' && Boolean(entry.dataset.wallpaperUrl));

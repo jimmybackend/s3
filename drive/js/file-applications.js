@@ -101,10 +101,9 @@ class ArcadeCloudFileApplicationService {
       .filter(definition => this.supports(definition, file));
   }
 
-  defaultApplication(file) {
-    const apps = this.applicationsFor(file);
+  defaultApplication(file, apps = this.applicationsFor(file)) {
     const prioritized = apps.filter(app => Number.isFinite(app.priority)).sort((a, b) => a.priority - b.priority);
-    const order = ['mail-file', ...prioritized.map(app => app.appId), 'image','pdf','text','audio','video','office'];
+    const order = ['mail-file', ...prioritized.map(app => app.appId), 'image-editor','image','pdf','text','audio','video','office'];
     return order.map(id => apps.find(app => app.appId === id)).find(Boolean) || apps[0] || null;
   }
 

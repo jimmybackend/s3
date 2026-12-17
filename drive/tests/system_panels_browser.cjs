@@ -63,6 +63,8 @@ async function verifyFileContextEditors(browser) {
   await page.setContent(menu+
    '<button class="os-file-entry" id="image" data-image="1" data-file-id="17" data-ext="jpg" data-mime="image/jpeg" data-key="Data/foto.jpg" data-open-url="/foto">Foto</button>'+
    '<button class="os-file-entry" id="text" data-file-id="18" data-ext="txt" data-mime="text/plain" data-key="Data/nota.txt" data-open-url="/nota" data-edit-url="/editar-nota">Nota</button>'+
+   '<button class="os-file-entry" id="word" data-file-id="20" data-ext="docx" data-mime="application/zip" data-key="Data/informe.docx" data-open-url="/informe">Word</button>'+
+   '<button class="os-file-entry" id="pdf" data-file-id="21" data-ext="pdf" data-mime="application/pdf" data-key="Data/manual.pdf" data-open-url="/manual">PDF</button>'+
    '<button class="os-file-entry" id="locked" data-image="1" data-locked="1" data-file-id="19" data-ext="jpg" data-mime="image/jpeg" data-key="Data/protegida.jpg" data-open-url="/protegida">Protegida</button>');
   for(const file of ['file-applications.js','so.js']) {
    const script=fs.readFileSync(path.join(root,'js',file),'utf8');
@@ -84,25 +86,32 @@ async function verifyFileContextEditors(browser) {
   },formats);
 
   const context=page.locator('#fileContextMenu');
-  for(const [id,editor,editorId,fileId] of [
+  for(const [id,title,appId,fileId] of [
    ['image','Editor de imágenes','image-editor','17'],
-   ['text','Editor de texto','text','18']
+   ['text','Editor de texto','text','18'],
+   ['word','Office Viewer','office-viewer','20'],
+   ['pdf','Visor PDF','pdf','21']
   ]) {
    const entry=page.locator('#'+id);
    await entry.click({button:'right'});
-   await context.getByRole('button',{name:'Abrir con Office Viewer',exact:true}).click();
-   assert.equal(await context.getAttribute('data-opened'),'office-viewer:'+fileId);
+   const action=context.getByRole('button',{name:'Abrir con '+title,exact:true});
+   assert.equal(await action.count(),1);
+   assert.equal(await context.getByRole('button',{name:'Abrir con Office Viewer',exact:true}).count(),id==='word'?1:0);
+   await action.click();
+   assert.equal(await context.getAttribute('data-opened'),appId+':'+fileId);
 
-   await entry.click({button:'right'});
-   await context.getByRole('button',{name:'Abrir con '+editor,exact:true}).click();
-   assert.equal(await context.getAttribute('data-opened'),editorId+':'+fileId);
+   await context.evaluate(menu=>delete menu.dataset.opened);
+   await entry.dblclick();
+   assert.equal(await context.getAttribute('data-opened'),appId+':'+fileId);
 
-   await entry.click({button:'right'});
-   await context.getByRole('button',{name:'Abrir con…',exact:true}).click();
-   const dialog=page.getByRole('dialog');
-   assert.equal(await dialog.getByRole('button',{name:'Office Viewer',exact:true}).count(),1);
-   assert.equal(await dialog.getByRole('button',{name:editor,exact:true}).count(),1);
-   await dialog.getByRole('button',{name:'Cancelar',exact:true}).click();
+   if(id==='image'||id==='text') {
+    await entry.click({button:'right'});
+    await context.getByRole('button',{name:'Abrir con…',exact:true}).click();
+    const dialog=page.getByRole('dialog');
+    assert.equal(await dialog.getByRole('button',{name:'Office Viewer',exact:true}).count(),0);
+    assert.equal(await dialog.getByRole('button',{name:title,exact:true}).count(),1);
+    await dialog.getByRole('button',{name:'Cancelar',exact:true}).click();
+   }
   }
   await page.locator('#locked').click({button:'right'});
   assert.equal(await context.getByRole('button',{name:/^Abrir con/}).count(),0);

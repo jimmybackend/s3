@@ -32,7 +32,7 @@ const image2 = { fileId: '18', name: 'foto2.jpg', key: 'Data/foto2.jpg', mime: '
 const pdf1 = { fileId: '21', name: 'contrato.pdf', key: 'Data/contrato.pdf', mime: 'application/pdf', extension: 'pdf', openUrl: '/view/21' };
 const pdf2 = { fileId: '22', name: 'factura.pdf', key: 'Data/factura.pdf', mime: 'application/pdf', extension: 'pdf', openUrl: '/view/22' };
 assert(apps.get('image').multiInstance && apps.get('video').supportedTypes.includes('video/*'), 'registro declara aplicaciones reales, asociaciones y multiinstancia');
-assert(service.defaultApplication({ ...image1, extension: 'misleading.txt' }).appId === 'image', 'MIME confiable tiene prioridad sobre extensión');
+assert(service.defaultApplication({ ...image1, extension: 'misleading.txt' }).appId === 'image-editor', 'MIME confiable tiene prioridad sobre extensión');
 assert(service.applicationsFor({ ...image1, mime: 'application/pdf' }).every(app => app.appId === 'pdf'), 'MIME confiable contradictorio no habilita la extensión');
 assert(service.defaultApplication({ ...pdf1, mime: '' }).appId === 'pdf', 'extensión resuelve como fallback cuando MIME no existe');
 assert(service.applicationsFor({ ...image1, locked: true }).length === 0, 'archivo bloqueado no se ofrece a aplicaciones');
@@ -41,9 +41,9 @@ assert(service.openFile(email).app === 'mail-file', 'un archivo EML guardado com
 assert(service.openFile({ ...email, mime: 'message/rfc822' }).app === 'mail-file', 'el tipo RFC822 abre Mail Cloud');
 assert(service.defaultApplication({ ...email, locked: true }) === null, 'un EML protegido sigue bloqueado');
 assert(service.applicationsFor(image1).some(app => app.appId === 'image-editor'), 'editor is available as an alternative');
-assert(service.defaultApplication(image1).appId === 'image', 'existing viewer remains default');
+assert(service.defaultApplication(image1).appId === 'image-editor', 'la imagen compatible abre directamente en el editor');
 assert(!service.applicationsFor({...image1, key: ''}).some(app => app.appId === 'image-editor'), 'editor requires storage key');
-assert(!service.applicationsFor({...image1, mime: 'image/svg+xml'}).some(app => app.appId === 'image-editor'), 'active SVG excluded from initial editor');
+assert(service.defaultApplication({...image1, mime: 'image/svg+xml'}).appId === 'image', 'SVG usa el visor original cuando el editor no lo admite');
 assert(service.openFile(image1, {appId: 'image-editor'}).app === 'image-editor', 'editor has independent application identity');
 const i1 = service.openFile(image1), i2 = service.openFile(image2), p1 = service.openFile(pdf1), p2 = service.openFile(pdf2);
 assert(new Set([i1.id, i2.id, p1.id, p2.id]).size === 4, 'imágenes y PDF diferentes crean ventanas independientes');
@@ -60,7 +60,7 @@ runtime.bus.emit('filesystem:changed', { operation: 'delete', items: ['Data/cont
 assert(p1.error === 'Este archivo ya no está disponible.', 'delete por key muestra indisponibilidad dentro de la ventana');
 const oldName = i1.state.file.name; i1.cleanup.forEach(fn => fn());
 runtime.bus.emit('filesystem:changed', { operation: 'rename', fileId: '17', name: 'no-debe-cambiar.jpg' });
-assert(i1.state.file.name === oldName && !service.instances.has('image:id:17'), 'cleanup elimina suscripción e identidad de instancia');
+assert(i1.state.file.name === oldName && !service.instances.has('image-editor:id:17'), 'cleanup elimina suscripción e identidad de instancia');
 
 service.document.getElementById = () => ({
   dataset: {
@@ -71,16 +71,21 @@ service.document.getElementById = () => ({
 service.registerApplications();
 const viewer = apps.get('office-viewer');
 assert(viewer.readOnly && viewer.iframe && viewer.available, 'visor registrado como iframe de solo lectura');
-assert(service.defaultApplication(image1).appId === 'office-viewer', 'visor de Office es apertura ordinaria para JPG');
-assert(service.applicationsFor(image1).some(app => app.appId === 'image-editor'), 'editor de imágenes sigue disponible');
-assert(service.applicationsFor(pdf1).some(app => app.appId === 'pdf'), 'visor PDF sigue disponible en Abrir con');
-assert(service.defaultApplication({ ...pdf1, mime: 'video/mp4' })?.appId !== 'office-viewer', 'metadato contradictorio excluye el visor');
-assert(service.defaultApplication({ ...pdf1, fileId: '', locked: true }) === null, 'visor requiere identificación y respeta bloqueos');
-const ov1 = service.openFile(pdf1);
-const ov2 = service.openFile(image1);
-assert(ov1.app === 'office-viewer' && ov1.id !== ov2.id, 'cada documento admite una ventana');
-assert(service.openFile(pdf1).id === ov1.id, 'reapertura enfoca la ventana existente');
-assert(service.openFile(pdf2) === null, 'límite de visores por escritorio');
+for (const [file, appId] of [[image1, 'image-editor'], [pdf1, 'pdf'], [text.state.file, 'text']]) {
+  assert(service.defaultApplication(file).appId === appId, 'apertura directa de ' + file.extension + ' en ' + appId);
+  assert(!service.applicationsFor(file).some(app => app.appId === 'office-viewer'), 'Office Viewer se excluye de ' + file.extension);
+}
+const word = { fileId: '44', name: 'Informe.docx', extension: 'docx', mime: 'application/zip' };
+const excel = { fileId: '45', name: 'Cuentas.xlsx', extension: 'xlsx', mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
+const slides = { fileId: '46', name: 'Presentación.pptx', extension: 'pptx', mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' };
+assert(service.defaultApplication({ ...word, mime: 'video/mp4' }) === null, 'metadatos contradictorios excluyen el visor');
+assert(service.defaultApplication({ ...word, fileId: '' }) === null, 'visor requiere identificación');
+assert(service.defaultApplication({ ...word, locked: true }) === null, 'visor respeta bloqueos');
+const ov1 = service.openFile(word);
+const ov2 = service.openFile(excel);
+assert(ov1.app === 'office-viewer' && ov2.app === 'office-viewer' && ov1.id !== ov2.id, 'Word y Excel abren en ventanas separadas');
+assert(service.openFile(word).id === ov1.id, 'reapertura enfoca la ventana existente');
+assert(service.openFile(slides) === null, 'límite de visores por escritorio');
 ov1.cleanup.forEach(callback => callback());
-assert(service.openFile(pdf2)?.app === 'office-viewer', 'cerrar libera cupo de visor');
+assert(service.openFile(slides)?.app === 'office-viewer', 'PowerPoint abre cuando se libera un cupo');
 console.log('Web OS file applications functional test passed.');

@@ -256,7 +256,7 @@ final class BackgroundTaskController extends AbstractJsonController
                 'id' => $id,
                 'control_id' => 'upload-task:' . $id,
                 'kind' => 'upload',
-                'record' => $this->jsonRecord($store->recordPath($id), $directUpload ? 'transfer_status' : 'upload_state'),
+                'record' => $this->jsonRecord($store->recordPath($id), $directUpload ? 'transfer_status' : 'upload_status'),
                 'stale' => $suspectedAbandoned,
                 'category' => 'Subida',
                 'service' => (string)($job['service'] ?? 'Amazon S3'),

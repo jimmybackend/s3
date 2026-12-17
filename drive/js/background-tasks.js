@@ -1170,7 +1170,7 @@ class BackgroundTaskCenter {
     const count = tasks.length;
     return `
       <div class="bg-task-active-title">
-        <span>Tareas activas registradas</span>
+        <span>${tasks.some(task => task.stale) ? 'Tareas activas registradas' : 'En ejecución ahora'}</span>
         <span>${count} tarea${count === 1 ? '' : 's'} activa${count === 1 ? '' : 's'}</span>
       </div>
       ${tasks.map((task) => this.activeTaskHtml(task)).join('')}
@@ -1394,7 +1394,7 @@ class BackgroundTaskCenter {
     const record = task.record || {};
     const pieces = [];
     if (record.type === 'server_json') {
-      const kind = record.role === 'transfer_status' ? 'JSON de seguimiento de subida' : 'JSON del servidor';
+      const kind = ['transfer_status', 'upload_status'].includes(record.role) ? 'JSON de seguimiento de subida' : 'JSON del servidor';
       pieces.push(kind + ' · ' + record.file);
       if (record.directory) pieces.push('Directorio: ' + record.directory);
       if (record.role === 'transfer_status') pieces.push('La transferencia depende del navegador.');

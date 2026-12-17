@@ -284,7 +284,7 @@ webOsContract(str_contains($paths['css'], 'flex:0 0 auto'), 'controles de ventan
 webOsContract(str_contains($paths['desktop_shell_js'], 'data-shell-action="refresh"'), 'menú contextual del escritorio ofrece recargar ArcadeCloud OS');
 webOsContract(str_contains($paths['shell'], '> Actualizar</button>'), 'menú inferior usa etiqueta breve Actualizar');
 webOsContract(!str_contains($paths['shell'], 'Actualizar ArcadeCloud OS</button>'), 'menú inferior no repite ArcadeCloud OS en Actualizar');
-webOsContract(str_contains($paths['js'], 'this.window.location.reload()'), 'Actualizar hace recarga completa');
+webOsContract(str_contains($paths['desktop_shell_js'], "if (action === 'refresh') { this.window.location.reload();"), 'Actualizar en el menú contextual hace recarga completa');
 webOsContract(str_contains($paths['shell'], 'data-os-about'), 'engranaje muestra Acerca de');
 webOsContract(!str_contains($paths['shell'], 'Acerca de / Actualizar</button>'), 'Acerca de no se mezcla con la acción Actualizar');
 webOsContract(str_contains($paths['shell'], 'id="modalAcercaArcadeCloud"'), 'Web OS incluye diálogo Acerca de');

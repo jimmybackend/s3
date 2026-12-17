@@ -303,16 +303,6 @@ if ($isDrive3dNativeActions) ob_start();
       <span>Buscar</span>
     </button>
 
-    <button class="os-desktop-icon" type="button" data-text-editor-open>
-      <span class="os-icon-tile"><i class="fas fa-file-lines"></i></span>
-      <span>Esforzados Text Editor</span>
-    </button>
-
-    <button class="os-desktop-icon" type="button" data-window-open="appsWindow">
-      <span class="os-icon-tile"><i class="fas fa-shapes"></i></span>
-      <span>Aplicaciones</span>
-    </button>
-
     <?php if (\ArcadeCloud\Drive\RecycleBin\RecycleBinService::enabled()): ?>
     <button class="os-desktop-icon" type="button" data-window-open="recycleBinWindow">
       <span class="os-icon-tile"><i class="fas fa-trash-can" aria-hidden="true"></i></span>
@@ -321,19 +311,13 @@ if ($isDrive3dNativeActions) ob_start();
     <?php endif; ?>
 
     <?php require __DIR__ . '/mail/desktop-window.php'; ?>
-    <?php require __DIR__ . '/video-studio/desktop-window.php'; ?>
 
-
-
-    <button class="os-desktop-icon" type="button" data-window-open="federationWindow" data-open-federation>
-      <span class="os-icon-tile"><i class="fas fa-globe"></i></span>
-      <span>Federation Cloud</span>
+    <button class="os-desktop-icon" type="button" data-window-open="appsWindow">
+      <span class="os-icon-tile"><i class="fas fa-shapes"></i></span>
+      <span>Aplicaciones</span>
     </button>
 
-    <a class="os-desktop-icon" href="federationcloud/" target="_blank" rel="noopener noreferrer">
-      <span class="os-icon-tile"><i class="fas fa-link"></i></span>
-      <span>ArcadeLink</span>
-    </a>
+    <?php require __DIR__ . '/video-studio/desktop-window.php'; ?>
 
     <?php if ($isExplorerFragment || $isDrive3dActions): ?>
     <section class="os-window os-explorer-window" data-window-title="Mis datos">
@@ -750,9 +734,9 @@ if ($isDrive3dNativeActions) ob_start();
           <button type="button" class="os-app-card is-ready" data-zip-manager-open><i class="fas fa-file-archive"></i><strong>Archive Manager</strong><span>Comprimir y descomprimir en S3</span></button>
           <button type="button" class="os-app-card is-ready" data-window-open="videoStudioWindow"><i class="fas fa-film"></i><strong>Video Studio</strong><span>Edición de video</span></button>
           <?php if ($officeViewerReady): ?>
-          <button type="button" class="os-app-card is-ready" data-office-viewer-open><img src="office-viewer/assets/document.svg" alt="" width="32" height="32"><strong>Esforzados Office Viewer</strong><span>Visor de documentos</span></button>
+          <button type="button" class="os-app-card is-ready" data-office-viewer-open><img src="office-viewer/assets/document.svg" alt="" width="32" height="32"><strong>Office Viewer</strong><span>Visor de documentos</span></button>
           <?php endif; ?>
-          <button type="button" class="os-app-card is-ready" data-text-editor-open><i class="fas fa-file-lines"></i><strong>Esforzados Text Editor</strong></button>
+          <button type="button" class="os-app-card is-ready" data-text-editor-open><i class="fas fa-file-lines"></i><strong>Editor de texto</strong></button>
           <button type="button" class="os-app-card is-ready" data-window-open="imageEditorWindow"><i class="fas fa-image"></i><strong>Editor de imágenes</strong><span>Editar imágenes de Mis datos</span></button>
           <?php if (\ArcadeCloud\Drive\RecycleBin\RecycleBinService::enabled()): ?>
           <button type="button" class="os-app-card is-ready" data-window-open="recycleBinWindow"><i class="fas fa-trash-can" aria-hidden="true"></i><strong>Papelera de reciclaje</strong></button>
@@ -775,6 +759,8 @@ if ($isDrive3dNativeActions) ob_start();
           <a class="os-app-card is-ready" data-launcher-app="guacamole" href="office-launch.php?target=guacamole" target="_blank" rel="noopener" title="Abrir escritorio Linux remoto por Guacamole RDP"><i class="fas fa-headset"></i><strong>Guacamole</strong><span>Audio + micrófono</span></a>
           <a class="os-app-card is-ready" data-launcher-app="office" href="office-launch.php" target="_blank" rel="noopener"><i class="fas fa-file-word"></i><strong>Office</strong><span>Disponible</span></a>
           <a class="os-app-card is-ready" data-launcher-app="office-web" href="https://office.esforzados.com/" target="_blank" rel="noopener" title="Suite ofimática en la nube"><i class="fas fa-file-lines"></i><strong>Office Web</strong><span>Enlace directo</span></a>
+          <button type="button" class="os-app-card is-ready" data-window-open="federationWindow" data-open-federation><i class="fas fa-globe"></i><strong>FederationCloud</strong></button>
+          <a class="os-app-card is-ready" href="federationcloud/" target="_blank" rel="noopener noreferrer"><i class="fas fa-link"></i><strong>ArcadeLink</strong><span>Identidad federada</span></a>
           <button type="button" class="os-app-card is-ready" data-window-open="linksWindow"><i class="fas fa-link"></i><strong>Enlaces</strong><span>Accesos y servicios</span></button>
         </div>
       </div>
@@ -1080,7 +1066,6 @@ Escribe help o usa uno de los botones disponibles.</pre>
         <div class="os-links-grid">
           <a href="up.php" target="_blank" rel="noopener noreferrer"><i class="fas fa-cloud-arrow-up"></i><span><strong>Subir archivos</strong><small>Subida pública a usuarios</small></span></a>
           <a href="zoneup.php" target="_blank" rel="noopener noreferrer"><i class="fas fa-images"></i><span><strong>Subir fotos de expediente</strong><small>Carga múltiple con enlace de recepción</small></span></a>
-          <a href="federationcloud/" target="_blank" rel="noopener noreferrer"><i class="fas fa-link"></i><span><strong>ArcadeLink</strong><small>Identidad federada</small></span></a>
           <a href="federationcloud/portal.php?view=shares" target="_blank" rel="noopener noreferrer"><i class="fas fa-globe"></i><span><strong>FederationCloud</strong><small>Portal de compartidos</small></span></a>
           <?php if ($isSuperAdmin): ?>
           <a href="https://drive.esforzados.com/ec2.php" target="_blank" rel="noopener noreferrer"><i class="fas fa-server"></i><span><strong>Gestión EC2</strong><small>Administración AWS</small></span></a>
@@ -2293,15 +2278,14 @@ Escribe help o usa uno de los botones disponibles.</pre>
     </div>
     <button type="button" data-window-open="nodeWindow"><i class="fas fa-server"></i> Mi nodo</button>
     <button type="button" data-app-open="explorer"><i class="fas fa-folder-open"></i> Mis datos</button>
+    <button type="button" data-window-open="searchWindow" data-open-search><i class="fas fa-magnifying-glass"></i> Buscar</button>
     <?php if (\ArcadeCloud\Drive\RecycleBin\RecycleBinService::enabled()): ?>
     <button type="button" data-window-open="recycleBinWindow"><i class="fas fa-trash-can" aria-hidden="true"></i> Papelera de reciclaje</button>
     <?php endif; ?>
-    <button type="button" data-window-open="searchWindow" data-open-search><i class="fas fa-magnifying-glass"></i> Buscar</button>
     <button type="button" data-window-open="appsWindow"><i class="fas fa-shapes"></i> Aplicaciones</button>
     <?php if ($officeViewerReady): ?>
-    <button type="button" data-office-viewer-open><i class="fas fa-file-invoice"></i> Esforzados Office Viewer</button>
+    <button type="button" data-office-viewer-open><i class="fas fa-file-invoice"></i> Office Viewer</button>
     <?php endif; ?>
-    <button type="button" data-text-editor-open><i class="fas fa-file-lines"></i> Esforzados Text Editor</button>
     <button type="button" data-window-open="linksWindow"><i class="fas fa-link"></i> Enlaces</button>
     <button type="button" data-window-open="mailWindow"><i class="fas fa-envelope"></i> Correo</button>
     <button type="button" data-window-open="videoStudioWindow"><i class="fas fa-film"></i> Video Studio</button>

@@ -36,7 +36,7 @@ $monaco = 'https://unpkg.com/monaco-editor@0.44.0/min/vs';
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
-<title>Esforzados Text Editor</title>
+<title>Editor de texto</title>
 <link rel="icon" href="../assets/esforzados-favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="<?= $asset('css/editor.css') ?>">
 <script defer src="<?= $monaco ?>/loader.js"></script>
@@ -46,13 +46,13 @@ $monaco = 'https://unpkg.com/monaco-editor@0.44.0/min/vs';
 </head>
 <body data-key="<?= $escape($parameter('archivo', 1024)) ?>" data-route="<?= $escape($parameter('ruta', 1024)) ?>"
       data-window="<?= $escape($parameter('ventana', 96)) ?>" data-csrf="<?= $escape($token) ?>" data-monaco="<?= $monaco ?>">
-<header id="title"><strong>Esforzados Text Editor</strong></header>
+<header id="title"><strong>Editor de texto</strong></header>
 <nav id="menus" aria-label="Menú del editor"></nav>
 <div id="toolbar" role="group" aria-label="Herramientas"></div>
 <div id="tabs" role="tablist" aria-label="Documentos"></div>
 <main id="workspace">
     <div id="empty">
-        <h1>Esforzados Text Editor</h1>
+        <h1>Editor de texto</h1>
         <div><button data-action="open">Abrir archivo</button><button data-action="new">Nuevo archivo</button></div>
     </div>
     <div id="editor" role="tabpanel" hidden></div>

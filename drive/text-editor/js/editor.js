@@ -175,7 +175,7 @@ class TextEditorApplication {
             if (action === 'export-draft') button.disabled = !open || !dirty;
             if (action === 'close-all') button.disabled = occupied || !this.docs.tabs.length;
         });
-        document.title = doc ? doc.name + ' · Esforzados Text Editor' : 'Esforzados Text Editor';
+        document.title = doc ? doc.name + ' · Editor de texto' : 'Editor de texto';
         this.sendParent('state', { dirty: this.docs.anyDirty(), saving: this.docs.saving });
     }
 
@@ -700,7 +700,7 @@ class TextEditorApplication {
         if (!this.docs.anyDirty()) return true;
         this.closing = true;
         try {
-            return await this.panels.confirm('Cerrar Esforzados Text Editor', 'Se perderán los cambios pendientes de las pestañas abiertas.');
+            return await this.panels.confirm('Cerrar Editor de texto', 'Se perderán los cambios pendientes de las pestañas abiertas.');
         } finally {
             this.closing = false;
         }

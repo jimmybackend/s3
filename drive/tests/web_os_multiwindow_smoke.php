@@ -21,6 +21,8 @@ $assert = static function (bool $ok, string $message): void {
 };
 
 $assert(str_contains($files['runtime'], 'class ArcadeCloudWindowManager'), 'WindowManager central existe');
+$assert(preg_match('~id="recycleBinWindow"[^>]*>(?:(?!</section>).)*<iframe\b[^>]*\bsrc="recycle-bin\.php"[^>]*\bloading="lazy"[^>]*>~s', $files['shell']) === 1,
+    'la Papelera publica su URL con carga diferida sin depender del lanzador anterior');
 $assert(str_contains($files['runtime'], 'nextId(app)'), 'cada ventana recibe windowId único');
 $assert(str_contains($files['runtime'], "register(element, 'explorer')"), 'exploradores se registran como instancias');
 $assert(str_contains($files['runtime'], 'this.history = [];') && str_contains($files['runtime'], 'this.future = [];'), 'historial es independiente por explorador');

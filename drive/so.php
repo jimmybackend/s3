@@ -780,7 +780,7 @@ if ($isDrive3dNativeActions) ob_start();
         </div>
       </div>
       <div class="os-window-body os-notebook-body">
-        <iframe data-recycle-src="recycle-bin.php" title="Papelera de reciclaje"></iframe>
+        <iframe src="recycle-bin.php" title="Papelera de reciclaje" loading="lazy"></iframe>
       </div>
     </section>
     <?php endif; ?>

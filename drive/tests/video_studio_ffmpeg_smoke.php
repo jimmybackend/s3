@@ -104,6 +104,8 @@ try {
     check(strlen($rgb)===12&&ord($rgb[0])>65&&ord($rgb[0])<210&&ord($rgb[0])>ord($rgb[1])+30,'Translucent red image visible');
     echo "OK shared curtain, PiP, transparency, audio and dimensions\n";
     check($hashes===array_map(static fn(string $p): string => hash_file('sha256',$p),$files),'Originals unchanged');
+    check(Plan::quality('original')==='original','Original quality profile');
+    check(Plan::originalBitrate([['streams'=>[['codec_type'=>'video','bit_rate'=>4000000]]],['streams'=>[['codec_type'=>'video','bit_rate'=>2000000]]]],[8,8])===3000000,'Weighted source bitrate');
     check(Plan::encoderOptions('balanced')['crf']==='23','Balanced profile');
     try { Plan::normalizeEdits([['volume'=>101]],1); throw new LogicException('Accepted invalid volume'); } catch(RuntimeException $e) {}
     echo "Video Studio smoke OK\n";

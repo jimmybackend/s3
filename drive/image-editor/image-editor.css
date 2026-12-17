@@ -72,3 +72,5 @@ footer #zoom-value{font-variant-numeric:tabular-nums}
 .editor-dialog-actions button{font:inherit;padding:8px 16px;border:1px solid #cbd5df;border-radius:7px;background:#fff;color:#243442;cursor:pointer}
 .editor-dialog-actions .editor-dialog-primary{background:#1769a4;border-color:#1769a4;color:#fff}
 .editor-dialog-actions button:focus-visible{outline:2px solid #1769a4;outline-offset:3px}
+
+.editor-file-menu{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.editor-file-menu a,.editor-file-menu button{font:inherit;border:1px solid #b9c8d4;border-radius:4px;padding:4px 8px;background:#f3f7fa;color:#23445c;text-decoration:none}#editor-folder-dialog{width:min(480px,calc(100% - 24px));max-height:calc(100% - 24px);margin:auto;border:1px solid #b9c8d4;border-radius:12px;background:#fff;color:#243442;overflow:auto}#editor-folder-dialog::backdrop{background:#10203099}#editor-folder-list{display:grid;gap:5px;max-height:240px;overflow:auto;margin:12px 0}#editor-folder-list button{text-align:left;padding:8px}#editor-folder-path{overflow-wrap:anywhere}

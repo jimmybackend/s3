@@ -10,6 +10,17 @@ class ArcadeCloudImageCanvas {
     this.width = 0;
     this.height = 0;
   }
+  blank(width,height) {
+    if(!ArcadeCloudImageCanvas.dimensionsAllowed(width,height))throw new Error('Dimensiones inválidas.');
+    this.release();
+    try{
+      for(const canvas of [this.base,this.annotations]){canvas.width=width;canvas.height=height;}
+      const ctx=this.base.getContext('2d',{alpha:true});
+      if(!ctx||!this.annotations.getContext('2d',{alpha:true}))throw new Error('Canvas no disponible.');
+      ctx.fillStyle='#ffffff';ctx.fillRect(0,0,width,height);
+      this.width=width;this.height=height;
+    }catch(error){this.release();throw error;}
+  }
   load(image) {
     const width = image.naturalWidth, height = image.naturalHeight;
     if (!ArcadeCloudImageCanvas.dimensionsAllowed(width, height)) throw new Error('La imagen excede el límite gráfico de 12 megapíxeles u 8192 px por lado.');

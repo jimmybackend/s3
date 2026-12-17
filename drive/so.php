@@ -822,7 +822,7 @@ if ($isDrive3dNativeActions) ob_start();
         </div>
       </div>
       <div class="os-window-body os-notebook-body">
-        <iframe src="image-editor/picker.php" title="Editor de imágenes" loading="lazy" sandbox="allow-scripts allow-same-origin allow-forms allow-modals" referrerpolicy="no-referrer"></iframe>
+        <iframe src="image-editor/index.php" title="Editor de imágenes" loading="lazy" sandbox="allow-scripts allow-same-origin allow-forms allow-modals" referrerpolicy="no-referrer"></iframe>
       </div>
     </section>
 

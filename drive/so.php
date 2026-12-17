@@ -317,6 +317,11 @@ if ($isDrive3dNativeActions) ob_start();
       <span>Aplicaciones</span>
     </button>
 
+    <button class="os-desktop-icon" type="button" data-window-open="systemToolsWindow">
+      <span class="os-icon-tile"><i class="fab fa-linux" aria-hidden="true"></i></span>
+      <span>Sistema</span>
+    </button>
+
     <?php require __DIR__ . '/video-studio/desktop-window.php'; ?>
 
     <?php if ($isExplorerFragment || $isDrive3dActions): ?>

@@ -35,13 +35,14 @@ final class VideoStudioPlan
 
     public static function quality(mixed $value): string
     {
-        if (!in_array($value,['original','high','balanced','compact'],true)) throw new RuntimeException('Perfil de calidad inválido.');
+        if (!in_array($value,['preview','original','high','balanced','compact'],true)) throw new RuntimeException('Perfil de calidad inválido.');
         return $value;
     }
 
     public static function encoderOptions(string $quality): array
     {
         return match(self::quality($quality)){
+            'preview'=>['crf'=>'27','audio'=>'128k'],
             'original'=>['crf'=>'16','audio'=>'320k'],
             'high'=>['crf'=>'18','audio'=>'256k'],
             'balanced'=>['crf'=>'23','audio'=>'192k'],
@@ -50,6 +51,13 @@ final class VideoStudioPlan
     }
 
     /** Weighted original video bitrate, excluding audio and container overhead. */
+    public static function previewDimensions(int $width,int $height):array
+    {
+        if($width<2||$height<2)throw new RuntimeException('Resolución inválida.');
+        $scale=min(1,640/$width,640/$height);
+        return [max(2,(int)floor($width*$scale/2)*2),max(2,(int)floor($height*$scale/2)*2)];
+    }
+
     public static function originalBitrate(array $probes,array $durations): int
     {
         $bits=0.0;$seconds=0.0;
@@ -112,7 +120,7 @@ final class VideoStudioPlan
     /** Conservative stream-copy eligibility: identical stream descriptions and codec initialization. */
     public static function canCopy(array $probes, array $plan): bool
     {
-        if (($plan['transition'] ?? '') !== 'none' || !empty($plan['music']) || !empty($plan['texts']) || !empty($plan['visuals'])) return false;
+        if (($plan['quality']??'')==='preview' || ($plan['transition'] ?? '') !== 'none' || !empty($plan['music']) || !empty($plan['texts']) || !empty($plan['visuals'])) return false;
         foreach (self::normalizeEdits($plan['edits'] ?? null, count($probes)) as $edit) {
             if ($edit['start'] != 0 || $edit['end'] !== null || $edit['volume'] != 100 || $edit['muted']) return false;
         }

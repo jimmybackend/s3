@@ -4,3 +4,39 @@
 .text-panel{margin-block:1rem;padding:1rem;border:1px solid #475569;border-radius:10px}.text-panel canvas{display:block;width:100%;max-width:640px;height:auto;background:#101827;border-radius:8px;margin-block:12px}.text-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.text-fields label{display:flex;flex-direction:column;gap:4px}.text-fields textarea{max-width:100%;min-height:70px;resize:vertical;color:inherit;background:#182334;border:1px solid #475569;border-radius:5px;padding:8px}.text-fields input[type=color]{width:100%;min-height:32px}
 
 #visual-preview{touch-action:none;cursor:move}#visual-catalog button{overflow-wrap:anywhere;text-align:left}#visual-layers .tools{flex-wrap:wrap}#visual-layers span{overflow-wrap:anywhere;max-width:100%}
+
+/* Compact editing surface: dialogs retain the original controls. */
+html,body{height:100%;min-height:0}
+body{display:flex;flex-direction:column;overflow:hidden}
+body>header{flex:none;padding:8px 12px;font-size:13px}
+main.studio-workspace{display:flex;flex-direction:column;gap:8px;padding:8px;overflow:auto;min-height:0;flex:1}
+.studio-toolbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;flex:none}
+.studio-toolbar button{padding:8px 3px;min-width:0;font-size:12px;overflow-wrap:anywhere}
+.studio-workspace .panel{padding:8px;flex:none}
+.studio-workspace h2{margin-bottom:6px;font-size:13px}
+.studio-workspace .viewer video{max-height:clamp(100px,32vh,340px);margin-bottom:5px}
+.studio-workspace .viewer small{font-size:11px}
+.studio-workspace .timeline{min-height:40px;max-height:280px}
+.studio-workspace .scene{flex-basis:170px;font-size:12px}
+.studio-workspace .scene img{height:55px}
+.studio-workspace .scene-edits{display:none}
+.studio-workspace .scene:focus-within .scene-edits,.studio-workspace .scene:hover .scene-edits{display:grid}
+.studio-workspace #summary{margin:5px 0;font-size:12px}
+.workspace-layers{color:#cbd5e1;font-size:12px;padding:5px 8px}
+.studio-export{flex:none;padding:6px 10px max(8px,env(safe-area-inset-bottom));background:#1e293b;border-top:1px solid #475569}
+.studio-export p{font-size:12px;margin:0 0 5px;max-height:3em;overflow:auto}
+#start-export{width:100%;background:#087a55;color:#fff;font-weight:700;border-color:#3a9b7e;padding:10px}
+.studio-modal{color:#e5e7eb;background:#1e293b;border:1px solid #64748b;border-radius:10px;padding:0;width:min(680px,calc(100% - 16px));max-height:calc(100% - 16px);overflow:auto}
+.studio-modal::backdrop{background:#020617b8}
+.modal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:0;z-index:2;background:#182334;padding:8px 12px;border-bottom:1px solid #475569}
+.modal-head button{padding:5px 10px}
+.modal-body{padding:10px;min-width:0}
+.modal-body .panel,.modal-body .text-panel{padding:0;margin:0;border:0;background:transparent}
+.modal-body .text-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.modal-body .text-fields input,.modal-body .text-fields select{min-width:0;width:100%}
+.modal-body .text-fields input[type=checkbox]{width:auto}
+.modal-body .catalog:empty{min-height:0}
+.modal-body .catalog{max-height:220px}
+.modal-body #render{width:100%;font-weight:700}
+@media(min-width:900px){.studio-toolbar{grid-template-columns:repeat(8,minmax(0,1fr))}.studio-workspace .viewer video{max-height:42vh}}
+@media(max-height:420px){.studio-workspace .viewer video{max-height:25vh}.studio-toolbar button{padding:5px 3px}}

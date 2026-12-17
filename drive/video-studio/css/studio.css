@@ -53,3 +53,5 @@ body>header.studio-title{justify-content:flex-start;gap:12px;background:#121827;
 .studio-toolbar button:active{background:#364f6a}
 @media(min-width:700px){.studio-toolbar{width:100%;max-width:920px;align-self:center;gap:10px}.studio-toolbar button{min-height:88px;gap:10px}.studio-toolbar button svg{width:32px;height:32px}}
 @media(max-height:420px){body>header.studio-title{padding:5px 8px;font-size:13px}.studio-toolbar{gap:4px;padding:0}.studio-toolbar button{min-height:48px;gap:3px;padding:4px 2px}.studio-toolbar button svg{width:20px;height:20px}}
+
+#export-progress-panel progress{display:block;width:100%;margin:8px 0;accent-color:#38bdf8}#result-video{display:block;width:100%;max-height:65vh;background:#000}#export-progress-label{white-space:pre-wrap}#export-result-open{background:#087a55;color:white}

@@ -232,14 +232,18 @@ class RecycleBinApp {
     }
   }
 
-  async showDestinations(path = '', label = 'Mis datos') {
+  async showDestinations(path = '', label = 'Mis datos', page = 1) {
     try {
-      const options = await this.request({ destinations: '1', parent: path });
+      const options = await this.request({ destinations: '1', parent: path, page });
       this.destinationPath = options.parent;
       this.destinationParent = options.up;
       this.byId('destination-picker').hidden = false;
       this.byId('destination-label').textContent = label;
       this.byId('destination-up').disabled = options.up === null;
+      this.byId('destination-prev').disabled = page <= 1;
+      this.byId('destination-next').disabled = !options.more;
+      this.byId('destination-prev').onclick = () => this.showDestinations(path, label, page - 1);
+      this.byId('destination-next').onclick = () => this.showDestinations(path, label, page + 1);
       const children = this.byId('destination-options');
       children.replaceChildren();
       for (const folder of options.folders) {

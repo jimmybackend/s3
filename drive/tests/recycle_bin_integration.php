@@ -222,6 +222,8 @@ namespace {
         check($e->getMessage() === 'interrupted before delete', 'batch deletion interrupted after one file');
     }
     check(complete($service, $selection['operation_id'])['counts']['available'] === 2, 'batch deletion resumes');
+    check($service->listing(2, 'Tres', 'file', '', 'date', 1)['items'][0]['id'] === $selection['operation_id'],
+        'search includes files deleted as part of a selection');
     $members = $service->selectionItems(2, $selection['operation_id'], 1)['items'];
     $service->beginRestore(2, $selection['operation_id'], itemId: (int)$members[0]['id']);
     check(complete($service, $selection['operation_id'])['counts']['restored'] === 1, 'single member of batch can be restored');
@@ -254,6 +256,13 @@ namespace {
     check(complete($service, $op['operation_id'])['state'] === 'restored', 'keep both resolves visible name conflict');
 
     fixtureFolder($db, 'Data2/destino/', 'Data2/', 'Destino');
+    for ($i = 0; $i < 26; $i++) {
+        fixtureFolder($db, 'Data2/destino/sub' . $i . '/', 'Data2/destino/', 'Subcarpeta ' . $i);
+    }
+    $destinations = $service->destinations(2, 'Data2/destino/', 1);
+    check(count($destinations['folders']) === 25 && $destinations['more']
+        && count($service->destinations(2, 'Data2/destino/', 2)['folders']) === 1,
+        'destination picker paginates folders without excluding later children');
     $move = fixtureFile($db, $s3, 'Data2/', 'alt.txt', 'Alterno');
     $op = $service->deleteFiles(2, [$move]);
     $service->beginRestore(2, $op['operation_id'], 'Otro', false, 'Data2/destino/');

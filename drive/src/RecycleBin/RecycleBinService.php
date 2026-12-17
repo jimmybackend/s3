@@ -208,7 +208,7 @@ final class RecycleBinService
             if (!in_array($operation['state'], ['available', 'partial'], true)) {
                 throw new RecycleBinException('La operación no tiene elementos disponibles para restaurar.');
             }
-            if ($name !== '' && (strlen($name) > 255 || $name === '.' || $name === '..'
+            if ($name !== '' && (mb_strlen($name, 'UTF-8') > 255 || $name === '.' || $name === '..'
                 || preg_match('~[\\x00-\\x1f/\\\\\\\\]~', $name))) {
                 throw new RecycleBinException('El nombre propuesto no es válido.');
             }
@@ -345,7 +345,7 @@ final class RecycleBinService
             $data['physical'] = basename($path);
             $item['catalog'] = json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
             $item['source_id'] = 0;
-            if (strlen($item['parent_path']) > 256) {
+            if (mb_strlen($item['parent_path'], 'UTF-8') > 256) {
                 throw new RecycleBinException('La ruta supera el límite del catálogo de archivos.');
             }
         }
@@ -397,15 +397,18 @@ final class RecycleBinService
         });
     }
 
-    public function destinations(int $owner, string $parent): array
+    public function destinations(int $owner, string $parent, int $page = 1): array
     {
         $root = $this->paths->rootForUser($owner);
         $parent = $this->validateDestination($owner, $parent ?: $root);
+        $page = max(1, min(2000, $page));
+        $offset = ($page - 1) * 25;
         $rows = $this->catalog->sql("SELECT Prefix AS path, Nombre AS name FROM S3Folders
             WHERE user_id_ = ? AND ParentPrefix = ? AND BINARY ParentPrefix = ? AND Found = 1 AND AccessType = 'normal'
-            ORDER BY Nombre, id_ LIMIT 100", [$owner, $parent, $parent])->fetchAll();
+            ORDER BY Nombre, id_ LIMIT 26 OFFSET $offset", [$owner, $parent, $parent])->fetchAll();
         $up = $parent === $root ? null : substr($parent, 0, (int)strrpos(rtrim($parent, '/'), '/') + 1);
-        return ['parent' => $parent, 'up' => $up, 'folders' => $rows];
+        return ['parent' => $parent, 'up' => $up, 'folders' => array_slice($rows, 0, 25),
+            'page' => $page, 'more' => count($rows) > 25];
     }
 
     private function validateParent(int $owner, array $item): void
@@ -421,9 +424,15 @@ final class RecycleBinService
 
     private function alternateName(int $owner, array $item): string
     {
+        $dot = $item['kind'] === 'file' ? strrpos($item['name'], '.') : false;
+        $extension = $dot !== false && $dot > 0 ? substr($item['name'], $dot) : '';
+        $stem = $extension === '' ? $item['name'] : substr($item['name'], 0, $dot);
         for ($n = 1; $n <= 100; $n++) {
-            $suffix = ' (restaurado ' . $n . ')';
-            $candidate = mb_strcut($item['name'], 0, 255 - strlen($suffix), 'UTF-8') . $suffix;
+            $suffix = ' (restaurado ' . $n . ')' . $extension;
+            if (mb_strlen($suffix, 'UTF-8') >= 255) {
+                throw new RecycleBinException('Indica un nombre más corto para restaurar.');
+            }
+            $candidate = mb_substr($stem, 0, 255 - mb_strlen($suffix, 'UTF-8'), 'UTF-8') . $suffix;
             if (!$this->catalog->conflict($owner, $item, $candidate)) return $candidate;
         }
         throw new RecycleBinException('Indica un nombre disponible para restaurar.');
@@ -445,10 +454,14 @@ final class RecycleBinService
         $conditions = ["o.owner_id = ?", "o.state IN ('deleting','available','restoring','partial','review')"];
         $params = [$owner];
         if ($query !== '') {
-            $conditions[] = "o.name LIKE ? ESCAPE '!'";
-            $params[] = '%' . RecycleCatalog::like(substr($query, 0, 255)) . '%';
+            $conditions[] = "(o.name LIKE ? ESCAPE '!' OR (o.kind = 'selection' AND EXISTS
+                (SELECT 1 FROM DriveRecycleItems m WHERE m.operation_id = o.id AND m.name LIKE ? ESCAPE '!')))";
+            $pattern = '%' . RecycleCatalog::like(mb_substr($query, 0, 255, 'UTF-8')) . '%';
+            array_push($params, $pattern, $pattern);
         }
-        if (in_array($kind, ['file', 'folder', 'selection'], true)) {
+        if ($kind === 'file') {
+            $conditions[] = "o.kind IN ('file','selection')";
+        } elseif (in_array($kind, ['folder', 'selection'], true)) {
             $conditions[] = 'o.kind = ?';
             $params[] = $kind;
         }

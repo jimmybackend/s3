@@ -85,6 +85,10 @@ header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-sr
         <p id="destination-label"></p>
         <button id="destination-up" type="button">Subir un nivel</button>
         <div id="destination-options"></div>
+        <div class="actions">
+            <button id="destination-prev" type="button">Anterior</button>
+            <button id="destination-next" type="button">Siguiente</button>
+        </div>
         <button id="destination-use" type="button">Restaurar aquí</button>
     </fieldset>
     <div class="actions">

@@ -21,7 +21,8 @@ final class RecycleBinController extends AbstractJsonController
                 $service = $this->app->recycleBin();
                 $id = $this->request->queryString('id');
                 if ($this->request->hasQuery('destinations')) {
-                    JsonResponse::ok(['data' => $service->destinations($owner, $this->request->queryString('parent'))]);
+                    JsonResponse::ok(['data' => $service->destinations($owner, $this->request->queryString('parent'),
+                        (int)$this->request->queryString('page', '1'))]);
                 }
                 if ($this->request->hasQuery('selection')) {
                     JsonResponse::ok(['data' => $service->selectionItems($owner, $this->id($id),

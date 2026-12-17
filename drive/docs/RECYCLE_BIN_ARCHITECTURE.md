@@ -108,7 +108,7 @@ La prueba `drive/tests/recycle_bin_integration.php` usa MariaDB desechable, las 
 - S3 y MariaDB carecen de una transacción común. Si se pierde la respuesta de S3 antes de guardar el marcador, el sistema comprueba si la versión esperada sigue activa. Una situación ambigua se deja en revisión y exige investigación.
 - La condición S3 de borrado compara ETag. Un escritor externo que publique simultáneamente otra versión con el mismo ETag puede generar una incidencia. La comprobación posterior conserva ambas versiones. Las escrituras externas y los workers de sincronización tienen sus propios mecanismos de coordinación.
 - La restauración del marcador cerca del vencimiento requiere validar nuevamente la versión. S3 puede haber programado la expiración mientras la versión era no actual. El preflight y las pruebas en un bucket aislado siguen siendo requisitos de activación.
-- El catálogo usa claves físicas, algunos nombres se resuelven a partir del manifiesto y la pantalla de selección de destino limita cada nivel a 100 carpetas. Las filas históricas ambiguas permanecen para revisión.
+- El catálogo usa claves físicas, algunos nombres se resuelven a partir del manifiesto y la pantalla de selección de destino consulta cada nivel en páginas de 25 carpetas. Las filas históricas ambiguas permanecen para revisión.
 - El puente OIDC existente consulta EC2 y SSM, y el workflow de permisos compara una asignación IAM. El bucket, las reglas efectivas, las políticas de la identidad de PHP y los datos reales del catálogo siguen pendientes de verificación en producción.
 
 ## Reversión

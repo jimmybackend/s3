@@ -237,7 +237,6 @@ if ($isSuperAdmin) {
     }
 }
 
-$textExtensions = ['txt','md','markdown','html','htm','css','js','json','csv','sql','php','py','srt','vtt','log','xml','yaml','yml'];
 $imageExtensions = ['jpg','jpeg','png','gif','webp','bmp','avif','tif','tiff'];
 $audioExtensions = ['mp3','wav','ogg','opus','m4a','aac','flac'];
 $videoExtensions = ['mp4','webm','mov','avi','mkv','m4v','mpeg','mpg'];
@@ -299,6 +298,11 @@ if ($isDrive3dNativeActions) ob_start();
     <button class="os-desktop-icon" type="button" data-window-open="searchWindow" data-open-search>
       <span class="os-icon-tile"><i class="fas fa-magnifying-glass"></i></span>
       <span>Buscar</span>
+    </button>
+
+    <button class="os-desktop-icon" type="button" data-text-editor-open>
+      <span class="os-icon-tile"><i class="fas fa-file-lines"></i></span>
+      <span>Esforzados Text Editor</span>
     </button>
 
     <button class="os-desktop-icon" type="button" data-window-open="appsWindow">
@@ -505,7 +509,7 @@ if ($isDrive3dNativeActions) ob_start();
               $thumbUrl = 'thumb.php?key=' . $keyQ . '&w=160&h=120&fit=cover';
               $openUrl = $locked ? '' : 'ver_archivo.php?archivo=' . $keyQ;
               $downloadUrl = $locked ? '' : 'descargar_archivo.php?archivo=' . $keyQ . '&nombre=' . rawurlencode($name);
-              $editUrl = (!$locked && in_array($ext, $textExtensions, true))
+              $editUrl = (!$locked && \ArcadeCloud\Drive\Application\TextFileService::supports($name))
                   ? 'editor.php?archivo=' . $keyQ
                   : '';
               $isImage = in_array($ext, $imageExtensions, true);
@@ -742,6 +746,7 @@ if ($isDrive3dNativeActions) ob_start();
         <div class="os-app-grid">
           <button type="button" class="os-app-card is-ready" data-zip-manager-open><i class="fas fa-file-archive"></i><strong>Archive Manager</strong><span>Comprimir y descomprimir en S3</span></button>
           <button type="button" class="os-app-card is-ready" data-window-open="videoStudioWindow"><i class="fas fa-film"></i><strong>Video Studio</strong><span>Edición de video</span></button>
+          <button type="button" class="os-app-card is-ready" data-text-editor-open><i class="fas fa-file-lines"></i><strong>Esforzados Text Editor</strong></button>
           <button type="button" class="os-app-card is-ready" data-window-open="imageEditorWindow"><i class="fas fa-image"></i><strong>Editor de imágenes</strong><span>Editar imágenes de Mis datos</span></button>
           <?php if (\ArcadeCloud\Drive\RecycleBin\RecycleBinService::enabled()): ?>
           <button type="button" class="os-app-card is-ready" data-window-open="recycleBinWindow"><i class="fas fa-trash-can" aria-hidden="true"></i><strong>Papelera de reciclaje</strong></button>
@@ -2285,6 +2290,7 @@ Escribe help o usa uno de los botones disponibles.</pre>
     <?php endif; ?>
     <button type="button" data-window-open="searchWindow" data-open-search><i class="fas fa-magnifying-glass"></i> Buscar</button>
     <button type="button" data-window-open="appsWindow"><i class="fas fa-shapes"></i> Aplicaciones</button>
+    <button type="button" data-text-editor-open><i class="fas fa-file-lines"></i> Esforzados Text Editor</button>
     <button type="button" data-window-open="linksWindow"><i class="fas fa-link"></i> Enlaces</button>
     <button type="button" data-window-open="mailWindow"><i class="fas fa-envelope"></i> Correo</button>
     <button type="button" data-window-open="videoStudioWindow"><i class="fas fa-film"></i> Video Studio</button>

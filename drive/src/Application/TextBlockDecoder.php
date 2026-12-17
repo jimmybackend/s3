@@ -49,14 +49,14 @@ final class TextBlockDecoder
                 // Keep the five undefined code positions visible instead of substituting them.
                 $page = preg_replace_callback('/[\x81\x8D\x8F\x90\x9D]/', self::escapeByte(...), $page);
             }
-            return [mb_convert_encoding($page, 'UTF-8', $encoding), $from, true];
+            return [mb_convert_encoding($page, 'UTF-8', $encoding), $from, true, $to];
         }
-        if (preg_match('//u', $page) === 1) return [$page, $from, false];
+        if (preg_match('//u', $page) === 1) return [$page, $from, false, $to];
 
         // Leave intact UTF-8 sequences as text and expose each unmatched byte.
         $visible = preg_replace_callback('~' . self::UTF8_SEQUENCE . '(*SKIP)(*F)|[\x80-\xFF]~', self::escapeByte(...), $page);
         if ($visible === null) throw new RuntimeException('No se pudo interpretar el bloque de texto.');
-        return [$visible, $from, true];
+        return [$visible, $from, true, $to];
     }
 
     private static function escapeByte(array $match): string

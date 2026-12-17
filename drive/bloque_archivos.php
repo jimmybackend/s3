@@ -395,10 +395,10 @@ foreach ($filas as $row) {
     </button>
   <?php endif; ?>
 
-  <?php if ($editTxt): ?>
+  <?php if (\ArcadeCloud\Drive\Application\TextFileService::supports($nombre)): ?>
     <a class="btn btn-sm btn-primary"
        href="editor.php?archivo=<?= $s3keyQ ?>"
-       target="_blank" title="EDITAR">
+       target="_blank" rel="noopener" title="Esforzados Text Editor">
       <i class="fas fa-edit"></i>
     </a>
   <?php endif; ?>

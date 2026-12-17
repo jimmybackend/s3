@@ -4,7 +4,7 @@ class EditorRangeDraft {
         this.start = start;
         this.newline = raw.match(/\r\n|\r|\n/)?.[0] || '\n';
         this.encoder = new TextEncoder();
-        if (raw.startsWith('\uFEFF')) {
+        if (start === 0 && raw.startsWith('\uFEFF')) {
             raw = raw.slice(1);
             this.start += 3;
         }
@@ -52,11 +52,12 @@ class EditorRangeDraft {
         throw new Error('El cambio está fuera del bloque.');
     }
 
-    apply(changes) {
+    apply(changes, preserveNewlines = false) {
         for (const change of [...changes].sort((left, right) => right.rangeOffset - left.rangeOffset)) {
             const first = this.split(change.rangeOffset);
             const last = this.split(change.rangeOffset + change.rangeLength);
-            const insert = change.text.replace(/\r\n?|\n/g, this.newline);
+            if (/[\uD800-\uDFFF]/u.test(change.text)) throw new Error('El texto contiene un carácter Unicode incompleto.');
+            const insert = preserveNewlines ? change.text : change.text.replace(/\r\n?|\n/g, this.newline);
             this.pieces.splice(first, last - first, ...(insert ? [this.piece(insert)] : []));
         }
     }
@@ -64,21 +65,32 @@ class EditorRangeDraft {
     restore(patches) {
         if (!patches.length) return;
         const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+        let index = 0;
+        let units = 0;
+        let encoded = null;
         const offset = byte => {
-            let units = 0;
-            for (const piece of this.pieces) {
+            if (byte < this.start || byte > this.end) throw new Error('El borrador está fuera del bloque.');
+            while (index < this.pieces.length) {
+                const piece = this.pieces[index];
                 if (byte <= piece.start + piece.bytes) {
-                    const prefix = decoder.decode(this.encoder.encode(piece.raw).subarray(0, byte - piece.start));
-                    return units + prefix.replace(/\r\n/g, '\n').length;
+                    encoded ??= this.encoder.encode(piece.raw);
+                    const size = byte - piece.start;
+                    if (encoded[size - 1] === 13 && encoded[size] === 10) {
+                        throw new Error('El borrador divide un salto de línea CRLF.');
+                    }
+                    const prefix = decoder.decode(encoded.subarray(0, size));
+                    return units + prefix.replace(/\r\n?/g, '\n').length;
                 }
                 units += piece.length;
+                index++;
+                encoded = null;
             }
             return units;
         };
         this.apply(patches.map(patch => {
             const start = offset(patch.inicioByte);
             return { rangeOffset: start, rangeLength: offset(patch.finByte) - start, text: patch.texto };
-        }));
+        }), true);
     }
 
     patches() {

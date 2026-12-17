@@ -27,7 +27,8 @@ final class SingleUploadService
         int $fileSize,
         string $remoteAddr = 'unknown',
         string $userAgent = 'unknown',
-        ?string $reservedName = null
+        ?string $reservedName = null,
+        bool $verifyChecksum = false
     ): array {
         $originalName = trim($originalName);
         if ($originalName === '') {
@@ -67,8 +68,17 @@ final class SingleUploadService
             $object['IfNoneMatch'] = '*';
             $object['Metadata'] = ['arcadecloud-sha256'=>$sha256];
         }
+        if ($verifyChecksum) {
+            $object['ContentLength'] = $fileSize;
+            $object['ChecksumSHA256'] = base64_encode(hex2bin($sha256));
+            $object['@retries'] = 0;
+            $object['@http'] = ['timeout' => 120];
+        }
         try {
-            $this->s3->putObject($object);
+            $written = $this->s3->putObject($object);
+            if ($verifyChecksum && (empty($written['ETag']) || ($written['ChecksumSHA256'] ?? null) !== $object['ChecksumSHA256'])) {
+                throw new RuntimeException('S3 no confirmó la huella del archivo creado.');
+            }
         } catch (AwsException $error) {
             if ($reservedName === null || $error->getStatusCode() !== 412) throw $error;
             $existing = $this->s3->headObject(['Bucket'=>$this->bucket, 'Key'=>$key]);

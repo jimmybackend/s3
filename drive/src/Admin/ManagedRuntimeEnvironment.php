@@ -32,6 +32,7 @@ final class ManagedRuntimeEnvironment
         'ARCADECLOUD_ZIP_LAMBDA_REGION' => ['secret' => false, 'group' => 'ZIP Lambda'],
         'ARCADECLOUD_ZIP_LAMBDA_MEMORY_MB' => ['secret' => false, 'group' => 'ZIP Lambda'],
 
+        'ARCADECLOUD_TEXT_EDITOR_BLOCK_BYTES' => ['secret' => false, 'group' => 'Nodo y procesamiento'],
         'ARCADECLOUD_NODE_ROLE' => ['secret' => false, 'group' => 'Nodo y procesamiento'],
         'ARCADECLOUD_MEDIA_WORKER' => ['secret' => false, 'group' => 'Nodo y procesamiento'],
         'ARCADECLOUD_MEDIA_WORKER_INSTANCE_ID' => ['secret' => false, 'group' => 'Nodo y procesamiento'],
@@ -314,6 +315,13 @@ final class ManagedRuntimeEnvironment
                 throw new RuntimeException('ARCADECLOUD_FEDERATION_REPLICA_SCOPE no es válido.');
             }
             return $lower;
+        }
+
+        if ($name === 'ARCADECLOUD_TEXT_EDITOR_BLOCK_BYTES' && $value !== '') {
+            $bytes = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1048576, 'max_range' => 10485760]]);
+            if ($bytes === false || $bytes % 4 !== 0) {
+                throw new RuntimeException('El bloque de texto debe ser un múltiplo de 4 entre 1 MiB y 10 MiB.');
+            }
         }
 
         if ($name === 'ARCADECLOUD_NODE_ROLE' && $value !== '') {

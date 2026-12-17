@@ -30,6 +30,12 @@ final class StorageObjectNameCodec
         return self::FILE_PREFIX . bin2hex(random_bytes(self::TOKEN_BYTES)) . '-' . $visibleName;
     }
 
+    public function createReservedFileObjectName(string $visibleName, string $operation): string
+    {
+        return self::FILE_PREFIX . substr(hash('sha256', $operation), 0, self::TOKEN_BYTES * 2)
+            . '-' . $this->sanitizeVisibleFileName($visibleName);
+    }
+
     public function createFolderObjectName(string $visibleName): string
     {
         $visibleName = $this->sanitizeVisibleFolderName($visibleName);

@@ -20,12 +20,13 @@ class ArcadeCloudWindowLayoutConfig {
     node:     { width: .46, height: .50, minWidth: 420, minHeight: 320 },
     settings: { width: .40, height: .45, minWidth: 320, minHeight: 260 },
     terminal: { width: .45, height: .42, minWidth: 360, minHeight: 260 },
+    text:     { width: .74, height: .78, minWidth: 320, minHeight: 280 },
     viewer:   { width: .42, height: .42, minWidth: 320, minHeight: 260 },
     default:  { width: .42, height: .42, minWidth: 320, minHeight: 260 }
   });
 
   static key(app) {
-    if (/^(image|pdf|text|text-preview|audio|video|viewer)$/.test(app)) return 'viewer';
+    if (/^(image|pdf|text-preview|audio|video|viewer)$/.test(app)) return 'viewer';
     if (app === 'tool' || app.startsWith('tool-')) return 'tool';
     return this.DEFINITIONS[app] ? app : 'default';
   }
@@ -1054,7 +1055,7 @@ class ArcadeCloudDesktopRuntime {
       this.emitFilesystemChanged({ operation: 'document-created', destinationRoute: event.detail?.route || '' });
     });
     this.observer = new MutationObserver(records => records.forEach(record => record.addedNodes.forEach(node => {
-      if (!(node instanceof Element) || !node.matches('.os-window')) return;
+      if (!(node instanceof Element) || !node.matches('.os-window') || this.manager.record(node)) return;
       const app = this.appFor(node); const registered = this.manager.register(node, app); this.bindWindowChrome(node);
       if (registered.element !== node) node.remove();
     })));
@@ -1084,6 +1085,7 @@ class ArcadeCloudDesktopRuntime {
     if (element.classList.contains('os-explorer-window')) return 'explorer';
     if (element.classList.contains('os-document-window')) {
       if (element.classList.contains('os-pdf-window')) return 'pdf';
+      if (element.classList.contains('os-text-window')) return 'text';
       if (element.querySelector('.os-viewer-image')) return 'image';
       if (/Editor/.test(element.querySelector('.os-statusbar')?.textContent || '')) return 'text';
       return 'viewer';

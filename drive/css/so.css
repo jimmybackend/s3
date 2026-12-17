@@ -730,6 +730,11 @@ body.arcade-os{
   min-width:360px;
   min-height:280px;
 }
+.os-text-window{
+  min-width:min(320px, 100vw);
+  min-height:0;
+}
+.os-text-window .os-viewer-frame{background:var(--os-surface);min-height:0}
 .os-pdf-window{
   min-width:340px;
 }

@@ -1,35 +1,51 @@
-name: OOP text editor migration
+name: Esforzados Text Editor
 on:
+  pull_request:
+    paths: &editor_paths
+      - 'drive/editor*.php'
+      - 'drive/text-editor/**'
+      - 'drive/js/editor-*.js'
+      - 'drive/js/file-applications.js'
+      - 'drive/js/os-window-manager.js'
+      - 'drive/src/Application/Text*.php'
+      - 'drive/src/Application/PhpLintService.php'
+      - 'drive/src/Aws/FileRecordLocator.php'
+      - 'drive/src/Http/Controller/TextEditorController.php'
+      - 'drive/src/Upload/SingleUploadService.php'
+      - 'drive/tests/text_editor*'
+      - '.github/workflows/oop-text-editor.yml'
   push:
     branches: [main]
-    paths: ['.github/scripts/oop_text_editor.py','.github/workflows/oop-text-editor.yml']
+    paths: *editor_paths
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
-  migrate:
+  editor-contract:
     runs-on: ubuntu-latest
+    timeout-minutes: 6
     steps:
-      - uses: actions/checkout@v7
-        with: {fetch-depth: 0}
-      - run: python3 .github/scripts/oop_text_editor.py
-      - name: Validate
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify the editor and shared services
         run: |
-          php -l drive/src/Http/Request.php
-          php -l drive/src/Application/TextFileService.php
-          php -l drive/src/Application/PhpLintService.php
-          php -l drive/src/Http/Controller/TextEditorController.php
-          php -l drive/leer_texto.php
-          php -l drive/guardar_texto.php
-          php -l drive/validar_php.php
-          for f in leer_texto.php guardar_texto.php validar_php.php; do
-            ! grep -q '\$_POST\|\$_GET\|session_start\|S3Manager' "drive/$f"
+          set -eu
+          for f in drive/editor*.php drive/text-editor/*.php drive/src/Application/Text*.php drive/src/Application/PhpLintService.php drive/src/Aws/FileRecordLocator.php drive/src/Http/Controller/TextEditorController.php drive/src/Upload/SingleUploadService.php; do
+            php -l "$f"
           done
-      - name: Commit
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add drive
-          if git diff --cached --quiet; then exit 0; fi
-          git commit -m "Move text editing behind OOP services"
-          git push origin main
+          for f in drive/text-editor/js/*.js; do node --check "$f"; done
+          php drive/tests/text_editor_range_regression.php 1048576
+          php drive/tests/text_editor_range_regression.php 10485760
+          php -d memory_limit=64M drive/tests/text_editor_stream_memory.php 1048576
+          php -d memory_limit=64M drive/tests/text_editor_stream_memory.php 10485760
+          node drive/tests/text_editor_range_navigation.cjs
+          node drive/tests/text_editor_stream_search.mjs
+          node drive/tests/web_os_empty_text_mobile.test.cjs
+          node drive/tests/web_os_file_applications_functional.js

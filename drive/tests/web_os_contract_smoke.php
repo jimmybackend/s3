@@ -281,10 +281,10 @@ webOsContract(str_contains($paths['js'], "maximize.hidden = !minimized"), 'tres 
 webOsContract(str_contains($paths['js'], 'showTaskContext('), 'barra de tareas abre menú de ventana');
 webOsContract(str_contains($paths['window_manager_js'], "viewer:   { width: .42, height: .42"), 'PDF, imagen y texto usan tamaño pequeño centralizado');
 webOsContract(str_contains($paths['css'], 'flex:0 0 auto'), 'controles de ventana no se encogen fuera de vista');
-webOsContract(str_contains($paths['shell'], 'data-os-reload'), 'engranaje ofrece recargar ArcadeCloud OS');
+webOsContract(str_contains($paths['desktop_shell_js'], 'data-shell-action="refresh"'), 'menú contextual del escritorio ofrece recargar ArcadeCloud OS');
 webOsContract(str_contains($paths['shell'], '> Actualizar</button>'), 'menú inferior usa etiqueta breve Actualizar');
 webOsContract(!str_contains($paths['shell'], 'Actualizar ArcadeCloud OS</button>'), 'menú inferior no repite ArcadeCloud OS en Actualizar');
-webOsContract(str_contains($paths['js'], 'this.window.location.reload()'), 'Actualizar hace recarga completa');
+webOsContract(str_contains($paths['desktop_shell_js'], "if (action === 'refresh') { this.window.location.reload();"), 'Actualizar en el menú contextual hace recarga completa');
 webOsContract(str_contains($paths['shell'], 'data-os-about'), 'engranaje muestra Acerca de');
 webOsContract(!str_contains($paths['shell'], 'Acerca de / Actualizar</button>'), 'Acerca de no se mezcla con la acción Actualizar');
 webOsContract(str_contains($paths['shell'], 'id="modalAcercaArcadeCloud"'), 'Web OS incluye diálogo Acerca de');
@@ -663,7 +663,9 @@ $launcherMarkup = ($launcherStart !== false && $launcherEnd !== false)
 webOsContract($launcherMarkup !== '', 'lanzador inferior se puede inspeccionar');
 webOsContract(!str_contains($launcherMarkup, 'id="osWindowOpacity"') && !str_contains($launcherMarkup, 'id="osMenuOpacity"'), 'lanzador ya no contiene sliders de apariencia');
 webOsContract(str_contains($paths['desktop_shell_js'], 'data-shell-action="settings"') && str_contains($paths['desktop_shell_js'], "this.launchTarget('settingsWindow')"), 'menú contextual del escritorio abre Configuración');
-webOsContract(str_contains($launcherMarkup, 'data-window-open="linksWindow"'), 'lanzador abre Enlaces');
+webOsContract(str_contains($launcherMarkup, 'data-start-submenu="appsWindow"') && str_contains($launcherMarkup, 'data-start-submenu="systemToolsWindow"'), 'Inicio agrupa Aplicaciones y Sistema por separado');
+webOsContract(str_contains($paths['desktop_shell_js'], "entry.dataset.windowOpen === 'linksWindow'") && str_contains($paths['desktop_shell_js'], 'this.appendStartEntries(nested, links)'), 'Enlaces extiende el submenú de Aplicaciones');
+webOsContract(!str_contains($launcherMarkup, 'data-os-reload') && !str_contains($launcherMarkup, 'data-office-viewer-open') && !str_contains($launcherMarkup, 'data-window-open="linksWindow"') && !str_contains($launcherMarkup, 'data-window-open="videoStudioWindow"') && !str_contains($launcherMarkup, 'href="s3.php"'), 'Inicio no mezcla acciones propias de las ventanas en el nivel principal');
 webOsContract(!str_contains($launcherMarkup, 'terminalWindow'), 'Terminal ya no aparece en el menú inferior izquierdo');
 webOsContract(str_contains($paths['shell'], '<strong>Consola Servidor</strong>'), 'Consola servidor aparece dentro de Aplicaciones');
 webOsContract(str_contains($paths['shell'], '<strong>Linux XFCE</strong>'), 'Aplicaciones incluye acceso explícito al escritorio Linux');

@@ -10,8 +10,8 @@ header('Referrer-Policy: same-origin');
 header('X-Content-Type-Options: nosniff');
 header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
 ?>
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="drive-csrf" content="<?= htmlspecialchars($csrf, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ArcadeCloud Archive Manager</title><link rel="stylesheet" href="zipmanager.css"><script defer src="zipmanager.js"></script></head>
-<body><main><h1>ArcadeCloud Archive Manager</h1><p>Selecciona archivos de tu Drive y su destino. La ejecución requiere habilitación del servidor.</p>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="drive-csrf" content="<?= htmlspecialchars($csrf, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gestor de archivos comprimidos</title><link rel="stylesheet" href="zipmanager.css"><script defer src="zipmanager.js"></script></head>
+<body><main><h1>Gestor de archivos comprimidos</h1><p>Selecciona archivos de tu Drive y su destino. La ejecución requiere habilitación del servidor.</p>
 <nav id="modes" aria-label="Operación"><button data-mode="compress" aria-pressed="true">Comprimir</button><button data-mode="extract" aria-pressed="false">Descomprimir</button><button data-mode="browse" aria-pressed="false">Explorar ZIP</button></nav>
 <section><h2>Origen</h2><nav id="crumbs" aria-label="Ruta de origen"></nav><form id="search-form"><label for="search">Buscar archivos en esta carpeta</label><input id="search" maxlength="200" type="search"><button>Buscar</button></form><div id="folders"></div><nav id="folder-pages"></nav><div id="files"></div><nav id="file-pages"></nav></section>
 <section><h2>Selección</h2><div id="selection"></div><button id="clear" type="button">Limpiar selección</button></section>

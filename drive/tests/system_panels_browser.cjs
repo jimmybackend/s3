@@ -7,9 +7,59 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = path.resolve(__dirname, '..');
 const render = view => execFileSync('php', [path.join(__dirname, 'system_panel_fixture.php'), view], {env:{...process.env, ARCADECLOUD_ISOLATED_TEST:'1'}, encoding:'utf8'});
 const views = {about:render('about'), moderation:render('moderation'), ec2:render('ec2')};
+
+async function verifyStartMenu(browser, superAdmin) {
+ const source=fs.readFileSync(path.join(root,'so.php'),'utf8');
+ const windows=['appsWindow','systemToolsWindow','linksWindow'].map(id=>
+  source.match(new RegExp('<section [^>]+id="'+id+'"[\\s\\S]*?</section>'))[0]
+ ).join('');
+ const start=source.match(/<div class="os-launcher" id="osLauncher"[\s\S]*?\n  <\/div>/)[0];
+ const template=(windows+start).replaceAll('\\ArcadeCloud\\Drive\\RecycleBin\\RecycleBinService::enabled()', '$recycleBinEnabled');
+ const flags='<?php $isSuperAdmin='+(superAdmin?'true':'false')+'; $canViewPersonalTools=$isSuperAdmin; $officeViewerReady=$isSuperAdmin; $recycleBinEnabled=$isSuperAdmin; $e=fn($value)=>$value; $userAvatarUrl=""; $userInitials="JD"; $userAlias="fixture"; ?>';
+ const html=execFileSync('php',[],{input:flags+template,encoding:'utf8'});
+
+ const page=await browser.newPage({viewport:{width:360,height:640}});
+ try {
+  await page.setContent('<button id="osStart" aria-expanded="false">Inicio</button>'+html.replaceAll('src="office-viewer/assets/document.svg"',''));
+  for(const file of ['desktop-shell.js','so.js']) {
+   const script=fs.readFileSync(path.join(root,'js',file),'utf8');
+   const bootstrap=file==='so.js'?'\nwindow.ArcadeCloudOsShell =':'\nif (typeof module';
+   await page.addScriptTag({content:script.slice(0,script.lastIndexOf(bootstrap))});
+  }
+  await page.evaluate(()=>{
+   new ArcadeCloudDesktopShell(window,document).buildStartSubmenus();
+   new ArcadeCloudOsShell(window,document).bindStartMenu();
+  });
+  await page.getByRole('button',{name:'Inicio',exact:true}).click();
+  const launcher=page.locator('#osLauncher');
+  const rootEntries=await launcher.locator(':scope > button, :scope > a, :scope > details > summary').allTextContents();
+  assert.deepEqual(rootEntries.map(text=>text.trim()),['Nodo','Datos','Buscar',...(superAdmin?['Papelera']:[]),'Aplicaciones','Sistema','Correo','Drive 3D','Acerca de','Cerrar sesión']);
+
+  await launcher.getByText('Aplicaciones',{exact:true}).click();
+  const apps=launcher.locator('[data-start-submenu="appsWindow"]');
+  assert.equal(await apps.getByRole('button',{name:'Gestor de archivos comprimidos',exact:true}).getAttribute('data-zip-manager-open'),'');
+  assert.equal(await apps.getByRole('button',{name:'Office Viewer',exact:true}).count(),superAdmin?1:0);
+  assert.equal(await apps.getByRole('button',{name:'Papelera',exact:true}).count(),superAdmin?1:0);
+  const links=apps.locator('details');
+  await links.locator('summary').click();
+  assert.equal(await links.getByRole('link',{name:'Subir archivos',exact:true}).getAttribute('href'),'up.php');
+  await links.getByRole('link',{name:'Subir archivos',exact:true}).press('Escape');
+  assert.equal(await links.getAttribute('open'),null);
+
+  await launcher.getByText('Sistema',{exact:true}).click();
+  assert.equal(await apps.isVisible(),false);
+  const system=launcher.locator('[data-start-submenu="systemToolsWindow"]');
+  assert.equal(await system.getByRole('link',{name:'Actividad y costos',exact:true}).getAttribute('href'),'activity_costs.php');
+  assert.equal(await system.getByRole('link',{name:'Gestión EC2',exact:true}).count(),superAdmin?1:0);
+  assert.equal(await system.getByRole('link',{name:'Drive Clásico',exact:true}).count(),superAdmin?1:0);
+ } finally {await page.close();}
+}
+
 (async()=>{
  const browser = await chromium.launch({headless:true, args:['--no-sandbox']});
  try {
+ await verifyStartMenu(browser, false);
+ await verifyStartMenu(browser, true);
  for (const mount of ['', '/drive']) {
  const page = await browser.newPage({viewport:{width:360,height:800}});
  const errors=[]; const posts=[]; const calls=[];

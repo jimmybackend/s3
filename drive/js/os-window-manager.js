@@ -1200,19 +1200,19 @@ class ArcadeCloudDesktopRuntime {
   openZipManager(selection = null) {
     const element = this.document.createElement('section');
     element.className = 'os-window os-tool-window';
-    element.dataset.windowTitle = 'Archive Manager';
+    element.dataset.windowTitle = 'Gestor de archivos comprimidos';
     element.dataset.dynamicWindow = '1';
-    element.innerHTML = '<div class="os-window-titlebar" data-window-drag-handle><div class="os-window-title"><i class="fas fa-file-archive"></i><span>Archive Manager</span></div><div class="os-window-controls"><button type="button" data-window-minimize aria-label="Minimizar"><i class="fas fa-minus"></i></button><button type="button" data-window-maximize aria-label="Maximizar"><i class="far fa-square"></i></button><button type="button" data-window-close aria-label="Cerrar"><i class="fas fa-xmark"></i></button></div></div><div class="os-window-body os-viewer-body"></div>';
+    element.innerHTML = '<div class="os-window-titlebar" data-window-drag-handle><div class="os-window-title"><i class="fas fa-file-archive"></i><span>Gestor de archivos comprimidos</span></div><div class="os-window-controls"><button type="button" data-window-minimize aria-label="Minimizar"><i class="fas fa-minus"></i></button><button type="button" data-window-maximize aria-label="Maximizar"><i class="far fa-square"></i></button><button type="button" data-window-close aria-label="Cerrar"><i class="fas fa-xmark"></i></button></div></div><div class="os-window-body os-viewer-body"></div>';
     const frame = this.document.createElement('iframe');
     frame.className = 'os-viewer-frame';
-    frame.title = 'Archive Manager';
+    frame.title = 'Gestor de archivos comprimidos';
     frame.src = 'zipmanager/index.php';
     if (selection) frame.addEventListener('load', () => {
       frame.contentWindow?.postMessage({type:'arcadecloud:zip-selection', selection}, this.window.location.origin);
     }, {once:true});
     element.querySelector('.os-window-body').append(frame);
     this.document.getElementById('osDesktop')?.append(element);
-    this.manager.register(element, 'viewer', {title:'Archive Manager'});
+    this.manager.register(element, 'viewer', {title:'Gestor de archivos comprimidos'});
     this.bindWindowChrome(element);
     this.manager.open(element);
     return element;

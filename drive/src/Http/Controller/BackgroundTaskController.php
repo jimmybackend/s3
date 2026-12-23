@@ -240,7 +240,8 @@ final class BackgroundTaskController extends AbstractJsonController
             if ($publicUpload && in_array($status, ['queued', 'pending', 'running', 'failed'], true)) {
                 $actions[] = $this->uiAction('cancel', $status === 'failed' ? 'Cancelar transferencia pendiente' : 'Cancelar subida', 'danger', true);
             }
-            if (UploadTaskStore::canRemoveBlocked($job)) {
+            $blocked = UploadTaskStore::canRemoveBlocked($job);
+            if ($blocked) {
                 $actions[] = $this->uiAction('remove_blocked', 'Eliminar registro bloqueado', 'danger', true);
             }
             if ($status === 'failed' && in_array((string)($job['upload_mode'] ?? ''), ['chunked', 'local_put'], true)) {
@@ -262,7 +263,7 @@ final class BackgroundTaskController extends AbstractJsonController
                 'service' => (string)($job['service'] ?? 'Amazon S3'),
                 'provider' => (string)($job['provider'] ?? 'ArcadeCloud'),
                 'title' => (string)($job['title'] ?? 'Archivo'),
-                'status' => $status,
+                'status' => $blocked ? 'recovery_required' : $status,
                 'progress' => $progress,
                 'progress_mode' => $progress === null && in_array($status, ['queued','pending','running'], true)
                     ? 'indeterminate'
@@ -304,7 +305,7 @@ final class BackgroundTaskController extends AbstractJsonController
             return $this->app->adminMultipartUploadService()->cancelForUser($userId, $id);
         }
         if ($action === 'remove_blocked') {
-            $this->app->uploadTaskStore()->removeBlockedPreparation($userId, $id);
+            $this->app->uploadTaskStore()->removeBlockedForUser($userId, $id);
             return 'Registro de subida bloqueada eliminado del servidor.';
         }
         if (!in_array($action, ['delete', 'dismiss'], true)) {

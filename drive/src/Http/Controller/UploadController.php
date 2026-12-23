@@ -208,7 +208,7 @@ final class UploadController
             'bytes_total' => $bytes,
             'bytes_uploaded' => $bytes,
             'eta_seconds' => 0,
-        ]);
+        ], ignoreRemoved: $mode === 'local_put');
     }
 
     private function failUploadTask(int $userId, array $req, string $message): void

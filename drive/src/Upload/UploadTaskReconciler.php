@@ -57,6 +57,11 @@ final class UploadTaskReconciler
             $this->store->confirmIfUnchanged($job, $result['bytes']);
             return 'Archivo confirmado en Amazon S3 y en el catálogo de Drive.';
         }
+        if ($result['state'] === 'missing' && UploadTaskStore::canRemoveBlocked($job)) {
+            return $this->store->removeBlockedForUser($userId, $id, $job)
+                ? 'Amazon S3 confirmó que el objeto no existe. Se eliminó el JSON de la subida bloqueada.'
+                : 'La tarea cambió durante la verificación. Actualiza la lista para ver su estado.';
+        }
 
         return match ($result['state']) {
             'missing' => 'No se encontró el objeto de esta subida en Amazon S3.',
@@ -70,13 +75,16 @@ final class UploadTaskReconciler
     {
         $userId = (int)$job['user_id'];
         $key = (string)$job['object_key'];
+        $name = basename($key);
+        $route = substr($key, 0, strlen($key) - strlen($name));
         $stmt = $this->db->prepare(
-            'SELECT id_, Tamano FROM FileS3 WHERE user_id_ = ? AND Encriptado = ? AND Found = 1 LIMIT 1'
+            'SELECT id_, Tamano FROM FileS3 WHERE user_id_ = ? AND Found = 1'
+            . ' AND ((Ruta = ? AND Encriptado = ?) OR Encriptado = ?) LIMIT 1'
         );
         if (!$stmt) throw new \RuntimeException('No se pudo consultar el catálogo de archivos.');
         try {
-            $stmt->bind_param('is', $userId, $key);
-            $stmt->execute();
+            $stmt->bind_param('isss', $userId, $route, $name, $key);
+            if (!$stmt->execute()) throw new \RuntimeException('No se pudo consultar el catálogo de archivos.');
             $stmt->bind_result($fileId, $fileSize);
             $registered = $stmt->fetch() && (int)$fileId > 0;
         } finally {
@@ -87,7 +95,9 @@ final class UploadTaskReconciler
         try {
             $head = $this->s3->headObject(['Bucket' => $this->bucket, 'Key' => $key]);
         } catch (AwsException $e) {
-            if ($e->getStatusCode() === 404) return ['state' => 'missing'];
+            if ($e->getStatusCode() === 404 && $e->getAwsErrorCode() !== 'NoSuchBucket') {
+                return ['state' => 'missing'];
+            }
             if ($checkUnregistered) {
                 // A 403 or transport error does not establish that an object is missing.
                 return ['state' => 'unknown'];

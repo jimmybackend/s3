@@ -4,17 +4,17 @@
 
 ## Resumen
 
-- PHP analizados: **837**
-- PHP que ya contienen clases/interfaces: **470**
+- PHP analizados: **879**
+- PHP que ya contienen clases/interfaces: **488**
 - PHP marcados para migración/revisión: **0**
-- Tests PHP separados del objetivo OOP de runtime: **157**
-- JavaScript analizados: **120**
-- JavaScript que ya contienen clases: **107**
+- Tests PHP separados del objetivo OOP de runtime: **165**
+- JavaScript analizados: **148**
+- JavaScript que ya contienen clases: **131**
 - JavaScript runtime marcados para migración/revisión: **0**
-- Tests JavaScript separados del objetivo OOP de runtime: **19**
+- Tests JavaScript separados del objetivo OOP de runtime: **27**
 - JavaScript OOP con fachada `window` de compatibilidad: **8**
-- Clientes AJAX detectados: **74** módulos / **146** llamadas
-- JSON analizados: **10**; inválidos: **0**
+- Clientes AJAX detectados: **78** módulos / **156** llamadas
+- JSON analizados: **13**; inválidos: **0**
 
 ## Criterio
 
@@ -69,6 +69,9 @@
 | `drive/bin/node_pressure_collect.php` | 35 | thin cli entrypoint | 0 | — | — | — | — |
 | `drive/bin/polly_reconcile.php` | 50 | thin cli entrypoint | 0 | — | — | — | — |
 | `drive/bin/production_preflight.php` | 25 | thin cli entrypoint | 0 | — | — | — | — |
+| `drive/bin/recycle_bin_expiry.php` | 16 | thin cli entrypoint | 0 | — | — | — | — |
+| `drive/bin/recycle_bin_preflight.php` | 62 | thin cli entrypoint | 0 | — | ⚠️ | — | — |
+| `drive/bin/recycle_bin_worker.php` | 36 | thin cli entrypoint | 0 | — | — | — | — |
 | `drive/bin/server_maintenance_worker.php` | 7 | thin cli entrypoint | 0 | — | — | — | — |
 | `drive/bin/sync_node_worker.php` | 75 | thin cli entrypoint | 0 | — | — | — | — |
 | `drive/bin/sync_schema_migrate.php` | 17 | thin cli entrypoint | 0 | — | — | — | — |
@@ -79,7 +82,7 @@
 | `drive/bin/workstation_health.php` | 35 | thin cli entrypoint | 0 | — | — | — | — |
 | `drive/bin/zip_job_worker.php` | 16 | thin cli entrypoint | 0 | — | — | — | — |
 | `drive/bin/zip_maintenance.php` | 23 | thin cli entrypoint | 0 | — | — | — | — |
-| `drive/bloque_archivos.php` | 727 | view/entrypoint | 0 | ⚠️ | — | — | — |
+| `drive/bloque_archivos.php` | 741 | view/entrypoint | 0 | ⚠️ | — | — | — |
 | `drive/bloque_carpetas.php` | 226 | view/entrypoint | 0 | ⚠️ | — | — | — |
 | `drive/bloque_footer.php` | 207 | view/entrypoint | 0 | ⚠️ | — | — | — |
 | `drive/buscar_archivo.php` | 10 | thin endpoint | 0 | — | — | — | — |
@@ -88,7 +91,7 @@
 | `drive/crear_carpeta.php` | 10 | thin endpoint | 0 | — | — | — | — |
 | `drive/create_folder_document.php` | 10 | thin endpoint | 0 | — | — | — | — |
 | `drive/database-backup.php` | 10 | thin endpoint | 0 | — | — | — | — |
-| `drive/dataword3d.php` | 564 | view/entrypoint | 0 | — | — | — | — |
+| `drive/dataword3d.php` | 569 | view/entrypoint | 0 | — | — | — | — |
 | `drive/delete_multiple.php` | 10 | thin endpoint | 0 | — | — | — | — |
 | `drive/descargar.php` | 8 | thin endpoint | 0 | — | — | — | — |
 | `drive/descargar_archivo.php` | 8 | thin endpoint | 0 | — | — | — | — |
@@ -98,7 +101,8 @@
 | `drive/drive3d-background-upload.php` | 10 | thin endpoint | 0 | — | — | — | — |
 | `drive/ec2-cron.php` | 39 | thin endpoint | 0 | — | — | — | — |
 | `drive/ec2.php` | 1090 | view/entrypoint | 0 | ⚠️ | — | — | — |
-| `drive/editor.php` | 755 | view/entrypoint | 0 | — | — | — | — |
+| `drive/editor-legacy.php` | 757 | view/entrypoint | 0 | — | — | — | — |
+| `drive/editor.php` | 8 | thin endpoint | 0 | — | — | — | — |
 | `drive/eliminar_archivo.php` | 10 | thin endpoint | 0 | — | — | — | — |
 | `drive/eliminar_carpeta.php` | 10 | thin endpoint | 0 | — | — | — | — |
 | `drive/encriptar_archivo.php` | 10 | thin endpoint | 0 | — | — | — | — |
@@ -151,6 +155,11 @@
 | `drive/generate_folder_detail.php` | 10 | thin endpoint | 0 | — | — | — | — |
 | `drive/guardar_bloques_texto.php` | 8 | thin endpoint | 0 | — | — | — | — |
 | `drive/guardar_texto.php` | 8 | thin endpoint | 0 | — | — | — | — |
+| `drive/image-editor/folders.php` | 22 | thin endpoint | 0 | — | — | — | — |
+| `drive/image-editor/index.php` | 29 | view/entrypoint | 0 | — | — | — | — |
+| `drive/image-editor/picker.php` | 70 | view/entrypoint | 0 | — | ⚠️ | — | — |
+| `drive/image-editor/save.php` | 8 | thin endpoint | 0 | — | — | — | — |
+| `drive/image-editor/source.php` | 8 | thin endpoint | 0 | — | — | — | — |
 | `drive/image-rotate.php` | 10 | thin endpoint | 0 | — | — | — | — |
 | `drive/index.php` | 559 | view/entrypoint | 0 | — | — | — | — |
 | `drive/leer_texto.php` | 8 | thin endpoint | 0 | — | — | — | — |
@@ -189,6 +198,9 @@
 | `drive/notebook.php` | 207 | view/entrypoint | 0 | — | — | — | — |
 | `drive/office-gateway.php` | 747 | view/entrypoint | 0 | — | — | — | — |
 | `drive/office-launch.php` | 94 | thin endpoint | 0 | — | — | — | — |
+| `drive/office-viewer/api.php` | 10 | thin endpoint | 0 | — | — | — | — |
+| `drive/office-viewer/index.php` | 91 | view/entrypoint | 0 | — | — | — | — |
+| `drive/office-viewer/worker.php` | 11 | thin endpoint | 0 | — | — | — | — |
 | `drive/os-preferences.php` | 7 | thin endpoint | 0 | — | — | — | — |
 | `drive/personal_aws_bootstrap.php` | 86 | class/module | 1 | — | — | — | — |
 | `drive/polly_cargar_texto.php` | 8 | thin endpoint | 0 | — | — | — | — |
@@ -200,17 +212,19 @@
 | `drive/procesar_textract_carpeta.php` | 10 | thin endpoint | 0 | — | — | — | — |
 | `drive/profile.php` | 11 | thin endpoint | 0 | — | — | — | — |
 | `drive/psesion.php` | 14 | thin endpoint | 0 | — | — | — | — |
+| `drive/recycle-bin-api.php` | 10 | thin endpoint | 0 | — | — | — | — |
+| `drive/recycle-bin.php` | 114 | view/entrypoint | 0 | — | — | — | — |
 | `drive/rekognition_labels.php` | 8 | thin endpoint | 0 | — | — | — | — |
 | `drive/relock_file.php` | 10 | thin endpoint | 0 | — | — | — | — |
 | `drive/renombrar_archivo.php` | 10 | thin endpoint | 0 | — | — | — | — |
 | `drive/renombrar_carpeta.php` | 10 | thin endpoint | 0 | — | — | — | — |
-| `drive/s3.php` | 2372 | view/entrypoint | 0 | ⚠️ | — | — | — |
+| `drive/s3.php` | 2376 | view/entrypoint | 0 | ⚠️ | — | — | — |
 | `drive/server-console.php` | 12 | thin endpoint | 0 | — | — | — | — |
 | `drive/server-settings.php` | 11 | thin endpoint | 0 | — | — | — | — |
 | `drive/set_file_security.php` | 10 | thin endpoint | 0 | — | — | — | — |
 | `drive/setup/api.php` | 15 | thin endpoint | 0 | — | — | — | — |
 | `drive/setup/index.php` | 91 | view/entrypoint | 0 | — | — | — | — |
-| `drive/so.php` | 2434 | view/entrypoint | 0 | — | — | — | — |
+| `drive/so.php` | 2511 | view/entrypoint | 0 | — | — | — | — |
 | `drive/src/Activity/AccountingProfile.php` | 35 | class/module | 1 | — | — | — | — |
 | `drive/src/Activity/ActivityCostRecorder.php` | 158 | class/module | 1 | — | — | — | — |
 | `drive/src/Activity/ActivityCostRepository.php` | 255 | class/module | 1 | — | ⚠️ | — | — |
@@ -226,37 +240,39 @@
 | `drive/src/Admin/DatabaseSqlDumpWriter.php` | 537 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Admin/FastDriveControlService.php` | 327 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Admin/FastDriveWakeService.php` | 191 | class/module | 1 | — | ⚠️ | — | — |
-| `drive/src/Admin/ManagedRuntimeEnvironment.php` | 380 | class/module | 1 | — | — | — | — |
+| `drive/src/Admin/ManagedRuntimeEnvironment.php` | 389 | class/module | 1 | — | — | — | — |
 | `drive/src/Admin/NodeServiceControlService.php` | 51 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Admin/PrivilegedServerHelper.php` | 343 | class/module | 1 | — | — | — | — |
 | `drive/src/Admin/ProductionPreflightService.php` | 228 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Admin/ServerConsoleService.php` | 262 | class/module | 1 | — | — | — | — |
-| `drive/src/Admin/ServerMaintenanceJobStore.php` | 186 | class/module | 1 | — | — | — | — |
+| `drive/src/Admin/ServerMaintenanceJobStore.php` | 191 | class/module | 1 | — | — | — | — |
 | `drive/src/Admin/ServerMaintenanceService.php` | 158 | class/module | 1 | — | — | — | — |
 | `drive/src/Admin/ServerSettingsAdminService.php` | 211 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Admin/ServerTaskActivityProbe.php` | 72 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Application/AiFileSearchService.php` | 471 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Application/ArchiveFormat.php` | 42 | class/module | 1 | — | — | — | — |
-| `drive/src/Application/BackgroundWorkerLauncher.php` | 125 | class/module | 1 | — | — | — | — |
+| `drive/src/Application/BackgroundWorkerLauncher.php` | 133 | class/module | 1 | — | — | — | — |
 | `drive/src/Application/Drive3dBackgroundFolderService.php` | 72 | class/module | 1 | — | — | — | — |
 | `drive/src/Application/DrivePageService.php` | 40 | class/module | 1 | — | — | — | — |
 | `drive/src/Application/DrivePageViewModel.php` | 18 | class/module | 1 | — | — | — | — |
-| `drive/src/Application/FileAccessService.php` | 123 | class/module | 1 | — | — | — | — |
+| `drive/src/Application/FileAccessService.php` | 133 | class/module | 1 | — | — | — | — |
 | `drive/src/Application/FileKeyRotationService.php` | 68 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Application/FileListService.php` | 195 | class/module | 1 | — | ⚠️ | — | — |
-| `drive/src/Application/FileMutationService.php` | 210 | class/module | 1 | — | — | — | — |
+| `drive/src/Application/FileMutationService.php` | 223 | class/module | 1 | — | — | — | — |
 | `drive/src/Application/FileSearchService.php` | 159 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Application/FolderDetailCatalogService.php` | 258 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Application/FolderDocumentService.php` | 324 | class/module | 1 | — | ⚠️ | — | — |
-| `drive/src/Application/FolderMutationService.php` | 363 | class/module | 1 | — | — | — | — |
+| `drive/src/Application/FolderMutationService.php` | 367 | class/module | 1 | — | — | — | — |
 | `drive/src/Application/FolderQueryService.php` | 243 | class/module | 1 | — | — | — | — |
 | `drive/src/Application/MoveJobService.php` | 348 | class/module | 1 | — | — | — | — |
 | `drive/src/Application/NativeDrivePolicy.php` | 38 | class/module | 1 | — | — | — | — |
 | `drive/src/Application/NativeDriveService.php` | 41 | class/module | 1 | — | — | — | — |
-| `drive/src/Application/PhpLintService.php` | 70 | class/module | 1 | — | — | — | — |
+| `drive/src/Application/OfficeViewerPolicy.php` | 52 | class/module | 1 | — | — | — | — |
+| `drive/src/Application/PhpLintService.php` | 75 | class/module | 1 | — | — | — | — |
 | `drive/src/Application/TemporaryZip.php` | 41 | class/module | 1 | — | — | — | — |
 | `drive/src/Application/TextBlockDecoder.php` | 101 | class/module | 1 | — | — | — | — |
-| `drive/src/Application/TextFileService.php` | 337 | class/module | 1 | — | — | — | — |
+| `drive/src/Application/TextFileReconstruction.php` | 78 | class/module | 1 | — | — | — | — |
+| `drive/src/Application/TextFileService.php` | 413 | class/module | 1 | — | — | — | — |
 | `drive/src/Application/UploadDestinationService.php` | 56 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Application/ZipCleanupPolicy.php` | 34 | class/module | 1 | — | — | — | — |
 | `drive/src/Application/ZipCompressionPlan.php` | 140 | class/module | 1 | — | ⚠️ | — | — |
@@ -286,8 +302,8 @@
 | `drive/src/Aws/Ec2CronLogger.php` | 28 | class/module | 1 | — | — | — | — |
 | `drive/src/Aws/Ec2Gateway.php` | 103 | class/module | 1 | — | — | — | — |
 | `drive/src/Aws/FileMetadataRepository.php` | 118 | class/module | 1 | — | ⚠️ | — | — |
-| `drive/src/Aws/FileRecordLocator.php` | 87 | class/module | 1 | — | ⚠️ | — | — |
-| `drive/src/Aws/FolderTextractJobStore.php` | 143 | class/module | 1 | — | — | — | — |
+| `drive/src/Aws/FileRecordLocator.php` | 150 | class/module | 1 | — | ⚠️ | — | — |
+| `drive/src/Aws/FolderTextractJobStore.php` | 148 | class/module | 1 | — | — | — | — |
 | `drive/src/Aws/FolderTextractService.php` | 232 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Aws/GeneratedFileRepository.php` | 58 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Aws/PersonalAwsConfig.php` | 122 | class/module | 1 | — | — | — | — |
@@ -305,14 +321,14 @@
 | `drive/src/Book/BookLayoutStore.php` | 92 | class/module | 1 | — | — | — | — |
 | `drive/src/Console/ActivityRetentionCommand.php` | 38 | class/module | 1 | — | — | — | — |
 | `drive/src/Console/FolderTextractWorkerCommand.php` | 130 | class/module | 1 | — | — | — | — |
-| `drive/src/Console/MediaProcessingWorkerCommand.php` | 1272 | class/module | 1 | — | — | — | — |
+| `drive/src/Console/MediaProcessingWorkerCommand.php` | 1279 | class/module | 1 | — | — | — | — |
 | `drive/src/Console/MoveJobWorkerCommand.php` | 155 | class/module | 1 | — | — | — | — |
 | `drive/src/Console/ServerMaintenanceWorkerCommand.php` | 32 | class/module | 1 | — | — | — | — |
 | `drive/src/Console/SyncWorkerCommand.php` | 182 | class/module | 1 | — | — | — | — |
 | `drive/src/Console/UploadCleanupCommand.php` | 61 | class/module | 1 | — | — | — | — |
 | `drive/src/Core/ApplicationKernel.php` | 38 | class/module | 1 | — | — | — | — |
 | `drive/src/Core/BackgroundWorkerLease.php` | 97 | class/module | 1 | — | — | — | — |
-| `drive/src/Core/DriveApplication.php` | 504 | class/module | 1 | — | — | ⚠️ | — |
+| `drive/src/Core/DriveApplication.php` | 531 | class/module | 1 | — | — | ⚠️ | — |
 | `drive/src/Federation/ArcadeLinkFileFormat.php` | 41 | class/module | 1 | — | — | — | — |
 | `drive/src/Federation/ArcadeLinkService.php` | 516 | class/module | 1 | — | — | — | — |
 | `drive/src/Federation/FederatedCatalogRepository.php` | 536 | class/module | 1 | — | ⚠️ | — | — |
@@ -396,7 +412,7 @@
 | `drive/src/Http/Controller/AwsCostController.php` | 61 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/AwsFileController.php` | 384 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/BackgroundTaskCompatibilityController.php` | 245 | class/module | 1 | — | ⚠️ | — | — |
-| `drive/src/Http/Controller/BackgroundTaskController.php` | 1178 | class/module | 1 | — | ⚠️ | — | — |
+| `drive/src/Http/Controller/BackgroundTaskController.php` | 1209 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Http/Controller/DatabaseBackupController.php` | 50 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/Drive3dBackgroundUploadController.php` | 94 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/FederationAccessController.php` | 123 | class/module | 1 | ⚠️ | — | — | — |
@@ -417,37 +433,42 @@
 | `drive/src/Http/Controller/FederationShareDriveController.php` | 68 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/FileAccessController.php` | 153 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/FileKeyRotationController.php` | 36 | class/module | 1 | — | — | — | — |
-| `drive/src/Http/Controller/FileMutationController.php` | 128 | class/module | 1 | — | — | — | — |
+| `drive/src/Http/Controller/FileMutationController.php` | 150 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/FileSearchController.php` | 107 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/FileSecurityController.php` | 100 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/FolderDetailCatalogController.php` | 34 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/FolderDocumentController.php` | 73 | class/module | 1 | — | — | — | — |
-| `drive/src/Http/Controller/FolderMutationController.php` | 207 | class/module | 1 | — | — | — | — |
+| `drive/src/Http/Controller/FolderMutationController.php` | 219 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/FolderQueryController.php` | 30 | class/module | 1 | — | — | — | — |
+| `drive/src/Http/Controller/ImageEditorSaveController.php` | 82 | class/module | 1 | — | — | — | — |
+| `drive/src/Http/Controller/ImageEditorSourceController.php` | 66 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/ImageRotationController.php` | 70 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/LegacyUploadController.php` | 154 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/LegalDriveController.php` | 74 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/LoginErrorController.php` | 88 | class/module | 1 | ⚠️ | — | — | — |
 | `drive/src/Http/Controller/MailAdminSetupController.php` | 173 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Http/Controller/MediaPlaylistController.php` | 35 | class/module | 1 | — | — | — | — |
-| `drive/src/Http/Controller/MediaProcessingController.php` | 98 | class/module | 1 | — | — | — | — |
+| `drive/src/Http/Controller/MediaProcessingController.php` | 112 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/MoveJobController.php` | 205 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/NativeDriveController.php` | 86 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/NavigationController.php` | 42 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/NodeStatusController.php` | 156 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/OfficeDocumentController.php` | 53 | class/module | 1 | — | ⚠️ | — | — |
+| `drive/src/Http/Controller/OfficeViewerController.php` | 118 | class/module | 1 | — | — | — | — |
+| `drive/src/Http/Controller/OfficeViewerWorkerController.php` | 30 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/OsPreferencesController.php` | 122 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/PersonalAwsController.php` | 110 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/PollyTaskController.php` | 347 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Http/Controller/PublicShareController.php` | 423 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/PublicSharedBrowserController.php` | 76 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/PublicUploadController.php` | 81 | class/module | 1 | — | — | — | — |
+| `drive/src/Http/Controller/RecycleBinController.php` | 105 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/ServerConsoleController.php` | 72 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/ServerSettingsAdminController.php` | 73 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/ShareController.php` | 85 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/StorageUsageController.php` | 28 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/SyncController.php` | 148 | class/module | 1 | — | — | — | — |
-| `drive/src/Http/Controller/TextEditorController.php` | 118 | class/module | 1 | — | — | — | — |
+| `drive/src/Http/Controller/TextEditorController.php` | 269 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/ThumbnailController.php` | 119 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/TranscriptionController.php` | 225 | class/module | 1 | — | — | — | — |
 | `drive/src/Http/Controller/UploadCleanupController.php` | 76 | class/module | 1 | — | — | — | — |
@@ -546,9 +567,15 @@
 | `drive/src/Mail/Transport/StartTlsNegotiator.php` | 104 | class/module | 1 | — | — | — | — |
 | `drive/src/Mail/Transport/WritableImapSession.php` | 217 | class/module | 1 | — | — | — | — |
 | `drive/src/Media/DerivedImageAssetService.php` | 87 | class/module | 1 | — | — | — | — |
+| `drive/src/Media/ImageEditor/ImageContainerPolicy.php` | 57 | class/module | 1 | — | — | — | — |
+| `drive/src/Media/ImageEditor/ImageExportPolicy.php` | 65 | class/module | 1 | — | — | — | — |
+| `drive/src/Media/ImageEditor/ImageFormatRegistry.php` | 71 | class/module | 1 | — | — | — | — |
+| `drive/src/Media/ImageEditor/ImageRecoveryRepository.php` | 64 | class/module | 1 | — | ⚠️ | — | — |
+| `drive/src/Media/ImageEditor/ImageReplacementCoordinator.php` | 152 | class/module | 1 | — | ⚠️ | — | — |
+| `drive/src/Media/ImageEditor/ImageVersionedReplacement.php` | 71 | class/module | 1 | — | — | — | — |
 | `drive/src/Media/MediaPlaylistRepository.php` | 49 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Media/MediaPlaylistService.php` | 67 | class/module | 1 | — | — | — | — |
-| `drive/src/Media/MediaProcessingJobRepository.php` | 487 | class/module | 1 | — | ⚠️ | — | — |
+| `drive/src/Media/MediaProcessingJobRepository.php` | 498 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Media/MediaProcessingService.php` | 181 | class/module | 1 | — | — | — | — |
 | `drive/src/Media/MediaWorkerNodeService.php` | 916 | class/module | 1 | — | — | — | — |
 | `drive/src/Media/MediaWorkerNodeSessionRepository.php` | 243 | class/module | 1 | — | ⚠️ | — | — |
@@ -556,7 +583,7 @@
 | `drive/src/Media/ThumbnailService.php` | 654 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Media/VideoStudioCatalogService.php` | 41 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Media/VideoStudioDiagnostic.php` | 34 | class/module | 1 | — | — | — | — |
-| `drive/src/Media/VideoStudioPlan.php` | 173 | class/module | 1 | — | — | — | — |
+| `drive/src/Media/VideoStudioPlan.php` | 200 | class/module | 1 | — | — | — | — |
 | `drive/src/Media/VideoStudioProjectService.php` | 134 | class/module | 1 | — | — | — | — |
 | `drive/src/Media/VideoStudioTextPlan.php` | 46 | class/module | 1 | — | — | — | — |
 | `drive/src/Media/VideoStudioTextRenderer.php` | 113 | class/module | 1 | — | — | — | — |
@@ -574,6 +601,10 @@
 | `drive/src/Office/OfficeSessionReconciler.php` | 287 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Office/OfficeUserContainerIdentity.php` | 66 | class/module | 1 | — | — | — | — |
 | `drive/src/Office/OfficeWorkstationClient.php` | 178 | class/module | 1 | — | — | — | — |
+| `drive/src/RecycleBin/RecycleBinException.php` | 9 | class/module | 1 | — | — | — | — |
+| `drive/src/RecycleBin/RecycleBinService.php` | 578 | class/module | 1 | — | — | — | — |
+| `drive/src/RecycleBin/RecycleCatalog.php` | 171 | class/module | 1 | — | ⚠️ | — | — |
+| `drive/src/RecycleBin/VersionedObjects.php` | 147 | class/module | 1 | — | — | — | — |
 | `drive/src/Security/AuthenticationRepository.php` | 101 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Security/AuthenticationService.php` | 55 | class/module | 1 | — | — | — | — |
 | `drive/src/Security/Drive3dPreferenceSanitizer.php` | 184 | class/module | 1 | — | — | — | — |
@@ -608,15 +639,15 @@
 | `drive/src/Storage/FileRecordRepository.php` | 180 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Storage/FolderMutationRepository.php` | 326 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Storage/FolderRepository.php` | 180 | class/module | 1 | — | ⚠️ | — | — |
-| `drive/src/Storage/MoveJobStore.php` | 335 | class/module | 1 | — | — | — | — |
-| `drive/src/Storage/S3ObjectCopyService.php` | 54 | class/module | 1 | — | — | — | — |
-| `drive/src/Storage/StorageObjectNameCodec.php` | 117 | class/module | 1 | — | — | — | — |
-| `drive/src/Storage/StorageUsageService.php` | 103 | class/module | 1 | — | ⚠️ | — | — |
+| `drive/src/Storage/MoveJobStore.php` | 340 | class/module | 1 | — | — | — | — |
+| `drive/src/Storage/S3ObjectCopyService.php` | 74 | class/module | 1 | — | — | — | — |
+| `drive/src/Storage/StorageObjectNameCodec.php` | 123 | class/module | 1 | — | — | — | — |
+| `drive/src/Storage/StorageUsageService.php` | 119 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Storage/UserStoragePath.php` | 50 | class/module | 1 | — | — | — | — |
 | `drive/src/Storage/UserStorageProvisioner.php` | 105 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Sync/NodeSyncService.php` | 126 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Sync/S3SyncService.php` | 265 | class/module | 1 | — | — | — | — |
-| `drive/src/Sync/SyncJobStore.php` | 282 | class/module | 1 | — | — | — | — |
+| `drive/src/Sync/SyncJobStore.php` | 287 | class/module | 1 | — | — | — | — |
 | `drive/src/Sync/SyncRepository.php` | 499 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Sync/SyncSchemaMigrator.php` | 114 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/System/ComputeNodeAdmissionLock.php` | 64 | class/module | 1 | — | ⚠️ | — | — |
@@ -626,11 +657,12 @@
 | `drive/src/System/NodeCapabilityService.php` | 258 | class/module | 1 | — | — | — | — |
 | `drive/src/System/NodeConcurrencyService.php` | 113 | class/module | 1 | — | — | ⚠️ | — |
 | `drive/src/System/NodeDomainInventory.php` | 60 | class/module | 1 | — | — | — | — |
+| `drive/src/System/NodeImageCapabilityService.php` | 57 | class/module | 1 | — | — | — | — |
 | `drive/src/System/NodeOperationCounts.php` | 113 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/System/NodeOperationalPressure.php` | 66 | class/module | 1 | — | — | — | — |
 | `drive/src/System/NodePresenceStore.php` | 54 | class/module | 1 | — | — | — | — |
 | `drive/src/System/NodePressureHistory.php` | 146 | class/module | 1 | — | — | — | — |
-| `drive/src/System/NodeRuntimeStatusService.php` | 578 | class/module | 1 | — | ⚠️ | — | — |
+| `drive/src/System/NodeRuntimeStatusService.php` | 579 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/System/NodeServiceCatalog.php` | 39 | class/module | 1 | — | — | — | — |
 | `drive/src/System/NodeStorageBreakdownService.php` | 188 | class/module | 1 | — | — | — | — |
 | `drive/src/System/ZipWorkDirectory.php` | 243 | class/module | 1 | — | — | — | — |
@@ -641,11 +673,11 @@
 | `drive/src/Upload/PublicSharedBrowserRepository.php` | 61 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Upload/PublicSharedBrowserService.php` | 189 | class/module | 1 | — | — | — | — |
 | `drive/src/Upload/PublicUploadInvitation.php` | 55 | class/module | 1 | — | — | — | — |
-| `drive/src/Upload/SingleUploadService.php` | 143 | class/module | 1 | — | — | — | — |
+| `drive/src/Upload/SingleUploadService.php` | 153 | class/module | 1 | — | — | — | — |
 | `drive/src/Upload/UploadCatalogRepository.php` | 186 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/Upload/UploadCleanupService.php` | 294 | class/module | 1 | — | ⚠️ | — | — |
-| `drive/src/Upload/UploadTaskReconciler.php` | 78 | class/module | 1 | — | ⚠️ | — | — |
-| `drive/src/Upload/UploadTaskStore.php` | 346 | class/module | 1 | — | — | — | — |
+| `drive/src/Upload/UploadTaskReconciler.php` | 117 | class/module | 1 | — | ⚠️ | — | — |
+| `drive/src/Upload/UploadTaskStore.php` | 372 | class/module | 1 | — | — | — | — |
 | `drive/src/View/ActivityCostPageRenderer.php` | 562 | class/module | 1 | — | — | — | — |
 | `drive/src/View/Drive3dActionContextView.php` | 45 | class/module | 1 | — | ⚠️ | — | — |
 | `drive/src/View/Ec2PanelHelper.php` | 69 | class/module | 1 | — | — | — | — |
@@ -713,7 +745,7 @@
 | `drive/tests/federation_sequence_allocator_contract.php` | 50 | test script | 0 | — | — | — | — |
 | `drive/tests/federationcloud_smoke.php` | 197 | test script | 0 | — | — | — | — |
 | `drive/tests/file_copy_regression.php` | 96 | test script | 0 | — | ⚠️ | — | — |
-| `drive/tests/file_mutation_csrf_regression.php` | 97 | test script | 2 | ⚠️ | — | — | — |
+| `drive/tests/file_mutation_csrf_regression.php` | 101 | test script | 2 | ⚠️ | — | — | — |
 | `drive/tests/fixtures/legal_api_router.php` | 53 | test script | 3 | — | — | ⚠️ | — |
 | `drive/tests/folder_deletion_regression.php` | 97 | test script | 0 | — | ⚠️ | ⚠️ | — |
 | `drive/tests/folder_document_sanitizer.php` | 49 | test script | 0 | — | — | — | — |
@@ -721,6 +753,10 @@
 | `drive/tests/folder_textract_contract_smoke.php` | 34 | test script | 0 | — | — | — | — |
 | `drive/tests/fresh_install_contract_smoke.php` | 76 | test script | 0 | — | — | — | — |
 | `drive/tests/idle_stop_office_regression.php` | 404 | test script | 1 | — | ⚠️ | — | — |
+| `drive/tests/image_container_policy_smoke.php` | 30 | test script | 0 | — | — | — | — |
+| `drive/tests/image_export_policy_smoke.php` | 33 | test script | 0 | — | — | — | — |
+| `drive/tests/image_format_registry_smoke.php` | 28 | test script | 0 | — | — | — | — |
+| `drive/tests/image_versioned_replacement_smoke.php` | 68 | test script | 1 | — | — | — | — |
 | `drive/tests/index_federation_drop_smoke.php` | 121 | test script | 0 | — | — | — | — |
 | `drive/tests/installer_service_reconcile_contract_smoke.php` | 205 | test script | 0 | — | — | — | — |
 | `drive/tests/large_folder_regression.php` | 34 | test script | 0 | — | ⚠️ | — | — |
@@ -768,6 +804,7 @@
 | `drive/tests/node_concurrency_contract.php` | 118 | test script | 0 | — | — | — | — |
 | `drive/tests/node_diagnostics_contract_smoke.php` | 62 | test script | 0 | — | — | — | — |
 | `drive/tests/node_diagnostics_control_smoke.php` | 49 | test script | 0 | — | — | — | — |
+| `drive/tests/node_image_capabilities_smoke.php` | 16 | test script | 0 | — | — | — | — |
 | `drive/tests/node_mysql_monitor_contract_smoke.php` | 49 | test script | 0 | — | — | — | — |
 | `drive/tests/node_storage_breakdown_contract.php` | 47 | test script | 0 | — | — | — | — |
 | `drive/tests/notebook_contract_smoke.php` | 93 | test script | 0 | — | — | — | — |
@@ -785,6 +822,8 @@
 | `drive/tests/production_preflight_contract_smoke.php` | 35 | test script | 0 | — | — | — | — |
 | `drive/tests/public_upload_invitation_regression.php` | 42 | test script | 0 | — | — | — | — |
 | `drive/tests/public_upload_rollback_regression.php` | 68 | test script | 0 | — | ⚠️ | ⚠️ | — |
+| `drive/tests/recycle_bin_integration.php` | 351 | test script | 4 | ⚠️ | ⚠️ | ⚠️ | — |
+| `drive/tests/recycle_bin_sdk_contract.php` | 72 | test script | 0 | — | — | — | — |
 | `drive/tests/scoped_sync_repository_regression.php` | 96 | test script | 0 | — | ⚠️ | — | — |
 | `drive/tests/security_hardening_smoke.php` | 59 | test script | 0 | — | — | — | — |
 | `drive/tests/server_admin_config_smoke.php` | 218 | test script | 0 | — | — | — | — |
@@ -798,25 +837,26 @@
 | `drive/tests/sync_repository_regression.php` | 91 | test script | 0 | — | ⚠️ | — | — |
 | `drive/tests/sync_schema_migrator_regression.php` | 75 | test script | 0 | — | ⚠️ | — | — |
 | `drive/tests/system_panel_fixture.php` | 28 | test script | 0 | — | — | — | — |
-| `drive/tests/text_editor_range_regression.php` | 157 | test script | 3 | — | — | — | — |
+| `drive/tests/text_editor_range_regression.php` | 205 | test script | 4 | — | — | — | — |
+| `drive/tests/text_editor_stream_memory.php` | 138 | test script | 3 | — | — | — | — |
 | `drive/tests/thumbnail_cache_budget_test.php` | 43 | test script | 0 | — | — | — | — |
 | `drive/tests/transcribe_s3_recovery_contract_smoke.php` | 46 | test script | 0 | — | — | — | — |
 | `drive/tests/upload_catalog_registration_regression.php` | 125 | test script | 0 | — | ⚠️ | — | — |
-| `drive/tests/upload_task_center_contract.php` | 115 | test script | 0 | — | — | — | — |
+| `drive/tests/upload_task_center_contract.php` | 154 | test script | 0 | — | — | — | — |
 | `drive/tests/upload_task_reconcile_contract.php` | 72 | test script | 0 | — | — | — | — |
 | `drive/tests/upload_task_terminal_regression.php` | 26 | test script | 0 | — | — | — | — |
 | `drive/tests/user_aws_accounting_smoke.php` | 35 | test script | 0 | — | — | — | — |
 | `drive/tests/user_identity_presenter_smoke.php` | 30 | test script | 0 | — | — | — | — |
 | `drive/tests/user_profile_validator_smoke.php` | 72 | test script | 0 | — | — | — | — |
-| `drive/tests/video_studio_ffmpeg_smoke.php` | 111 | test script | 0 | — | — | — | — |
+| `drive/tests/video_studio_ffmpeg_smoke.php` | 115 | test script | 0 | — | — | — | — |
 | `drive/tests/web_os_clipboard_contract_smoke.php` | 126 | test script | 0 | — | — | — | — |
-| `drive/tests/web_os_contract_smoke.php` | 730 | test script | 0 | — | — | — | — |
+| `drive/tests/web_os_contract_smoke.php` | 735 | test script | 0 | — | — | — | — |
 | `drive/tests/web_os_desktop_shell_smoke.php` | 20 | test script | 0 | — | — | — | — |
 | `drive/tests/web_os_file_applications_smoke.php` | 21 | test script | 0 | — | — | — | — |
 | `drive/tests/web_os_interactions_theme_smoke.php` | 30 | test script | 0 | — | — | — | — |
-| `drive/tests/web_os_multiwindow_smoke.php` | 64 | test script | 0 | — | — | — | — |
+| `drive/tests/web_os_multiwindow_smoke.php` | 66 | test script | 0 | — | — | — | — |
 | `drive/tests/web_os_pending_fixes_smoke.php` | 59 | test script | 0 | — | — | — | — |
-| `drive/tests/web_os_remote_applications_smoke.php` | 69 | test script | 0 | — | — | — | — |
+| `drive/tests/web_os_remote_applications_smoke.php` | 74 | test script | 0 | — | — | — | — |
 | `drive/tests/web_os_theme_contract_smoke.php` | 33 | test script | 0 | — | — | — | — |
 | `drive/tests/workstation_pdf_archive_contract_smoke.php` | 24 | test script | 0 | — | — | — | — |
 | `drive/tests/workstation_phase1_contract_smoke.php` | 89 | test script | 0 | — | — | — | — |
@@ -828,6 +868,8 @@
 | `drive/tests/zip_maintenance_smoke.php` | 33 | test script | 1 | — | — | — | — |
 | `drive/tests/zip_task_presenter_smoke.php` | 27 | test script | 0 | — | — | — | — |
 | `drive/tests/zip_work_directory_test.php` | 89 | test script | 0 | — | — | — | — |
+| `drive/text-editor/api.php` | 14 | thin endpoint | 0 | — | — | — | — |
+| `drive/text-editor/index.php` | 94 | view/entrypoint | 0 | — | — | — | — |
 | `drive/three-lab/drive3d-lab.php` | 34 | view/entrypoint | 0 | — | — | — | — |
 | `drive/thumb.php` | 10 | thin endpoint | 0 | — | — | — | — |
 | `drive/token_audio.php` | 10 | thin endpoint | 0 | — | — | — | — |
@@ -859,7 +901,7 @@
 | `drive/ver_pdf.php` | 10 | thin endpoint | 0 | — | — | — | — |
 | `drive/video-studio/catalog.php` | 28 | thin endpoint | 0 | — | — | — | — |
 | `drive/video-studio/desktop-window.php` | 15 | view/entrypoint | 0 | — | — | — | — |
-| `drive/video-studio/index.php` | 45 | view/entrypoint | 0 | — | — | — | — |
+| `drive/video-studio/index.php` | 43 | view/entrypoint | 0 | — | — | — | — |
 | `drive/video-studio/projects.php` | 60 | thin endpoint | 0 | — | — | — | — |
 | `drive/workstation-control.php` | 54 | thin endpoint | 0 | — | — | — | — |
 | `drive/workstation-document.php` | 10 | thin endpoint | 0 | — | — | — | — |
@@ -874,6 +916,13 @@
 | Archivo | Líneas | Tipo detectado | Clases | Funciones globales | `window` funciones | Observaciones |
 |---|---:|---|---|---|---|---|
 | `drive/docker/workstation/arcadecloud-audio.js` | 212 | class/module | OfficeAudioPlayer | — | — | — |
+| `drive/image-editor/image-adjustments.js` | 83 | class/module | ArcadeCloudImageAdjustments | — | — | — |
+| `drive/image-editor/image-canvas.js` | 112 | class/module | ArcadeCloudImageCanvas | — | — | — |
+| `drive/image-editor/image-drawing.js` | 37 | class/module | ArcadeCloudImageDrawing | — | — | — |
+| `drive/image-editor/image-editor.js` | 449 | class/module | ArcadeCloudImageEditor | — | — | — |
+| `drive/image-editor/image-export.js` | 24 | class/module | ArcadeCloudImageExport | — | — | — |
+| `drive/image-editor/image-history.js` | 72 | class/module | ArcadeCloudImageHistory | — | — | — |
+| `drive/image-editor/image-shapes.js` | 56 | class/module | ArcadeCloudImageShapes | — | — | — |
 | `drive/js/actualizar-hora.js` | 36 | class/module | ActualizarHoraModule | — | — | — |
 | `drive/js/ai-search.js` | 187 | class/module | DriveAiSearchModule | — | — | — |
 | `drive/js/arcadecloud-updater.js` | 330 | class/module | ArcadeCloudUpdaterModule | — | — | — |
@@ -882,22 +931,22 @@
 | `drive/js/audiovideo.js` | 619 | class/module | AudiovideoModule | — | audioNext, audioPrev, reproducirVideoDesde, videoNext, videoPlayPause, videoPrev | window functions: audioNext, audioPrev, reproducirVideoDesde, videoNext, videoPlayPause, videoPrev, wavePlayPause |
 | `drive/js/aws-comprehend.js` | 355 | class/module | AwsComprehendModule, AwsFileActionRouter | — | — | — |
 | `drive/js/background-task-feedback.js` | 180 | class/module | BackgroundTaskFeedbackModule | — | — | — |
-| `drive/js/background-tasks.js` | 1553 | class/module | BackgroundTaskCenter | — | — | — |
+| `drive/js/background-tasks.js` | 1575 | class/module | BackgroundTaskCenter | — | — | — |
 | `drive/js/book-ai-formatter.js` | 106 | class/module | BookAiFormatter | — | — | — |
 | `drive/js/carpetas.js` | 1208 | class/module | CarpetasModule | — | actualizarBloqueCarpetas | window functions: actualizarBloqueCarpetas |
 | `drive/js/compute-node-idle.js` | 290 | class/module | ArcadeCloudComputeIdleGuard | — | — | — |
-| `drive/js/dataword3d.js` | 2107 | class/module | ArcadeCloudDrive3D | — | — | — |
+| `drive/js/dataword3d.js` | 2117 | class/module | ArcadeCloudDrive3D | — | — | — |
 | `drive/js/descarga-multiple.js` | 119 | class/module | DescargaMultipleModule | — | — | — |
 | `drive/js/descarga-uno.js` | 110 | class/module | DescargaUnoModule | — | — | — |
-| `drive/js/desktop-shell.js` | 238 | class/module | ArcadeCloudDesktopShell | — | — | — |
-| `drive/js/drive3d-actions.js` | 191 | class/module | Drive3DActions | — | — | — |
+| `drive/js/desktop-shell.js` | 281 | class/module | ArcadeCloudDesktopShell | — | — | — |
+| `drive/js/drive3d-actions.js` | 215 | class/module | Drive3DActions | — | — | — |
 | `drive/js/drive3d-production.js` | 172 | class/module | Drive3DProduction | — | — | — |
 | `drive/js/drive3d-scene.js` | 1233 | class/module | Drive3DScene | — | — | — |
 | `drive/js/drive3d-surface-placements.js` | 304 | class/module | Drive3DSurfacePlacements | — | — | — |
 | `drive/js/drive3d-three-lab.js` | 18 | class/module | Drive3DLab | — | — | — |
 | `drive/js/editar-txt.js` | 68 | class/module | EditarTxtModule | — | — | — |
-| `drive/js/editor-mobile-selection.js` | 210 | class/module | ArcadeCloudMobileEditorSelection | — | — | — |
-| `drive/js/editor-range-draft.js` | 103 | class/module | EditorRangeDraft | — | — | — |
+| `drive/js/editor-mobile-selection.js` | 213 | class/module | ArcadeCloudMobileEditorSelection | — | — | — |
+| `drive/js/editor-range-draft.js` | 115 | class/module | EditorRangeDraft | — | — | — |
 | `drive/js/elimina-multiple.js` | 104 | class/module | EliminaMultipleModule | — | — | — |
 | `drive/js/elimina-uno.js` | 122 | class/module | EliminaUnoModule | — | — | — |
 | `drive/js/estilo.js` | 267 | class/module | EstiloModule | — | — | — |
@@ -907,7 +956,7 @@
 | `drive/js/federation-page.js` | 99 | class/module | FederationPageModule | — | — | — |
 | `drive/js/federation-portal.js` | 511 | class/module | FederationPortalModule | — | — | — |
 | `drive/js/federation-share-drive.js` | 214 | class/module | FederationShareDriveModule | — | — | — |
-| `drive/js/file-applications.js` | 310 | class/module | ArcadeCloudFileApplicationService | — | — | — |
+| `drive/js/file-applications.js` | 500 | class/module | ArcadeCloudFileApplicationService | — | — | — |
 | `drive/js/file-block.js` | 306 | class/module | FileBlockApp | — | — | — |
 | `drive/js/file-security.js` | 325 | class/module | ArcadeCloudFileSecurity | — | — | — |
 | `drive/js/filesystem-operations.js` | 196 | class/module | ArcadeCloudFilesystemOperations | — | — | — |
@@ -923,13 +972,14 @@
 | `drive/js/notebook.js` | 268 | class/module | NotebookEditor | — | — | — |
 | `drive/js/obtenerFiltros.js` | 125 | class/module | ObtenerFiltrosModule | — | — | — |
 | `drive/js/os-media-cloud.js` | 1274 | class/module | ArcadeCloudMediaCloud | — | — | — |
-| `drive/js/os-window-manager.js` | 1424 | class/module | ArcadeCloudEventBus, ArcadeCloudWindowLayoutConfig, ArcadeCloudImageWindowFit, ArcadeCloudWindowManager, ExplorerWindowFactory, ArcadeCloudExplorerWindow, ArcadeCloudDesktopRuntime | — | — | — |
+| `drive/js/os-window-manager.js` | 1426 | class/module | ArcadeCloudEventBus, ArcadeCloudWindowLayoutConfig, ArcadeCloudImageWindowFit, ArcadeCloudWindowManager, ExplorerWindowFactory, ArcadeCloudExplorerWindow, ArcadeCloudDesktopRuntime | — | — | — |
 | `drive/js/page-task-manager.js` | 119 | class/module | ArcadeCloudPageTaskManager | — | — | — |
 | `drive/js/pdf-pantalla-completa.js` | 45 | class/module | PdfPantallaCompletaModule | — | — | — |
 | `drive/js/polly-background.js` | 306 | class/module | PollyBackgroundModule | — | — | — |
 | `drive/js/polly.js` | 1009 | class/module | PollyModule | — | abrirModalGrabarAudio, abrirModalPolly, abrirModalRekognition, abrirModalTraducir, abrirModalTranscribir, copiarTextract | window functions: abrirModalGrabarAudio, abrirModalPolly, abrirModalRekognition, abrirModalTraducir, abrirModalTranscribir, copiarTextract, copiarTraducido, copiarTx |
 | `drive/js/profile.js` | 327 | class/module | UserProfileModule | — | — | — |
 | `drive/js/recargarPagina.js` | 27 | class/module | RecargarPaginaModule | — | — | — |
+| `drive/js/recycle-bin.js` | 386 | class/module | RecycleBinApp | — | — | — |
 | `drive/js/server-admin.js` | 415 | class/module | ServerAdminModule | — | — | — |
 | `drive/js/setup.js` | 192 | class/module | ArcadeCloudSetup | — | — | — |
 | `drive/js/share-reader.js` | 361 | class/module | SharedTextReader | — | — | — |
@@ -937,17 +987,17 @@
 | `drive/js/so-appearance.js` | 224 | class/module | ArcadeCloudOsAppearance | — | — | — |
 | `drive/js/so-clipboard.js` | 927 | class/module | ArcadeCloudOsClipboard | — | — | — |
 | `drive/js/so-device-location.js` | 51 | class/module | ArcadeCloudDeviceLocation | — | — | — |
-| `drive/js/so-federation.js` | 102 | class/module | ArcadeCloudOsFederationApp | — | — | — |
+| `drive/js/so-federation.js` | 104 | class/module | ArcadeCloudOsFederationApp | — | — | — |
 | `drive/js/so-folder-recorder.js` | 496 | class/module | ArcadeCloudFolderRecorder | — | — | — |
 | `drive/js/so-folders.js` | 709 | class/module | ArcadeCloudOsFolderActions | — | — | — |
 | `drive/js/so-new-text-file.js` | 129 | class/module | ArcadeCloudEmptyTextFileCreator | — | — | — |
-| `drive/js/so-node.js` | 751 | class/module | ArcadeCloudOsNodeMonitor | — | — | — |
+| `drive/js/so-node.js` | 764 | class/module | ArcadeCloudOsNodeMonitor | — | — | — |
 | `drive/js/so-power.js` | 108 | class/module | ArcadeCloudFastDrivePower | — | — | — |
 | `drive/js/so-screenshot-paste.js` | 341 | class/module | ArcadeCloudOsScreenshotPaste | — | — | — |
-| `drive/js/so-search.js` | 292 | class/module | ArcadeCloudOsSearch | — | — | — |
+| `drive/js/so-search.js` | 297 | class/module | ArcadeCloudOsSearch | — | — | — |
 | `drive/js/so-share.js` | 290 | class/module | ArcadeCloudOsShare | — | — | — |
 | `drive/js/so-terminal.js` | 314 | class/module | ArcadeCloudOsTerminal | — | — | — |
-| `drive/js/so.js` | 1573 | class/module | ArcadeCloudOsShell | — | — | — |
+| `drive/js/so.js` | 1609 | class/module | ArcadeCloudOsShell | — | — | — |
 | `drive/js/soportesMediaTypes.js` | 397 | class/module | SoportesMediaTypesModule | — | — | — |
 | `drive/js/storage-usage.js` | 51 | class/module | StorageUsageModule | — | — | — |
 | `drive/js/subir-chunked.js` | 594 | class/module | SubirChunkedModule | — | — | — |
@@ -955,7 +1005,7 @@
 | `drive/js/subir.js` | 358 | class/module | SubirModule | — | — | — |
 | `drive/js/theme-state-bridge.js` | 73 | class/module | ThemeStateBridge | — | — | — |
 | `drive/js/transcribe-background.js` | 324 | class/module | TranscribeBackgroundModule | — | — | — |
-| `drive/js/upload-center.js` | 1440 | class/module | ArcadeCloudUploadCenter | — | — | — |
+| `drive/js/upload-center.js` | 1442 | class/module | ArcadeCloudUploadCenter | — | — | — |
 | `drive/js/upload-destination.js` | 95 | class/module | UploadDestinationModule | — | — | — |
 | `drive/js/ver-metadatos.js` | 75 | class/module | VerMetadatosModule | — | verMetadatos | window functions: verMetadatos |
 | `drive/js/ver-pdf.js` | 112 | class/module | VerPdfModule | — | — | — |
@@ -969,8 +1019,20 @@
 | `drive/mail/js/inbox.js` | 948 | class/module | MailInbox | — | — | — |
 | `drive/mail/js/mail.js` | 122 | class/module | MailPreviewApplication | — | — | — |
 | `drive/mail/js/oauth-setup.js` | 34 | class/module | MailOAuthSetupForm | — | — | — |
-| `drive/tests/background_tasks_refresh_functional.js` | 91 | procedural script | — | — | — | top-level state: assert, vm, fs, source, context; no ES class |
+| `drive/office-viewer/js/archive-worker.js` | 15 | class/module | OfficeArchiveWorker | — | — | — |
+| `drive/office-viewer/js/archive.js` | 98 | class/module | OfficeArchive | — | — | — |
+| `drive/office-viewer/js/document.js` | 120 | class/module | OfficeDocument | — | — | — |
+| `drive/office-viewer/js/viewer.js` | 259 | class/module | OfficeViewer | — | — | — |
+| `drive/tests/background_tasks_refresh_functional.js` | 114 | procedural script | — | — | — | top-level state: assert, vm, fs, source, context; no ES class |
 | `drive/tests/classic_mutation_csrf_functional.js` | 56 | class/module | FixtureFormData | — | — | — |
+| `drive/tests/image_adjustments_functional.js` | 23 | procedural script | — | — | — | top-level state: assert, pixel, gray, neutral, spatial, engine; no ES class |
+| `drive/tests/image_canvas_functional.js` | 39 | class/module | FakeCanvas | — | — | — |
+| `drive/tests/image_drawing_functional.js` | 26 | class/module | FakeContext | — | — | — |
+| `drive/tests/image_editor_layout_functional.js` | 33 | procedural script | — | — | — | top-level state: assert, fs, editor, html, apps, css, editorJs; no ES class |
+| `drive/tests/image_export_functional.js` | 18 | procedural script | — | — | — | top-level state: assert; no ES class |
+| `drive/tests/image_history_functional.js` | 24 | class/module | FakeCanvas | — | — | — |
+| `drive/tests/image_original_ui_functional.js` | 29 | procedural script | — | — | — | top-level state: assert, ids, controls, editor, check; no ES class |
+| `drive/tests/image_shapes_functional.js` | 22 | class/module | FakeContext | — | — | — |
 | `drive/tests/local_container_programs_functional.js` | 25 | class/module | Element | — | — | — |
 | `drive/tests/login_cooldown_functional.js` | 33 | procedural script | — | — | — | top-level state: fs, vm, assert, now, interval, reloaded, visibility, output; no ES class |
 | `drive/tests/mail_cloud_phase5_custom_form.js` | 23 | procedural script | — | — | — | top-level state: assert, fs, vm, payload, button, fields, form, editForm; no ES class |
@@ -981,30 +1043,39 @@
 | `drive/tests/office_audio_regression.test.js` | 141 | class/module | FakeAudio | setup | — | top-level functions: setup |
 | `drive/tests/os_image_window_fit.test.js` | 89 | procedural script | — | — | — | top-level state: assert, scenarios, win, image, cleanup, manager, style, classes; no ES class |
 | `drive/tests/web_os_desktop_shell_functional.js` | 40 | procedural script | — | assert | — | top-level functions: assert; top-level state: editable, records, instance, registered, declarative, launcher, remoteApps; no ES class |
-| `drive/tests/web_os_file_applications_functional.js` | 58 | class/module | Bus | assert | — | top-level functions: assert |
+| `drive/tests/web_os_file_applications_functional.js` | 92 | class/module | Bus | assert | — | top-level functions: assert |
 | `drive/tests/web_os_filesystem_operations_functional.js` | 59 | procedural script | — | assert | — | top-level functions: assert; top-level state: events, busEvents, doc, win, service; no ES class |
 | `drive/tests/web_os_folder_rename_functional.js` | 37 | procedural script | — | — | — | top-level state: assert, listeners, document, window, desktop, navigations; no ES class |
 | `drive/tests/web_os_multiwindow_functional.js` | 125 | class/module | Classes, ElementStub | windowStub, assert | — | top-level functions: windowStub, assert |
 | `drive/tests/web_os_same_explorer_clipboard_functional.js` | 76 | procedural script | — | assert, storage | — | top-level functions: assert, storage; top-level state: requests, refreshed, filesystemEvents, explorer, win, doc, clipboard, entries; no ES class |
 | `drive/tests/web_os_search_location_functional.js` | 62 | class/module | Element | — | — | — |
 | `drive/tests/web_os_upload_context_functional.js` | 51 | procedural script | — | assert, button | — | top-level functions: assert, button; top-level state: routeLabel, doc, center; no ES class |
+| `drive/text-editor/js/api.js` | 61 | class/module | EditorApi | — | — | — |
+| `drive/text-editor/js/documents.js` | 228 | class/module | EditorDocuments | — | — | — |
+| `drive/text-editor/js/editor.js` | 905 | class/module | TextEditorApplication | — | — | — |
+| `drive/text-editor/js/menus.js` | 108 | class/module | EditorMenus | — | — | — |
+| `drive/text-editor/js/panels.js` | 152 | class/module | Panels | — | — | — |
+| `drive/text-editor/js/search-worker.js` | 18 | class/module | RegexSearchWorker | — | — | — |
+| `drive/text-editor/js/search.js` | 119 | class/module | DocumentSearch | — | — | — |
 | `drive/video-studio/js/desktop.js` | 23 | class/module | VideoStudioDesktop | — | — | — |
-| `drive/video-studio/js/studio.js` | 353 | class/module | ArcadeCloudVideoStudio | — | — | — |
+| `drive/video-studio/js/studio.js` | 423 | class/module | ArcadeCloudVideoStudio | — | — | — |
 | `drive/video-studio/js/text-editor.js` | 65 | class/module | VideoStudioTextEditor | — | — | — |
 | `drive/video-studio/js/visual-editor.js` | 111 | class/module | VideoStudioVisualEditor | — | — | — |
+| `drive/video-studio/js/workspace.js` | 35 | class/module | VideoStudioWorkspace | — | — | — |
 | `drive/zipmanager/zipmanager.js` | 153 | class/module | ZipManagerApp | — | — | — |
 
 ## AJAX y contratos JSON
 
 | Cliente JavaScript | `fetch` | XHR | jQuery AJAX | Lecturas JSON | Comprobaciones de respuesta |
 |---|---:|---:|---:|---:|---:|
+| `drive/image-editor/image-editor.js` | 4 | 0 | 0 | 3 | 18 |
 | `drive/js/ai-search.js` | 1 | 0 | 0 | 1 | 2 |
 | `drive/js/arcadecloud-updater.js` | 2 | 0 | 0 | 0 | 30 |
 | `drive/js/arcadelink-share.js` | 1 | 0 | 0 | 0 | 2 |
 | `drive/js/archivos.js` | 3 | 0 | 0 | 1 | 22 |
 | `drive/js/audiovideo.js` | 1 | 0 | 0 | 1 | 0 |
 | `drive/js/aws-comprehend.js` | 1 | 0 | 0 | 0 | 3 |
-| `drive/js/background-tasks.js` | 2 | 0 | 0 | 0 | 20 |
+| `drive/js/background-tasks.js` | 2 | 0 | 0 | 0 | 22 |
 | `drive/js/book-ai-formatter.js` | 1 | 0 | 0 | 1 | 2 |
 | `drive/js/carpetas.js` | 2 | 0 | 0 | 2 | 11 |
 | `drive/js/compute-node-idle.js` | 3 | 0 | 0 | 3 | 6 |
@@ -1012,7 +1083,7 @@
 | `drive/js/descarga-multiple.js` | 1 | 0 | 0 | 0 | 3 |
 | `drive/js/descarga-uno.js` | 1 | 0 | 0 | 0 | 2 |
 | `drive/js/desktop-shell.js` | 1 | 0 | 0 | 1 | 5 |
-| `drive/js/drive3d-actions.js` | 1 | 0 | 0 | 1 | 2 |
+| `drive/js/drive3d-actions.js` | 2 | 0 | 0 | 2 | 4 |
 | `drive/js/drive3d-production.js` | 1 | 0 | 0 | 1 | 3 |
 | `drive/js/elimina-multiple.js` | 2 | 0 | 0 | 1 | 3 |
 | `drive/js/elimina-uno.js` | 2 | 0 | 0 | 1 | 3 |
@@ -1037,6 +1108,7 @@
 | `drive/js/polly-background.js` | 1 | 0 | 0 | 0 | 3 |
 | `drive/js/polly.js` | 0 | 0 | 2 | 0 | 8 |
 | `drive/js/profile.js` | 2 | 0 | 0 | 1 | 4 |
+| `drive/js/recycle-bin.js` | 1 | 0 | 0 | 1 | 14 |
 | `drive/js/server-admin.js` | 2 | 0 | 0 | 2 | 6 |
 | `drive/js/setup.js` | 2 | 0 | 0 | 2 | 6 |
 | `drive/js/share-reader.js` | 1 | 0 | 0 | 1 | 2 |
@@ -1069,7 +1141,9 @@
 | `drive/mail/js/inbox.js` | 1 | 0 | 0 | 1 | 35 |
 | `drive/mail/js/mail.js` | 1 | 0 | 0 | 1 | 2 |
 | `drive/mail/js/oauth-setup.js` | 1 | 0 | 0 | 1 | 2 |
-| `drive/video-studio/js/studio.js` | 1 | 0 | 0 | 1 | 7 |
+| `drive/office-viewer/js/viewer.js` | 3 | 0 | 0 | 2 | 9 |
+| `drive/text-editor/js/api.js` | 1 | 0 | 0 | 1 | 3 |
+| `drive/video-studio/js/studio.js` | 1 | 0 | 0 | 1 | 13 |
 | `drive/video-studio/js/visual-editor.js` | 1 | 0 | 0 | 1 | 8 |
 | `drive/zipmanager/zipmanager.js` | 4 | 0 | 0 | 4 | 11 |
 
@@ -1081,6 +1155,9 @@
 | `drive/config/activity-cost-pricing.json` | sí | object | `currency`, `notes`, `rates`, `region_reference`, `source_id`, `version` |
 | `drive/config/federation-seeds.json` | sí | object | `bootstrap_nodes`, `seeds`, `version` |
 | `drive/docs/runtime_endpoints.json` | sí | object | `active`, `rows` |
+| `drive/office-viewer/formats.json` | sí | object | `docx`, `odp`, `ods`, `odt`, `pptx`, `rtf`, `xlsx` |
+| `drive/office-viewer/package-lock.json` | sí | object | `lockfileVersion`, `name`, `packages`, `requires` |
+| `drive/office-viewer/package.json` | sí | object | `dependencies`, `name`, `private`, `scripts`, `type` |
 | `tools/arcadecloud-aws-bridge/iam/operator-permissions.json` | sí | object | `Statement`, `Version` |
 | `tools/arcadecloud-aws-bridge/iam/operator-trust.json` | sí | object | `Statement`, `Version` |
 | `tools/arcadecloud-aws-bridge/requests/auto.json` | sí | object | `alias`, `argument`, `confirm`, `operation`, `request_id` |

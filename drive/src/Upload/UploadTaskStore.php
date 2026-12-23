@@ -28,17 +28,18 @@ final class UploadTaskStore
         @chmod($this->directory, 0700);
     }
 
-    public function put(int $userId, string $id, array $changes, bool $existingOnly = false): array
+    public function put(int $userId, string $id, array $changes, bool $existingOnly = false, bool $ignoreRemoved = false): array
     {
         $id = $this->normalizeId($id);
-        $job = $this->withTaskLease($id, function () use ($userId, $id, $changes, $existingOnly): array {
+        $job = $this->withTaskLease($id, function () use ($userId, $id, $changes, $existingOnly, $ignoreRemoved): array {
             clearstatcache(true, $this->path($id) . '.removed');
             if (is_file($this->path($id) . '.removed')) {
+                if ($ignoreRemoved) return [];
                 throw new RuntimeException('La tarea fue eliminada; inicia una nueva subida.');
             }
             return $this->writeTask($userId, $id, $changes, $existingOnly);
         });
-        $this->purgeOlderThan(self::RETENTION_SECONDS);
+        if ($job !== []) $this->purgeOlderThan(self::RETENTION_SECONDS);
         return $job;
     }
 
@@ -74,32 +75,15 @@ final class UploadTaskStore
             && preg_match('/\Aupload-public:[a-f0-9]{32}\z/', (string)($job['id'] ?? '')) === 1;
     }
 
-    public static function isBlockedPreparation(array $job): bool
-    {
-        $updated = strtotime((string)($job['updated_at'] ?? ''));
-        return ($job['upload_mode'] ?? '') === 'local_put'
-            && in_array($job['status'] ?? '', ['queued', 'pending', 'running'], true)
-            && array_key_exists('progress', $job) && $job['progress'] !== null
-            && (int)$job['progress'] <= 1
-            && (int)($job['bytes_uploaded'] ?? 0) === 0
-            && trim((string)($job['object_key'] ?? '')) === ''
-            && $updated !== false && $updated <= time() - 900;
-    }
-
     public static function canRemoveBlocked(array $job): bool
     {
-        if (self::isBlockedPreparation($job)) return true;
-
-        // A direct PUT is performed by the browser. After its confirmation
-        // token expires, this JSON is only a record of the attempt.
-        $updated = strtotime((string)($job['updated_at'] ?? ''));
+        // Removing direct-upload tracking is an explicit owner action. It
+        // leaves the PUT and its independent confirmation token untouched.
         return ($job['upload_mode'] ?? '') === 'local_put'
-            && self::isPossiblyAbandoned($job)
-            && $updated !== false
-            && $updated <= time() - self::DIRECT_PUT_TOKEN_TTL_SECONDS;
+            && self::isPossiblyAbandoned($job);
     }
 
-    public function removeBlockedPreparation(int $userId, string $id): void
+    public function removeBlockedForUser(int $userId, string $id): void
     {
         $id = $this->normalizeId($id);
         $this->withTaskLease($id, function () use ($userId, $id): void {

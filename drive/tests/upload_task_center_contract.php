@@ -93,27 +93,34 @@ taskCenterUploadCheck(!UploadTaskStore::isPossiblyAbandoned(['status' => 'runnin
 taskCenterUploadCheck(!UploadTaskStore::isPossiblyAbandoned(['status' => 'completed', 'updated_at' => $old]), 'completed task is not flagged');
 taskCenterUploadCheck(!UploadTaskStore::isOrdinaryPublicUpload(['id' => 'upload-public:' . str_repeat('a', 16) . ':' . str_repeat('b', 32), 'source' => 'UP.php', 'upload_mode' => 'public_multipart']), 'expediente scope excluded');
 // A direct upload can leave a tracking JSON after issuing its presigned PUT.
-$stuckId = 'upload:expired-direct';
+$stuckId = 'upload:interrupted-direct';
 $store->put(11, $stuckId, [
     'status' => 'running',
     'upload_mode' => 'local_put',
-    'progress' => 1,
+    'progress' => 4,
     'object_key' => 'Data/fixture.jpg',
 ]);
 $stuckPath = $store->recordPath($stuckId);
 $stuck = $store->findForUser(11, $stuckId);
 taskCenterUploadCheck(is_file($stuckPath), 'record path resolves to the real upload JSON');
-taskCenterUploadCheck(!UploadTaskStore::canRemoveBlocked($stuck), 'direct upload with a valid token cannot be removed');
-$stuck['updated_at'] = gmdate('c', time() - UploadTaskStore::DIRECT_PUT_TOKEN_TTL_SECONDS - 60);
+taskCenterUploadCheck(!UploadTaskStore::canRemoveBlocked($stuck), 'direct upload with recent activity cannot be removed');
+$stuck['updated_at'] = gmdate('c', time() - 110 * 60);
 file_put_contents($stuckPath, json_encode($stuck, JSON_THROW_ON_ERROR));
-taskCenterUploadCheck(UploadTaskStore::canRemoveBlocked($stuck), 'expired presigned PUT no longer locks its tracking JSON');
+taskCenterUploadCheck(UploadTaskStore::canRemoveBlocked($stuck), 'direct upload stuck at 4% can be cleared before its token expires');
 taskCenterUploadCheck(!UploadTaskStore::canRemoveBlocked(array_replace($stuck, ['upload_mode' => 'chunked'])), 'multipart workers are not eligible for direct upload cleanup');
 $foreignRejected = false;
-try { $store->removeBlockedPreparation(12, $stuckId); } catch (RuntimeException) { $foreignRejected = true; }
+try { $store->removeBlockedForUser(12, $stuckId); } catch (RuntimeException) { $foreignRejected = true; }
 taskCenterUploadCheck($foreignRejected && is_file($stuckPath), 'another user cannot delete the JSON');
-$store->removeBlockedPreparation(11, $stuckId);
-taskCenterUploadCheck(!is_file($stuckPath) && is_file($stuckPath . '.removed'), 'expired direct upload removes its JSON and retains the late-write marker');
+$store->put(11, $stuckId, ['progress' => 5, 'bytes_uploaded' => 50]);
+$activeRejected = false;
+try { $store->removeBlockedForUser(11, $stuckId); } catch (RuntimeException) { $activeRejected = true; }
+taskCenterUploadCheck($activeRejected && is_file($stuckPath), 'an upload that resumed after listing is protected');
+file_put_contents($stuckPath, json_encode($stuck, JSON_THROW_ON_ERROR));
+$store->removeBlockedForUser(11, $stuckId);
+taskCenterUploadCheck(!is_file($stuckPath) && is_file($stuckPath . '.removed'), 'blocked direct upload removes its JSON and retains the late-write marker');
 taskCenterUploadCheck(!$store->confirmIfUnchanged($stuck, 100), 'late reconciliation cannot recreate the removed JSON');
+taskCenterUploadCheck($store->put(11, $stuckId, ['status' => 'completed'], ignoreRemoved: true) === []
+    && !is_file($stuckPath), 'late direct-upload completion can succeed without recreating tracking');
 
 $freshId = 'upload:verify';
 $snapshot = $store->put(11, $freshId, ['status' => 'running', 'object_key' => 'Data/finished.jpg']);

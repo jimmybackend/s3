@@ -70,13 +70,16 @@ final class UploadTaskReconciler
     {
         $userId = (int)$job['user_id'];
         $key = (string)$job['object_key'];
+        $name = basename($key);
+        $route = substr($key, 0, strlen($key) - strlen($name));
         $stmt = $this->db->prepare(
-            'SELECT id_, Tamano FROM FileS3 WHERE user_id_ = ? AND Encriptado = ? AND Found = 1 LIMIT 1'
+            'SELECT id_, Tamano FROM FileS3 WHERE user_id_ = ? AND Found = 1'
+            . ' AND ((Ruta = ? AND Encriptado = ?) OR Encriptado = ?) LIMIT 1'
         );
         if (!$stmt) throw new \RuntimeException('No se pudo consultar el catálogo de archivos.');
         try {
-            $stmt->bind_param('is', $userId, $key);
-            $stmt->execute();
+            $stmt->bind_param('isss', $userId, $route, $name, $key);
+            if (!$stmt->execute()) throw new \RuntimeException('No se pudo consultar el catálogo de archivos.');
             $stmt->bind_result($fileId, $fileSize);
             $registered = $stmt->fetch() && (int)$fileId > 0;
         } finally {

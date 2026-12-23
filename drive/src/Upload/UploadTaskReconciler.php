@@ -57,6 +57,11 @@ final class UploadTaskReconciler
             $this->store->confirmIfUnchanged($job, $result['bytes']);
             return 'Archivo confirmado en Amazon S3 y en el catálogo de Drive.';
         }
+        if ($result['state'] === 'missing' && UploadTaskStore::canRemoveBlocked($job)) {
+            return $this->store->removeBlockedForUser($userId, $id, $job)
+                ? 'Amazon S3 confirmó que el objeto no existe. Se eliminó el JSON de la subida bloqueada.'
+                : 'La tarea cambió durante la verificación. Actualiza la lista para ver su estado.';
+        }
 
         return match ($result['state']) {
             'missing' => 'No se encontró el objeto de esta subida en Amazon S3.',
@@ -90,7 +95,9 @@ final class UploadTaskReconciler
         try {
             $head = $this->s3->headObject(['Bucket' => $this->bucket, 'Key' => $key]);
         } catch (AwsException $e) {
-            if ($e->getStatusCode() === 404) return ['state' => 'missing'];
+            if ($e->getStatusCode() === 404 && $e->getAwsErrorCode() !== 'NoSuchBucket') {
+                return ['state' => 'missing'];
+            }
             if ($checkUnregistered) {
                 // A 403 or transport error does not establish that an object is missing.
                 return ['state' => 'unknown'];

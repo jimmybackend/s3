@@ -83,15 +83,17 @@ final class UploadTaskStore
             && self::isPossiblyAbandoned($job);
     }
 
-    public function removeBlockedForUser(int $userId, string $id): void
+    public function removeBlockedForUser(int $userId, string $id, ?array $verifiedJob = null): bool
     {
         $id = $this->normalizeId($id);
-        $this->withTaskLease($id, function () use ($userId, $id): void {
+        return $this->withTaskLease($id, function () use ($userId, $id, $verifiedJob): bool {
             $job = $this->findForUser($userId, $id);
+            if ($verifiedJob !== null && $job !== $verifiedJob) return false;
             if (!$job || !self::canRemoveBlocked($job)) {
                 throw new RuntimeException('La tarea no pertenece al usuario o sigue activa o no es una subida directa bloqueada.');
             }
             $this->removeWithMarker($id);
+            return true;
         });
     }
 

@@ -115,8 +115,10 @@ $store->put(11, $stuckId, ['progress' => 5, 'bytes_uploaded' => 50]);
 $activeRejected = false;
 try { $store->removeBlockedForUser(11, $stuckId); } catch (RuntimeException) { $activeRejected = true; }
 taskCenterUploadCheck($activeRejected && is_file($stuckPath), 'an upload that resumed after listing is protected');
+taskCenterUploadCheck(!$store->removeBlockedForUser(11, $stuckId, $stuck) && is_file($stuckPath),
+    'a missing-object check cannot remove a task updated during verification');
 file_put_contents($stuckPath, json_encode($stuck, JSON_THROW_ON_ERROR));
-$store->removeBlockedForUser(11, $stuckId);
+taskCenterUploadCheck($store->removeBlockedForUser(11, $stuckId, $stuck), 'unchanged verified blocked record can be removed');
 taskCenterUploadCheck(!is_file($stuckPath) && is_file($stuckPath . '.removed'), 'blocked direct upload removes its JSON and retains the late-write marker');
 taskCenterUploadCheck(!$store->confirmIfUnchanged($stuck, 100), 'late reconciliation cannot recreate the removed JSON');
 taskCenterUploadCheck($store->put(11, $stuckId, ['status' => 'completed'], ignoreRemoved: true) === []

@@ -165,7 +165,7 @@ $themeBridgeVersion = is_file(__DIR__ . '/js/theme-state-bridge.js') ? (int)file
           background:#0b1222;
         "
       >
-        <?= htmlspecialchars(\ArcadeCloud\Drive\View\UserIdentityPresenter::alias((string)$user['email']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>
+        <?= htmlspecialchars((string)$user['email'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>
       </a>
     <?php endforeach; ?>
   </div>
@@ -183,7 +183,7 @@ $themeBridgeVersion = is_file(__DIR__ . '/js/theme-state-bridge.js') ? (int)file
     <span class="pill">
       Usuario destino:
       <strong>
-        <?= htmlspecialchars(\ArcadeCloud\Drive\View\UserIdentityPresenter::alias((string)$targetUser['email']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>
+        <?= htmlspecialchars((string)$targetUser['email'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>
       </strong>
     </span>
 

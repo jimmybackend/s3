@@ -6,7 +6,6 @@ require_once __DIR__ . '/app_bootstrap.php';
 use ArcadeCloud\Drive\Sharing\ShareTokenStore;
 use ArcadeCloud\Drive\Upload\AdminMultipartUploadService;
 use ArcadeCloud\Drive\Upload\PublicUploadInvitation;
-use ArcadeCloud\Drive\View\UserIdentityPresenter;
 
 $app = \ArcadeCloud\Drive\Core\ApplicationKernel::app();
 $session = $app->session();
@@ -68,7 +67,7 @@ try {
     $destination = $invite ?? $destination;
     $allowedUserId = (int)($destination['user_id'] ?? $actorUserId);
     $allowPublicSelection = $destination === null;
-    // Direct ZoneUp lists only active aliases. An invitation stays restricted
+    // Direct ZoneUp lists only active recipients. An invitation stays restricted
     // to its original recipient, including when opened through ZoneUp.
     if ($allowPublicSelection && $renderForm) {
         foreach ($adminUpload->users() as $user) {
@@ -218,7 +217,7 @@ $themeBridgeVersion = is_file(__DIR__ . '/js/theme-state-bridge.js') ? (int)file
       <select id="upload-user" name="target_user_id" class="form-control" required>
         <option value="">Elige el destinatario</option>
         <?php foreach ($availableUsers as $user): ?>
-          <option value="<?= (int)$user['id'] ?>"><?= $e(UserIdentityPresenter::alias($user['email'])) ?></option>
+          <option value="<?= (int)$user['id'] ?>"><?= $e($user['email']) ?></option>
         <?php endforeach; ?>
       </select>
       <?php if ($destination !== null): ?>
@@ -236,7 +235,7 @@ $themeBridgeVersion = is_file(__DIR__ . '/js/theme-state-bridge.js') ? (int)file
 <?php else: ?>
 <div class="panel">
   <h1>Subir fotos de un expediente</h1>
-  <p class="sub">Destinatario: <strong><?= $e(UserIdentityPresenter::alias($targetUser['email'])) ?></strong>
+  <p class="sub">Destinatario: <strong><?= $e($targetUser['email']) ?></strong>
     · Carpeta: <strong><?= $e($destination['label']) ?></strong></p>
   <div class="uploader" id="zoneup" data-max-bytes="<?= $photoLimit ?>" data-selection="<?= $e($selection) ?>" data-csrf="<?= $e($adminUploadCsrf) ?>">
     <button id="photo-dropzone" type="button" aria-describedby="photo-limit">
